@@ -51,9 +51,11 @@ typecheck_flow_conditional :: proc(program: machine.Program, node: machine.Node,
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
+
 	if types[node.a].kind != .Boolean {
 		return .Type_Error
 	}
+	
 	pass_type := types[node.b]
 	fail_type := machine.Type {
 		kind = .Null,

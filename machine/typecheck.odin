@@ -59,7 +59,7 @@ typecheck_number_operands :: proc(node: Node, index: u32, types: []Type) -> Load
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
-	if types[node.a].kind != .Number || types[node.b].kind != .Number {
+	if !acceptable(types[node.a], .Number) || !acceptable(types[node.b], .Number) {
 		return .Type_Error
 	}
 	return .None
@@ -70,7 +70,7 @@ typecheck_string_operands :: proc(node: Node, index: u32, types: []Type) -> Load
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
-	if types[node.a].kind != .String || types[node.b].kind != .String {
+	if !acceptable(types[node.a], .String) || !acceptable(types[node.b], .String) {
 		return .Type_Error
 	}
 	return .None
@@ -89,7 +89,7 @@ typecheck_number_operand :: proc(node: Node, index: u32, types: []Type) -> Load_
 	if node.a >= index {
 		return .Invalid_Child
 	}
-	if types[node.a].kind != .Number {
+	if !acceptable(types[node.a], .Number) {
 		return .Type_Error
 	}
 	return .None
@@ -101,7 +101,7 @@ typecheck_number_operand_trio :: proc(node: Node, index: u32, types: []Type) -> 
 	if node.a >= index || node.b >= index || node.c >= index {
 		return .Invalid_Child
 	}
-	if types[node.a].kind != .Number || types[node.b].kind != .Number || types[node.c].kind != .Number {
+	if !acceptable(types[node.a], .Number) || !acceptable(types[node.b], .Number) || !acceptable(types[node.c], .Number) {
 		return .Type_Error
 	}
 	return .None
@@ -117,9 +117,16 @@ typecheck_boolean_children :: proc(program: Program, node: Node, index: u32, typ
 		if child >= index {
 			return .Invalid_Child
 		}
-		if types[child].kind != .Boolean {
+		if !acceptable(types[child], .Boolean) {
 			return .Type_Error
 		}
 	}
 	return .None
+}
+
+// A load-time operand check passes when the child's type matches or is
+// .Any — dynamic values are re-checked at run time by the resolve helpers.
+@(private)
+acceptable :: proc(type: Type, wanted: Type_Kind) -> bool {
+	return type.kind == wanted || type.kind == .Any
 }
