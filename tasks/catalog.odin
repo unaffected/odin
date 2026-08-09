@@ -118,6 +118,9 @@ schema_catalog := [?]schema.Schema {
 	text.schema_text_ends_with,
 	text.schema_text_matches,
 	text.schema_text_replace,
+	text.schema_text_casing,
+	text.schema_text_charset,
+	text.schema_text_trimmed,
 
 	// list — operations over the List value shape.
 	list.schema_list_reduce,

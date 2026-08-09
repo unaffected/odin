@@ -116,6 +116,9 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	// flags survive encode/load byte for byte.
 	verify := hand_push(hand, .Verify, engine.node_operand(record), engine.node_operand(record))
 	hand.nodes[verify].flags = engine.VERIFY_DYNAMIC_SCHEMA
+	hand_push(hand, .Casing, engine.node_operand(hi), engine.immediate_operand(0))
+	hand_push(hand, .Charset, engine.node_operand(hi), engine.immediate_operand(0))
+	hand_push(hand, .Trimmed, engine.node_operand(hi))
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {
