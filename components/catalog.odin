@@ -33,6 +33,7 @@ import "../blueprint"
 import "../machine"
 
 import "arithmetic"
+import "codec"
 import "collection"
 import "effect"
 import "flow"
@@ -111,4 +112,6 @@ specification_catalog := [?]blueprint.Specification {
 	run_context.specification_context_exists,
 	run_context.specification_context_type,
 	text.specification_text_replace,
+	codec.specification_codec_json_parse,
+	codec.specification_codec_json_print,
 }

@@ -327,3 +327,45 @@ reduce_rejects_a_non_array_list :: proc(test: ^testing.T) {
 		"callback": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}}}`)
 	testing.expect_value(test, run_error, machine.Run_Error.Type_Mismatch)
 }
+
+// --- codec ---
+
+@(test)
+json_parse_reads_structured_text :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "get",
+		"value": {"type": "json_parse",
+			"text": {"type": "string", "value": "{\"items\": [{\"kind\": \"PushEvent\"}]}"}},
+		"path": {"type": "string", "value": "items.0.kind"}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "PushEvent")
+}
+
+@(test)
+json_parse_failure_resolves_fallback_then_errors :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "json_parse",
+		"text": {"type": "string", "value": "not json at all {"},
+		"fallback": {"type": "string", "value": "safe"}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "safe")
+
+	_, bare_error := run_source(test, `{
+		"type": "json_parse",
+		"text": {"type": "string", "value": "not json at all {"}}`)
+	testing.expect_value(test, bare_error, machine.Run_Error.Parse_Failed)
+}
+
+@(test)
+json_print_is_deterministic :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "json_print",
+		"value": {"type": "object", "entries": {
+			"zebra": {"type": "number", "value": 1},
+			"apple": {"type": "string", "value": "a\"b"},
+			"flag": {"type": "boolean", "value": true},
+			"nothing": {"type": "null"},
+			"items": {"type": "array", "items": [{"type": "number", "value": 2}]}}}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), `{"apple":"a\"b","flag":true,"items":[2],"nothing":null,"zebra":1}`)
+}
