@@ -176,6 +176,46 @@ request_post_sends_method_and_body :: proc(test: ^testing.T) {
 	testing.expect_value(test, recording.body, `{"name":"odin"}`)
 }
 
+// The three remaining method composites. Each expands to the same
+// request_send(request_create(METHOD, ...)) shape request.get and
+// request.post already prove; what these assert is that each one names its
+// own method — a copy-paste slip in emit_request_method would otherwise go
+// unnoticed until a host saw the wrong verb.
+@(test)
+request_put_patch_and_delete_send_their_own_methods :: proc(test: ^testing.T) {
+	Method_Case :: struct {
+		task:   string,
+		method: string,
+		body:   string, // the "body" field, or "" when the composite takes none
+	}
+	cases := []Method_Case {
+		{task = "request.put", method = "PUT", body = `, "body": {"type": "value.text", "value": "replaced"}`},
+		{task = "request.patch", method = "PATCH", body = `, "body": {"type": "value.text", "value": "patched"}`},
+		{task = "request.delete", method = "DELETE", body = ""},
+	}
+	for method_case in cases {
+		recording: Recorded_Request
+		host := engine.Host {
+			user    = &recording,
+			request = record_request,
+		}
+		source := strings.concatenate(
+			{
+				`{"type": "`,
+				method_case.task,
+				`", "url": {"type": "value.text", "value": "https://example.test/items/1"}`,
+				method_case.body,
+				`}`,
+			},
+			context.temp_allocator,
+		)
+		_, run_error := run_with_host(test, source, host)
+		testing.expect_value(test, run_error, engine.Run_Error.None)
+		testing.expect_value(test, recording.method, method_case.method)
+		testing.expect_value(test, recording.url, "https://example.test/items/1")
+	}
+}
+
 @(test)
 request_create_builds_without_sending :: proc(test: ^testing.T) {
 	value, run_error := run_with_host(test, `{

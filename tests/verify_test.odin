@@ -457,6 +457,7 @@ test_verify_checks_list_items_on_both_paths :: proc(t: ^testing.T) {
 	defer destroy_run(&static_running, &static_program)
 	testing.expect_value(t, static_error, engine.Run_Error.Verification_Failed)
 	testing.expect_value(t, static_program.nodes[static_program.root].flags, u8(0))
+	testing.expect_value(t, len(static_running.findings), 2)
 	if len(static_running.findings) == 2 {
 		testing.expect_value(t, static_running.findings[0].path, "$.items.1.quantity")
 		testing.expect_value(t, static_running.findings[0].rule, "type")
