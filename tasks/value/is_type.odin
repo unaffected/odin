@@ -13,6 +13,13 @@ import "../../engine"
 
 // Choice names, in the order their index is encoded as the immediate
 // operand. "any" matches every value.
+//
+// Order is load-bearing: the schema's inline `choices` literal below
+// (input field "kind") must list these same seven names in this same
+// order — it cannot reference this global directly (a global's
+// initializer reading another non-constant global left this schema
+// zero-valued at runtime, silently unregistering the task). Keep both
+// lists in sync by hand.
 TYPE_CHOICES := []string{"null", "toggle", "number", "text", "list", "dictionary", "any"}
 
 schema_value_is_type := schema.Schema {
@@ -21,6 +28,9 @@ schema_value_is_type := schema.Schema {
 	description = "Whether the value's run-time type is the named kind.",
 	input       = {
 		{name = "value", description = "The value to test.", shape = .Task, produces = {kind = .Any}},
+		// Keep in sync with TYPE_CHOICES above (same names, same order —
+		// choice index becomes the immediate operand compile/typecheck/
+		// resolve decode against TYPE_CHOICES).
 		{name = "kind", description = "The type name to test for.", shape = .Choice, choices = {"null", "toggle", "number", "text", "list", "dictionary", "any"}},
 	},
 	output      = {kind = .Toggle},

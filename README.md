@@ -47,8 +47,7 @@ engine/      Runtime: program format, loader/typecheck, resolver, output verific
 schema/      Compilation machinery: Schema, Report, messages, validate/emit passes.
 tasks/       THE task catalog — one package per module, one file per task, ids dot-namespaced by module:
   value/        value.noop, value.null, value.toggle, value.number, value.text, value.list, value.dictionary,
-                value.is_null, value.is_toggle, value.is_number, value.is_text, value.is_list, value.is_dictionary,
-                value.is_any, value.length, value.get
+                value.is_type, value.length, value.get
   number/       number.sum, number.product, number.quotient, number.remainder,
                 number.positive, number.negative, number.integer, number.multiple_of
   text/         text.contains, text.starts_with, text.ends_with, text.matches, text.replace
@@ -158,7 +157,7 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | value | `value.list` | `items` (tasks) | list; element type is the join of the items |
 | value | `value.dictionary` | `entries` (name → task) | dictionary; typed per property |
 | value | `value.noop` | — | null |
-| value | `value.is_null`, `value.is_toggle`, `value.is_number`, `value.is_text`, `value.is_list`, `value.is_dictionary`, `value.is_any` | `value` (any task) | toggle |
+| value | `value.is_type` | `value` (any task), `kind` (choice: `null`/`toggle`/`number`/`text`/`list`/`dictionary`/`any`) | toggle |
 | value | `value.length` | `value` (text/list/dictionary task) | number (rune/element/entry count) |
 | value | `value.get` | `value`, `path` | the value at that path |
 | number | `number.sum`, `number.product`, `number.quotient`, `number.remainder` | `left`, `right` (number tasks) | number |
