@@ -82,6 +82,14 @@ and re-encoded. Internal plumbing names that merely mention a host-language
 type (the program string table, `strings:` field, `core:strings` usage)
 are not value types and keep their names.
 
+### Test consolidation
+
+All tests move to the `tests/` directory as `package tests`. The
+`compiler/*_test.odin` files currently sit inside `package compiler`;
+after the move they exercise the public API only — any package-private
+symbol a test still needs gets exported (or the test rewritten against
+the public surface) rather than the test staying in-package.
+
 ## Part 2 — binary format v4 (sectioned pools)
 
 ### Layout
@@ -164,8 +172,8 @@ model. `Reference_Layout` and its registration table are deleted.
 ## Sequencing
 
 1. **Rename sweep** — packages, types, procs, value vocabulary, file
-   moves, examples JSON. Tests pass unchanged (modulo renamed
-   identifiers in the tests themselves).
+   moves, examples JSON, and test consolidation into `tests/`. Tests
+   pass unchanged (modulo renamed identifiers in the tests themselves).
 2. **Format v4** — new `Node`/`Program`, operand pool, encode/load,
    downstream pass updates, re-encode `examples/*.rp`.
 
