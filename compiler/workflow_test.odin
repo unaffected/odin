@@ -258,3 +258,72 @@ replace_builds_urls :: proc(test: ^testing.T) {
 	testing.expect_value(test, run_error, machine.Run_Error.None)
 	testing.expect_value(test, value.(string), "https://api.github.com/users/cklmercer/events")
 }
+
+// --- reduce ---
+
+@(test)
+reduce_sums_a_list :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "reduce",
+		"list": {"type": "array", "items": [
+			{"type": "number", "value": 1},
+			{"type": "number", "value": 2},
+			{"type": "number", "value": 3}]},
+		"initial": {"type": "number", "value": 0},
+		"callback": {"type": "sum",
+			"left": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}},
+			"right": {"type": "context_get", "key": {"type": "string", "value": "$callback.element"}}}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(f64), 6)
+}
+
+@(test)
+reduce_nested_callbacks_reach_parents_without_polluting :: proc(test: ^testing.T) {
+	// Outer elements 10 and 20; inner elements 1 and 2. Every inner step adds
+	// parent.element + element, so: (10+1) + (10+2) + (20+1) + (20+2) = 66.
+	value, run_error := run_source(test, `{
+		"type": "reduce",
+		"list": {"type": "array", "items": [
+			{"type": "number", "value": 10},
+			{"type": "number", "value": 20}]},
+		"initial": {"type": "number", "value": 0},
+		"callback": {"type": "reduce",
+			"list": {"type": "array", "items": [
+				{"type": "number", "value": 1},
+				{"type": "number", "value": 2}]},
+			"initial": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}},
+			"callback": {"type": "sum",
+				"left": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}},
+				"right": {"type": "sum",
+					"left": {"type": "context_get", "key": {"type": "string", "value": "$callback.parent.element"}},
+					"right": {"type": "context_get", "key": {"type": "string", "value": "$callback.element"}}}}}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(f64), 66)
+}
+
+@(test)
+reduce_exposes_index :: proc(test: ^testing.T) {
+	// Sum of indices over three elements: 0 + 1 + 2 = 3.
+	value, run_error := run_source(test, `{
+		"type": "reduce",
+		"list": {"type": "array", "items": [
+			{"type": "string", "value": "a"},
+			{"type": "string", "value": "b"},
+			{"type": "string", "value": "c"}]},
+		"initial": {"type": "number", "value": 0},
+		"callback": {"type": "sum",
+			"left": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}},
+			"right": {"type": "context_get", "key": {"type": "string", "value": "$callback.index"}}}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(f64), 3)
+}
+
+@(test)
+reduce_rejects_a_non_array_list :: proc(test: ^testing.T) {
+	_, run_error := run_source(test, `{
+		"type": "reduce",
+		"list": {"type": "context_get", "key": {"type": "string", "value": "absent"}},
+		"initial": {"type": "number", "value": 0},
+		"callback": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.Type_Mismatch)
+}

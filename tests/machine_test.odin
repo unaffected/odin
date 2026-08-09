@@ -336,7 +336,7 @@ format_version_is_three :: proc(test: ^testing.T) {
 @(test)
 typecheck_rejects_unregistered_kind :: proc(test: ^testing.T) {
 	nodes := make([]machine.Node, 1)
-	nodes[0] = {kind = .Reduce} // no runtime registered yet
+	nodes[0] = {kind = .Invalid} // no runtime is ever registered for .Invalid
 	program := machine.Program{root = 0, nodes = nodes, children = make([]u32, 0), strings = make([]string, 0)}
 	defer machine.destroy(&program)
 	testing.expect_value(test, machine.typecheck(program), machine.Load_Error.Invalid_Kind)
