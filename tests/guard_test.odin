@@ -334,3 +334,61 @@ guard_requires_a_message :: proc(test: ^testing.T) {
 		`{"type": "flow.guard", "condition": {"type": "value.toggle", "value": true}}`,
 		"$", `The "message" field of "flow.guard" is missing.`)
 }
+
+// A condition whose static type is only .Any — a bare context.get — is
+// author-legal: validate_fields accepts an .Any producer wherever a toggle
+// is wanted, because the value's real kind is a run-time fact. Load-time
+// typechecking must accept it too, or the compiler panics on
+// `assert(encode_error == .None)` for a schema its own validator passed.
+// The run-time re-check in resolve_boolean_operand is what keeps this
+// honest: a non-toggle condition fails the run with .Type_Mismatch.
+
+@(private = "file")
+CONTEXT_CONDITION :: `{"type": "context.get", "key": {"type": "value.text", "value": "allowed"}}`
+
+@(private = "file")
+run_with_seeded_toggle :: proc(test: ^testing.T, source: string, allowed: engine.Value) -> (result: engine.Value, run_error: engine.Run_Error) {
+	seed := make(map[string]engine.Value, context.temp_allocator)
+	seed["allowed"] = allowed
+	running, program, value, error := run_with_context(test, source, seed)
+	defer destroy_run(&running, &program)
+	if text, is_text := value.(string); is_text {
+		value = strings.clone(text, context.temp_allocator)
+	}
+	return value, error
+}
+
+@(test)
+guard_accepts_a_context_supplied_condition :: proc(test: ^testing.T) {
+	source := `{"type": "flow.guard", "condition": ` + CONTEXT_CONDITION + `, "message": "not allowed"}`
+
+	_, passing_error := run_with_seeded_toggle(test, source, true)
+	testing.expect_value(test, passing_error, engine.Run_Error.None)
+
+	_, failing_error := run_with_seeded_toggle(test, source, false)
+	testing.expect_value(test, failing_error, engine.Run_Error.Guard_Failed)
+
+	// The context held text where a toggle was wanted: the run-time check
+	// catches what the load-time check deliberately let through.
+	_, mismatch_error := run_with_seeded_toggle(test, source, "yes")
+	testing.expect_value(test, mismatch_error, engine.Run_Error.Type_Mismatch)
+}
+
+@(test)
+conditional_accepts_a_context_supplied_condition :: proc(test: ^testing.T) {
+	source :=
+		`{"type": "flow.conditional", "condition": ` +
+		CONTEXT_CONDITION +
+		`, "on_pass": {"type": "value.text", "value": "passed"}, "on_fail": {"type": "value.text", "value": "failed"}}`
+
+	passing_value, passing_error := run_with_seeded_toggle(test, source, true)
+	testing.expect_value(test, passing_error, engine.Run_Error.None)
+	testing.expect_value(test, passing_value.(string), "passed")
+
+	failing_value, failing_error := run_with_seeded_toggle(test, source, false)
+	testing.expect_value(test, failing_error, engine.Run_Error.None)
+	testing.expect_value(test, failing_value.(string), "failed")
+
+	_, mismatch_error := run_with_seeded_toggle(test, source, f64(1))
+	testing.expect_value(test, mismatch_error, engine.Run_Error.Type_Mismatch)
+}

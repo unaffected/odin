@@ -167,3 +167,43 @@ test_record_collects_across_fields_in_document_order :: proc(t: ^testing.T) {
 	testing.expect_value(t, running.findings[1].path, "name")
 	testing.expect_value(t, running.findings[1].rule, "min_length")
 }
+
+// An empty checks/fields list is a validator that can never find a
+// problem: validate.field compiles to nothing at all, validate.record to a
+// vacuously true logic.all. Both are authoring mistakes, refused at author
+// time with a complete sentence naming the field and the task.
+@(private = "file")
+expect_empty_list_refused :: proc(t: ^testing.T, source: string, rule: string, message: string, location := #caller_location) {
+	_, report, ok := compiler.compile(transmute([]byte)source)
+	defer compiler.destroy_report(&report)
+	testing.expectf(t, !ok, "an empty list must fail validation: %s", source, loc = location)
+	if ok {
+		return
+	}
+	testing.expect_value(t, len(report.problems), 1, loc = location)
+	if len(report.problems) != 1 {
+		return
+	}
+	testing.expect_value(t, report.problems[0].rule, rule, loc = location)
+	testing.expect_value(t, report.problems[0].message, message, loc = location)
+}
+
+@(test)
+test_validate_field_refuses_an_empty_checks_list :: proc(t: ^testing.T) {
+	expect_empty_list_refused(
+		t,
+		`{"type": "validate.field", "checks": []}`,
+		"empty_checks",
+		`The "checks" field of "validate.field" must have at least one rule.`,
+	)
+}
+
+@(test)
+test_validate_record_refuses_an_empty_fields_list :: proc(t: ^testing.T) {
+	expect_empty_list_refused(
+		t,
+		`{"type": "validate.record", "fields": []}`,
+		"empty_fields",
+		`The "fields" field of "validate.record" must have at least one field.`,
+	)
+}

@@ -29,7 +29,15 @@ schema_validate_record := schema.Schema {
 }
 
 validate_validate_record :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
-	schema.validate_fields(report, object, path, schema_validate_record)
+	checked := schema.validate_fields(report, object, path, schema_validate_record)
+	// An empty record compiles to logic.all over nothing, which is
+	// vacuously true — a validator that can never find a problem. That is
+	// an authoring mistake, refused here exactly as validate.field refuses
+	// an empty "checks" list.
+	fields := checked[0]
+	if fields.present && !fields.produced.poisoned && len(fields.elements) == 0 {
+		schema.report_empty_fields(report, path, schema_validate_record.name)
+	}
 	return {type = {kind = .Toggle}}
 }
 

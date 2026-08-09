@@ -98,6 +98,12 @@ report_empty_checks :: proc(report: ^Report, path: string, task: string) {
 	problem(report, path, "empty_checks", parameters, "The \"checks\" field of %q must have at least one rule.", task)
 }
 
+report_empty_fields :: proc(report: ^Report, path: string, task: string) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	problem(report, path, "empty_fields", parameters, "The \"fields\" field of %q must have at least one field.", task)
+}
+
 report_field_not_choice :: proc(report: ^Report, path: string, task: string, field: string, given: string, choices: []string) {
 	parameters := make(map[string]string, context.temp_allocator)
 	parameters["task"] = task

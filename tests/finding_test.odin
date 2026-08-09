@@ -29,3 +29,32 @@ test_engine_finding_bag_clones_and_resets :: proc(t: ^testing.T) {
 	engine.destroy_findings(&running)
 	testing.expect_value(t, len(running.findings), 0)
 }
+
+@(test)
+test_run_program_frees_the_findings_it_produced :: proc(t: ^testing.T) {
+	// run_program owns its Engine and destroys everything that Engine
+	// allocated, the findings bag included. Before that was true, every
+	// fire-and-forget run over a program that appends findings leaked one
+	// path, one rule id, and one parameter map per finding — a leak the
+	// suite's memory tracking reports against this test.
+	//
+	// The consequence is documented on run_program and asserted here: the
+	// bag is gone by the time it returns, so a caller who needs findings
+	// must run its own Engine through run_engine instead.
+	source := `{
+		"type": "validate.rule",
+		"check": {"type": "value.toggle", "value": false},
+		"path": {"type": "value.text", "value": "email"},
+		"rule": "email"}`
+	program, report, ok := compiler.compile(transmute([]byte)source)
+	defer compiler.destroy_report(&report)
+	testing.expectf(t, ok, "compile failed: %v", report.problems)
+	if !ok {
+		return
+	}
+	defer engine.destroy(&program)
+
+	result, run_error := engine.run_program(&program, engine.default_host())
+	testing.expect_value(t, run_error, engine.Run_Error.None)
+	testing.expect_value(t, result.(bool), false)
+}

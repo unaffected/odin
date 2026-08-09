@@ -44,7 +44,14 @@ compile_flow_guard :: proc(builder: ^schema.Builder, object: json.Object) -> u32
 typecheck_flow_guard :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	operands := engine.expect_operands(program, node, 2) or_return
 	condition := engine.node_ref(operands[0]) or_return
-	if types[condition].kind != .Toggle {
+	// .Any is accepted exactly as typecheck_boolean_children accepts it: an
+	// author-legal condition may be a producer whose static type is only
+	// known at run time (a bare context.get, say), and author-time
+	// validation lets it through. resolve_boolean_operand re-checks the
+	// resolved value and fails the run with .Type_Mismatch when it is not a
+	// toggle, so rejecting .Any here would panic the compiler on a schema
+	// the validator already accepted.
+	if types[condition].kind != .Toggle && types[condition].kind != .Any {
 		return .Type_Error
 	}
 	_ = engine.text_ref(operands[1]) or_return

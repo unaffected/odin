@@ -72,9 +72,17 @@ run_engine :: proc(engine: ^Engine) -> (result: Value, error: Run_Error) {
 	return resolve(engine, engine.program.root)
 }
 
-// run_program is the whole-lifecycle entry: a fresh context per run,
-// destroyed afterward. A middleware pipeline instead configures a Engine
-// with a shared context and calls run_engine per program.
+// run_program is the whole-lifecycle, fire-and-forget entry: a fresh
+// context per run, destroyed afterward, and the same for the findings bag
+// and the frame stack. Because it owns the Engine and destroys it, the
+// findings a run produced are gone by the time it returns — it answers
+// only with the root value and the run error.
+//
+// A caller who needs the findings (any validation run does: the bag IS the
+// result) must configure its own Engine and call run_engine, which leaves
+// the bag alive on that caller-owned Engine until the caller reads it and
+// calls destroy_findings. A middleware pipeline does exactly that, with a
+// shared context, one run_engine call per program.
 run_program :: proc(program: ^Program, host: Host) -> (result: Value, error: Run_Error) {
 	fresh := make_context()
 	defer destroy_context(&fresh)
@@ -84,5 +92,8 @@ run_program :: proc(program: ^Program, host: Host) -> (result: Value, error: Run
 		run_context = &fresh,
 	}
 	defer delete(engine.frames)
+	// The bag outlives the run but not this proc: without this, every
+	// run_program over a program that appends findings leaks the bag.
+	defer destroy_findings(&engine)
 	return run_engine(&engine)
 }

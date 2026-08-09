@@ -310,8 +310,12 @@ VERHOEFF_P := [8][10]int {
 	{7, 0, 4, 6, 9, 1, 3, 2, 5, 8},
 }
 
-@(private = "file")
-VERHOEFF_INV := [10]int{0, 4, 3, 2, 1, 5, 6, 7, 8, 9}
+// Verhoeff's third table, the multiplicative inverse permutation, is
+// deliberately absent: it is needed only to GENERATE a check digit, and
+// the platform validates numbers it is given, never mints them. Verifying
+// is the whole loop below — fold the digits through VERHOEFF_D and
+// VERHOEFF_P and require zero. Add the inverse table back the day a
+// check-digit-generating task lands, not before.
 
 // EAN-13 / ISBN-13: exactly 13 digits, weighted 1,3,1,3,... from the left
 // over the first 12; valid when the weighted sum plus the 13th digit is a
