@@ -38,10 +38,14 @@ guard_pipeline :: proc(
 	}
 	defer machine.destroy(&loaded)
 
+	run_context := machine.make_context()
+	defer machine.destroy_context(&run_context)
 	running_machine := machine.Machine {
-		program = &loaded,
-		host    = machine.default_host(),
+		program     = &loaded,
+		host        = machine.default_host(),
+		run_context = &run_context,
 	}
+	defer delete(running_machine.frames)
 	value, run_error = machine.run(&running_machine)
 	value = machine.clone_value(value, context.temp_allocator)
 	failed_guard_message = strings.clone(running_machine.failed_guard_message, context.temp_allocator)
@@ -177,8 +181,12 @@ number_guards_test_sign_wholeness_and_divisibility :: proc(test: ^testing.T) {
 
 @(test)
 divisible_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
+	// The zero arrives dynamically — a literal zero is caught at compile
+	// time by the collapse pass (see the collapse suite).
 	_, run_error, _ := guard_pipeline(test,
-		`{"type": "divisible", "value": `+NUMBER_FIVE+`, "divisor": {"type": "number", "value": 0}}`)
+		`{"type": "divisible", "value": `+NUMBER_FIVE+`, "divisor": {"type": "context_get",
+			"key": {"type": "string", "value": "missing"},
+			"fallback": {"type": "number", "value": 0}}}`)
 	testing.expect_value(test, run_error, machine.Run_Error.Division_By_Zero)
 }
 
@@ -275,7 +283,9 @@ a_failing_guard_stops_the_run_and_surfaces_its_message :: proc(test: ^testing.T)
 		"type": "sequence",
 		"steps": [
 			{"type": "guard",
-				"condition": {"type": "positive", "value": {"type": "number", "value": -1}},
+				"condition": {"type": "positive", "value": {"type": "context_get",
+					"key": {"type": "string", "value": "missing"},
+					"fallback": {"type": "number", "value": -1}}},
 				"message": "the value must be positive"},
 			{"type": "string", "value": "unreachable"}
 		]

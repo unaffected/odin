@@ -493,10 +493,14 @@ division_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 	recorder: Recorder
 	defer destroy_recorder(&recorder)
 
+	// The zero arrives dynamically — a literal zero is caught at compile
+	// time by the collapse pass (see the collapse suite).
 	_, run_error := pipeline(test, `{
 		"type": "quotient",
 		"left": {"type": "number", "value": 1},
-		"right": {"type": "number", "value": 0}
+		"right": {"type": "context_get",
+			"key": {"type": "string", "value": "missing"},
+			"fallback": {"type": "number", "value": 0}}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, machine.Run_Error.Division_By_Zero)

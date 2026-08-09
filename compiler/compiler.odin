@@ -1,11 +1,13 @@
 package compiler
 
 // The compiler turns blueprints (authored JSON) into programs (the binary
-// artifact the machine runs) in two passes. Pass one — validate — checks the
-// whole tree against each component's Specification and collects every
-// problem into a Report, never just the first. Pass two — emit — runs only on
-// a clean report, building nodes from JSON that is known to be valid, so it
-// cannot fail.
+// artifact the machine runs) in three passes. Pass one — validate — checks
+// the whole tree against each component's Specification and collects every
+// problem into a Report, never just the first. Pass two — emit — runs only
+// on a clean report, building nodes from JSON that is known to be valid, so
+// it cannot fail. Pass three — collapse — pre-calculates pure branches into
+// literal values and drops everything unreachable; a pure branch that
+// deterministically fails is reported as a problem, not shipped.
 //
 // Importing the components package here is what registers every component's
 // catalogs before main runs — so the CLI and tests are covered transitively.
@@ -47,12 +49,20 @@ compile :: proc(source: []byte, allocator := context.allocator) -> (program: mac
 		string_index = make(map[string]u32, context.temp_allocator),
 	}
 	root := blueprint.emit(&builder, document)
+	root = blueprint.collapse(&builder, root, &report)
 
 	program = machine.Program {
 		root     = root,
 		nodes    = builder.nodes[:],
 		children = builder.children[:],
 		strings  = builder.strings[:],
+	}
+
+	if !blueprint.is_clean(report) {
+		// Collapse proved a pure branch always fails; the blueprint is the
+		// user's problem, not a program.
+		machine.destroy(&program, allocator)
+		return {}, report, false
 	}
 
 	// Validation cleared the tree and emit is postorder, so a failed

@@ -91,14 +91,14 @@ any_actual_feeds_typed_input :: proc(test: ^testing.T) {
 
 @(test)
 any_actual_still_fails_at_run_time_when_wrong :: proc(test: ^testing.T) {
-	// The same .Any hole taking the string branch: compiles, loads, and then
-	// the run-time operand check catches it.
+	// A dynamic .Any value that turns out to be a string: compiles, loads,
+	// and then the run-time operand check catches it. (A static wrong value
+	// is caught earlier, by the collapse pass.)
 	_, run_error := run_source(test, `{
 		"type": "sum",
-		"left": {"type": "conditional",
-			"condition": {"type": "boolean", "value": false},
-			"on_pass": {"type": "number", "value": 2},
-			"on_fail": {"type": "string", "value": "x"}},
+		"left": {"type": "context_get",
+			"key": {"type": "string", "value": "missing"},
+			"fallback": {"type": "string", "value": "x"}},
 		"right": {"type": "number", "value": 3}
 	}`)
 	testing.expect_value(test, run_error, machine.Run_Error.Type_Mismatch)
@@ -343,16 +343,21 @@ json_parse_reads_structured_text :: proc(test: ^testing.T) {
 
 @(test)
 json_parse_failure_resolves_fallback_then_errors :: proc(test: ^testing.T) {
+	// The broken text arrives dynamically — a static one is caught at
+	// compile time by the collapse pass.
+	BROKEN_TEXT :: `{"type": "context_get",
+		"key": {"type": "string", "value": "missing"},
+		"fallback": {"type": "string", "value": "not json at all {"}}`
 	value, run_error := run_source(test, `{
 		"type": "json_parse",
-		"text": {"type": "string", "value": "not json at all {"},
+		"text": ` + BROKEN_TEXT + `,
 		"fallback": {"type": "string", "value": "safe"}}`)
 	testing.expect_value(test, run_error, machine.Run_Error.None)
 	testing.expect_value(test, value.(string), "safe")
 
 	_, bare_error := run_source(test, `{
 		"type": "json_parse",
-		"text": {"type": "string", "value": "not json at all {"}}`)
+		"text": ` + BROKEN_TEXT + `}`)
 	testing.expect_value(test, bare_error, machine.Run_Error.Parse_Failed)
 }
 

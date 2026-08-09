@@ -134,6 +134,10 @@ report_not_measurable :: proc(report: ^Report, path: string, component: string, 
 	problem(report, path, "The %q field of %q must produce a string, an array, or an object, but this produces %s.", field, component, type_phrase(actual))
 }
 
+report_collapse_failure :: proc(report: ^Report, error: machine.Run_Error) {
+	problem(report, "$", "A pure branch of this blueprint always fails when run (%v); a branch that deterministically fails should never ship.", error)
+}
+
 report_reserved_key :: proc(report: ^Report, path: string, component: string, key: string) {
 	problem(report, path, "The key %q of %q is reserved: keys beginning with \"$\" belong to the machine.", key, component)
 }
