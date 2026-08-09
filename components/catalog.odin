@@ -118,4 +118,10 @@ specification_catalog := [?]blueprint.Specification {
 	http.specification_http_request_send,
 	http.specification_http_header_get,
 	http.specification_http_header_set,
+	http.specification_http_request_create,
+	http.specification_http_request_get,
+	http.specification_http_request_post,
+	http.specification_http_request_put,
+	http.specification_http_request_patch,
+	http.specification_http_request_delete,
 }
