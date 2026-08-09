@@ -178,3 +178,47 @@ context_exists_and_type_answer :: proc(test: ^testing.T) {
 	testing.expect_value(test, absent_error, machine.Run_Error.None)
 	testing.expect_value(test, absent.(bool), false)
 }
+
+// --- get: path access ---
+
+@(test)
+get_walks_objects_and_arrays :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "get",
+		"value": {"type": "object", "entries": {
+			"items": {"type": "array", "items": [
+				{"type": "number", "value": 10},
+				{"type": "object", "entries": {"name": {"type": "string", "value": "found"}}}
+			]}}},
+		"path": {"type": "string", "value": "items.1.name"}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "found")
+}
+
+@(test)
+get_misses_resolve_fallback_then_null :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "get",
+		"value": {"type": "object", "entries": {"present": {"type": "number", "value": 1}}},
+		"path": {"type": "string", "value": "absent.deeper"},
+		"fallback": {"type": "string", "value": "safe"}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "safe")
+
+	bare, bare_error := run_source(test, `{
+		"type": "get",
+		"value": {"type": "number", "value": 5},
+		"path": {"type": "string", "value": "anything"}}`)
+	testing.expect_value(test, bare_error, machine.Run_Error.None)
+	testing.expect(test, bare == nil, "a miss without fallback is null")
+}
+
+@(test)
+get_accepts_segment_arrays_for_dotted_keys :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "get",
+		"value": {"type": "object", "entries": {"weird.key": {"type": "number", "value": 9}}},
+		"path": {"type": "array", "items": [{"type": "string", "value": "weird.key"}]}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(f64), 9)
+}

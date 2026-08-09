@@ -95,6 +95,7 @@ specification_catalog := [?]blueprint.Specification {
 	guard.specification_guard_ends_with,
 	guard.specification_guard_matches,
 	collection.specification_collection_length,
+	collection.specification_collection_get,
 	logic.specification_logic_all,
 	logic.specification_logic_some,
 	logic.specification_logic_none,
