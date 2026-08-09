@@ -82,6 +82,11 @@ Kind :: enum u8 {
 	Service_Check,
 	Dns_Resolve,
 	Reachable,
+	Resource_Create,
+	Field_Create,
+	Record_Create,
+	Record_Get,
+	Record_Find,
 }
 
 // One compiled task: 8 bytes. A node's operands are the contiguous

@@ -20,6 +20,7 @@ Run_Error :: enum {
 	Reserved_Key, // context_set on a "$"-prefixed key
 	Parse_Failed, // json_parse on unparseable text, with no fallback
 	Verification_Failed, // value.verify: the value did not match its schema (see the findings)
+	Data_Failed, // a data task was refused: duplicate or unknown identity, wrong value shape, or a malformed uuid
 }
 
 resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error) {

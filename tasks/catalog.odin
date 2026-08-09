@@ -39,12 +39,15 @@ import "codec"
 import run_context "context"
 import "dictionary"
 import "effect"
+import "field"
 import "flow"
 import "guard"
 import "list"
 import "logic"
 import "number"
+import "record"
 import "request"
+import "resource"
 import "text"
 import "validate"
 import "value"
@@ -259,4 +262,12 @@ schema_catalog := [?]schema.Schema {
 	validate.schema_validate_service,
 	validate.schema_validate_dns_resolves,
 	validate.schema_validate_reachable,
+
+	// resource / field / record — user-defined data over the App's data
+	// capability (docs/plans/2026-08-08-resource-field-record-data-components.md).
+	resource.schema_resource_create,
+	field.schema_field_create,
+	record.schema_record_create,
+	record.schema_record_get,
+	record.schema_record_find,
 }

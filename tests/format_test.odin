@@ -134,13 +134,19 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Service_Check, engine.text_operand(key), engine.node_operand(record))
 	hand_push(hand, .Dns_Resolve, engine.node_operand(hi))
 	hand_push(hand, .Reachable, engine.node_operand(hi))
+	field_kind := u32(4) // "text", appended below
+	hand_push(hand, .Resource_Create, engine.node_operand(hi))
+	hand_push(hand, .Field_Create, engine.node_operand(hi), engine.node_operand(hi), engine.text_operand(field_kind), engine.immediate_operand(0))
+	hand_push(hand, .Record_Create, engine.node_operand(hi), engine.node_operand(record))
+	hand_push(hand, .Record_Get, engine.node_operand(hi), engine.node_operand(hi))
+	hand_push(hand, .Record_Find, engine.node_operand(hi), engine.node_operand(pair), engine.text_operand(key), engine.immediate_operand(0), engine.immediate_operand(0), engine.immediate_operand(0))
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {
 		append(&everything, engine.node_operand(u32(position)))
 	}
 	root := hand_push(hand, .List, ..everything[:])
-	append(&hand.strings, "key", "msg", "hi", "^h")
+	append(&hand.strings, "key", "msg", "hi", "^h", "text")
 	return hand_program(hand, root)
 }
 
