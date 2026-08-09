@@ -9,7 +9,7 @@ import "../../engine"
 
 schema_guard_greater_or_equal := schema.Schema {
 	id          = .Greater_Or_Equal,
-	name        = "greater_or_equal",
+	name        = "guard.greater_or_equal",
 	description = "Whether the left number is at least the right.",
 	input       = {
 		{name = "left", description = "The left operand.", shape = .Task, produces = {kind = .Number}},

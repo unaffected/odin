@@ -16,7 +16,7 @@ import "../../engine"
 
 schema_context_get := schema.Schema {
 	id          = .Context_Get,
-	name        = "context_get",
+	name        = "context.get",
 	description = "Reads the value stored under a key in the run context.",
 	input       = {
 		{name = "key", description = "The key to read.", shape = .Task, produces = {kind = .Text}},

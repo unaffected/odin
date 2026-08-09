@@ -15,7 +15,7 @@ import "../../engine"
 
 schema_flow_guard := schema.Schema {
 	id          = .Guard,
-	name        = "guard",
+	name        = "flow.guard",
 	description = "Fails the run with the message when the condition is false.",
 	input       = {
 		{name = "condition", description = "The condition that must hold.", shape = .Task, produces = {kind = .Toggle}},

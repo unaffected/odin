@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_value_number := schema.Schema {
 	id          = .Number,
-	name        = "number",
+	name        = "value.number",
 	description = "A literal number value.",
 	input       = {{name = "value", description = "The number itself.", shape = .Number_Literal}},
 	output      = {kind = .Number},

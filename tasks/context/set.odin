@@ -15,7 +15,7 @@ import "../../engine"
 
 schema_context_set := schema.Schema {
 	id          = .Context_Set,
-	name        = "context_set",
+	name        = "context.set",
 	description = "Stores a value in the run context and outputs it.",
 	input       = {
 		{name = "key", description = "The key to store under.", shape = .Task, produces = {kind = .Text}},
@@ -36,7 +36,7 @@ validate_context_set :: proc(report: ^schema.Report, object: json.Object, path: 
 	// now; computed keys are checked by the engine at run time.
 	if key_value, has_key := object["key"]; has_key {
 		if key_object, key_is_dictionary := key_value.(json.Object); key_is_dictionary {
-			if type_text, type_is_text := key_object["type"].(json.String); type_is_text && string(type_text) == "text" {
+			if type_text, type_is_text := key_object["type"].(json.String); type_is_text && string(type_text) == "value.text" {
 				if literal, literal_is_text := key_object["value"].(json.String); literal_is_text && strings.has_prefix(string(literal), engine.RESERVED_PREFIX) {
 					schema.report_reserved_key(report, fmt.tprintf("%s.key", path), schema_context_set.name, string(literal))
 				}

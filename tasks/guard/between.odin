@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_guard_between := schema.Schema {
 	id          = .Between,
-	name        = "between",
+	name        = "guard.between",
 	description = "Whether the value lies strictly between the bounds.",
 	input       = {
 		{name = "value", description = "The number to test.", shape = .Task, produces = {kind = .Number}},

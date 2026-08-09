@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_guard_between_or_equal := schema.Schema {
 	id          = .Between_Or_Equal,
-	name        = "between_or_equal",
+	name        = "guard.between_or_equal",
 	description = "Whether the value lies between the bounds, inclusive.",
 	input       = {
 		{name = "value", description = "The number to test.", shape = .Task, produces = {kind = .Number}},

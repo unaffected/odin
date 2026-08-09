@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_logic_none := schema.Schema {
 	id          = .None,
-	name        = "none",
+	name        = "logic.none",
 	description = "Whether no condition is true; stops at the first true one.",
 	input       = {{name = "conditions", description = "The conditions to check.", shape = .Task_List, produces = {kind = .Toggle}}},
 	output      = {kind = .Toggle},

@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_value_toggle := schema.Schema {
 	id          = .Toggle,
-	name        = "toggle",
+	name        = "value.toggle",
 	description = "A literal toggle value.",
 	input       = {{name = "value", description = "The toggle itself.", shape = .Toggle_Literal}},
 	output      = {kind = .Toggle},

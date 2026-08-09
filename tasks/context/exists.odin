@@ -12,7 +12,7 @@ import "../../engine"
 
 schema_context_exists := schema.Schema {
 	id          = .Context_Exists,
-	name        = "context_exists",
+	name        = "context.exists",
 	description = "Outputs whether a key is present in the run context.",
 	input       = {{name = "key", description = "The key to look for.", shape = .Task, produces = {kind = .Text}}},
 	output      = {kind = .Toggle},

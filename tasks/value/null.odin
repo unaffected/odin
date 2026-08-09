@@ -9,7 +9,7 @@ import "../../engine"
 
 schema_value_null := schema.Schema {
 	id          = .Null,
-	name        = "null",
+	name        = "value.null",
 	description = "The literal null value.",
 	output      = {kind = .Null},
 	validate    = validate_value_null,

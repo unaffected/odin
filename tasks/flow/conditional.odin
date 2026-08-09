@@ -13,7 +13,7 @@ import "../../engine"
 
 schema_flow_conditional := schema.Schema {
 	id          = .Conditional,
-	name        = "conditional",
+	name        = "flow.conditional",
 	description = "Runs on_pass when the condition is true, on_fail otherwise.",
 	input       = {
 		{name = "condition", description = "The toggle that picks the branch.", shape = .Task, produces = {kind = .Toggle}},

@@ -12,7 +12,7 @@ import "../../engine"
 
 schema_effect_random := schema.Schema {
 	id          = .Random,
-	name        = "random",
+	name        = "effect.random",
 	description = "Asks the host for a random number inside the range.",
 	input       = {
 		{name = "min", description = "The inclusive lower bound.", shape = .Task, produces = {kind = .Number}},

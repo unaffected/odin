@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_guard_greater := schema.Schema {
 	id          = .Greater,
-	name        = "greater",
+	name        = "guard.greater",
 	description = "Whether the left number exceeds the right.",
 	input       = {
 		{name = "left", description = "The left operand.", shape = .Task, produces = {kind = .Number}},

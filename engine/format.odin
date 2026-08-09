@@ -1,6 +1,6 @@
 package engine
 
-// The binary program format (.rp), version 4: encode writes it, load reads
+// The binary program format (.rp), version 5: encode writes it, load reads
 // and typechecks it. Sectioned pools, zero-copy on load: nodes, operands,
 // and consts are casts straight into the buffer; strings are one small
 // slice allocation pointing into the blob. Layout, all integers
@@ -8,7 +8,7 @@ package engine
 //
 //   header (32 B)
 //     [0..4)   magic "RTHL"
-//     [4..6)   format version u16 = 4
+//     [4..6)   format version u16 = 5
 //     [6..8)   flags u16 (reserved, 0)
 //     [8..12)  root node index u32
 //     [12..16) node count u32
@@ -30,7 +30,7 @@ package engine
 import "core:mem"
 
 MAGIC :: [4]u8{'R', 'T', 'H', 'L'}
-FORMAT_VERSION: u16 : 4
+FORMAT_VERSION: u16 : 5
 
 @(private = "file")
 HEADER_SIZE :: 32

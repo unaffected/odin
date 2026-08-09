@@ -1,37 +1,37 @@
 {
-  "type": "conditional",
+  "type": "flow.conditional",
   "condition": {
-    "type": "none",
+    "type": "logic.none",
     "conditions": [
       {
-        "type": "greater",
-        "left": { "type": "number", "value": 71 },
-        "right": { "type": "number", "value": 90 }
+        "type": "guard.greater",
+        "left": { "type": "value.number", "value": 71 },
+        "right": { "type": "value.number", "value": 90 }
       },
       {
-        "type": "greater",
-        "left": { "type": "number", "value": 340 },
-        "right": { "type": "number", "value": 500 }
+        "type": "guard.greater",
+        "left": { "type": "value.number", "value": 340 },
+        "right": { "type": "value.number", "value": 500 }
       },
       {
-        "type": "equals",
-        "left": { "type": "number", "value": 0 },
-        "right": { "type": "number", "value": 1 }
+        "type": "guard.equal",
+        "left": { "type": "value.number", "value": 0 },
+        "right": { "type": "value.number", "value": 1 }
       }
     ]
   },
   "on_pass": {
-    "type": "sequence",
+    "type": "flow.sequence",
     "steps": [
-      { "type": "log", "message": "cpu 71% ok, latency 340ms ok, workers alive" },
-      { "type": "text", "value": "healthy" }
+      { "type": "effect.log", "message": "cpu 71% ok, latency 340ms ok, workers alive" },
+      { "type": "value.text", "value": "healthy" }
     ]
   },
   "on_fail": {
-    "type": "sequence",
+    "type": "flow.sequence",
     "steps": [
-      { "type": "log", "message": "a probe tripped a limit", "level": "error" },
-      { "type": "text", "value": "degraded" }
+      { "type": "effect.log", "message": "a probe tripped a limit", "level": "error" },
+      { "type": "value.text", "value": "degraded" }
     ]
   }
 }

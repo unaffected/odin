@@ -45,14 +45,25 @@ branches disagree — it is never a shortcut.
 ```
 engine/      Runtime: program format, loader/typecheck, resolver, output verification. What a game links.
 schema/      Compilation machinery: Schema, Report, messages, validate/emit passes.
-tasks/       THE task catalog — one package per domain, one file per task:
-  value/        null, toggle, number, text, list, dictionary, noop
-  arithmetic/   sum, product, quotient, remainder
-  guard/        toggle predicates: equals, ordering, range, type, number, and text guards
-  collection/   length
-  logic/        all, some, none
-  flow/         sequence, conditional, guard
-  effect/       log, random
+tasks/       THE task catalog — one package per module, one file per task, ids dot-namespaced by module:
+  value/        value.noop, value.null, value.toggle, value.number, value.text, value.list, value.dictionary,
+                value.is_null, value.is_toggle, value.is_number, value.is_text, value.is_list, value.is_dictionary,
+                value.is_any, value.length, value.get
+  number/       number.sum, number.product, number.quotient, number.remainder,
+                number.positive, number.negative, number.integer, number.multiple_of
+  text/         text.contains, text.starts_with, text.ends_with, text.matches, text.replace
+  list/         list.reduce
+  dictionary/   (reserved — no tasks yet)
+  guard/        guard.equal, guard.greater, guard.greater_or_equal, guard.less, guard.less_or_equal,
+                guard.between, guard.between_or_equal
+  logic/        logic.all, logic.some, logic.none
+  flow/         flow.sequence, flow.conditional, flow.guard
+  context/      context.get, context.set, context.exists, context.type
+  request/      request.send, request.header_get, request.header_set,
+                request.create, request.get, request.post, request.put, request.patch, request.delete
+  codec/        codec.json_parse, codec.json_print
+  effect/       effect.log, effect.random
+  validate/     (reserved — no tasks yet)
 compiler/    `compile` — the public document → program entry point.
 cli/         `ruthless compile x.json [-o x.rp]` and `ruthless run x.rp`
 tests/       The whole test suite: runtime, format, and pipeline tests in one package.
@@ -61,13 +72,13 @@ examples/    Sample documents
 
 The architecture is built to scale to hundreds of tasks:
 
-- **One file per task, everything together.** `tasks/arithmetic/sum.odin`
-  holds sum's Schema and its five lifecycle procs. The whole task,
-  one file; a new domain is a new directory.
-- **Domain-qualified proc names.** Every lifecycle proc is
-  `<stage>_<domain>_<task>` (`resolve_guard_equals`,
-  `compile_arithmetic_sum`, `validate_flow_guard`), and schema
-  variables follow (`schema_guard_equals`) — collision-proof and
+- **One file per task, everything together.** `tasks/number/sum.odin`
+  holds `number.sum`'s Schema and its five lifecycle procs. The whole
+  task, one file; a new module is a new directory.
+- **Module-qualified proc names.** Every lifecycle proc is
+  `<stage>_<module>_<name>` (`resolve_guard_equal`,
+  `compile_number_sum`, `validate_flow_guard`), and schema
+  variables follow (`schema_guard_equal`) — collision-proof and
   grep-exact across hundreds of tasks.
 - **Declarative, MCP-shaped schemas.** A task states its id, name,
   description, input schema, and output schema as data. The shared validator
@@ -90,20 +101,20 @@ time, outputs at run time:
 
 1. **Author time (validate the inputs).** Pass one walks the whole tree
    against each task's input schema — unknown tasks, missing and
-   unknown fields, wrong field shapes, and static type checks (`sum` operands
-   must produce numbers, a `conditional`'s condition must produce a
-   toggle, ...). Every problem lands in the Report, not just the first, and
-   a task that already failed is poisoned so one mistake reads as one
-   problem:
+   unknown fields, wrong field shapes, and static type checks (`number.sum`
+   operands must produce numbers, a `flow.conditional`'s condition must
+   produce a toggle, ...). Every problem lands in the Report, not just the
+   first, and a task that already failed is poisoned so one mistake reads
+   as one problem:
 
    ```
    error: broken.json: the schema has 2 problems.
 
      $.steps[0]
-       The "message" field of "log" is missing.
+       The "message" field of "effect.log" is missing.
 
      $.steps[1].left
-       The "left" field of "sum" must produce a number, but "text" produces text.
+       The "left" field of "number.sum" must produce a number, but "value.text" produces text.
    ```
 
    Pass two (emit) runs only on a clean report, so it cannot fail.
@@ -123,7 +134,7 @@ time, outputs at run time:
 ## Impure tasks
 
 The engine itself does no I/O or nondeterminism. Impure tasks (today:
-`log`, `random` — the `effect` domain) call a proc on `engine.Host` that the
+`effect.log`, `effect.random`) call a proc on `engine.Host` that the
 app provides:
 
 ```odin
@@ -131,57 +142,66 @@ value, error := engine.run(&program, engine.Host{user = &my_state, log = my_log_
 ```
 
 The engine validates the task's inputs before calling the host and
-verifies the host's answer after. Future impure tasks (`http`, `db`,
-...) each get a proc here — which is also what makes them mockable: the test
-suite runs workflows against a recording host and asserts on the calls, the
-same way the PHP prototype used Mockery.
+verifies the host's answer after. Future impure tasks (`request.send`
+already does; `db`, ...) each get a proc here — which is also what makes
+them mockable: the test suite runs workflows against a recording host and
+asserts on the calls, the same way the PHP prototype used Mockery.
 
 ## Task catalog
 
-| Domain | Type | Input | Output |
+| Module | Type | Input | Output |
 |--------|------|-------|--------|
-| value | `null` | — | null |
-| value | `toggle` | `value` | toggle |
-| value | `number` | `value` | number |
-| value | `text` | `value` | text |
-| value | `list` | `items` (tasks) | list; element type is the join of the items |
-| value | `dictionary` | `entries` (name → task) | dictionary; typed per property |
-| value | `noop` | — | null |
-| arithmetic | `sum`, `product`, `quotient`, `remainder` | `left`, `right` (number tasks) | number |
-| guard | `equals` | `left`, `right` (any tasks; deep equality) | toggle |
-| guard | `greater`, `greater_or_equal`, `less`, `less_or_equal` | `left`, `right` (number tasks) | toggle |
-| guard | `between` (strict), `between_or_equal` (inclusive) | `value`, `minimum`, `maximum` (number tasks) | toggle |
-| guard | `is_null`, `is_toggle`, `is_number`, `is_text`, `is_list`, `is_dictionary`, `is_any` | `value` (any task) | toggle |
-| guard | `positive`, `negative`, `integer` | `value` (number task) | toggle |
-| guard | `divisible` | `value`, `divisor` (number tasks; zero divisor is an error) | toggle |
-| guard | `contains`, `starts_with`, `ends_with` | `value` + `search`/`prefix`/`suffix` (text tasks) | toggle |
-| guard | `matches` | `value` (text task), `pattern` (literal regex, checked at author time) | toggle |
-| collection | `length` | `value` (text/list/dictionary task) | number (rune/element/entry count) |
-| logic | `all`, `some`, `none` | `conditions` (toggle tasks) | toggle |
-| effect | `random` | `min`, `max` (number tasks) | number (impure: host draws it) |
-| effect | `log` | `message`, `level?` (`debug`/`info`/`warning`/`error`) | null (impure: host logs it) |
-| flow | `sequence` | `steps` (any tasks) | value of last step |
-| flow | `conditional` | `condition` (toggle), `on_pass`, `on_fail?` | branch value |
-| flow | `guard` | `condition` (toggle), `message` (literal text) | null on pass; fails the run with the message otherwise |
+| value | `value.null` | — | null |
+| value | `value.toggle` | `value` | toggle |
+| value | `value.number` | `value` | number |
+| value | `value.text` | `value` | text |
+| value | `value.list` | `items` (tasks) | list; element type is the join of the items |
+| value | `value.dictionary` | `entries` (name → task) | dictionary; typed per property |
+| value | `value.noop` | — | null |
+| value | `value.is_null`, `value.is_toggle`, `value.is_number`, `value.is_text`, `value.is_list`, `value.is_dictionary`, `value.is_any` | `value` (any task) | toggle |
+| value | `value.length` | `value` (text/list/dictionary task) | number (rune/element/entry count) |
+| value | `value.get` | `value`, `path` | the value at that path |
+| number | `number.sum`, `number.product`, `number.quotient`, `number.remainder` | `left`, `right` (number tasks) | number |
+| number | `number.positive`, `number.negative`, `number.integer` | `value` (number task) | toggle |
+| number | `number.multiple_of` | `value`, `divisor` (number tasks; zero divisor is an error) | toggle |
+| text | `text.contains`, `text.starts_with`, `text.ends_with` | `value` + `search`/`prefix`/`suffix` (text tasks) | toggle |
+| text | `text.matches` | `value` (text task), `pattern` (literal regex, checked at author time) | toggle |
+| text | `text.replace` | `value`, `search`, `replacement` (text tasks) | text |
+| list | `list.reduce` | `list`, `initial`, `callback` (tasks) | the folded value |
+| guard | `guard.equal` | `left`, `right` (any tasks; deep equality) | toggle |
+| guard | `guard.greater`, `guard.greater_or_equal`, `guard.less`, `guard.less_or_equal` | `left`, `right` (number tasks) | toggle |
+| guard | `guard.between` (strict), `guard.between_or_equal` (inclusive) | `value`, `minimum`, `maximum` (number tasks) | toggle |
+| logic | `logic.all`, `logic.some`, `logic.none` | `conditions` (toggle tasks) | toggle |
+| flow | `flow.sequence` | `steps` (any tasks) | value of last step |
+| flow | `flow.conditional` | `condition` (toggle), `on_pass`, `on_fail?` | branch value |
+| flow | `flow.guard` | `condition` (toggle), `message` (literal text) | null on pass; fails the run with the message otherwise |
+| context | `context.get`, `context.set`, `context.exists`, `context.type` | `key` (text task), ... | reads/writes the run context |
+| request | `request.send` | `request` (a Request-shaped dictionary task) | the response value (impure: host performs it) |
+| request | `request.header_get`, `request.header_set` | `message`, `name`, ... | header read/write, case-insensitive |
+| request | `request.create`, `request.get`, `request.post`, `request.put`, `request.patch`, `request.delete` | `method`/`url`/`headers?`/`body?` | Request-shaped dictionary (composites) |
+| codec | `codec.json_parse`, `codec.json_print` | `value` | parsed/printed text |
+| effect | `effect.random` | `min`, `max` (number tasks) | number (impure: host draws it) |
+| effect | `effect.log` | `message`, `level?` (`debug`/`info`/`warning`/`error`) | null (impure: host logs it) |
 
 ### Validation, the engine's way
 
-Every validation rule is a task. Predicates (the `guard` domain) output
-toggles and compose through `logic` — `all` is allOf, `some` is anyOf,
-`none` is noneOf, exactly the Respect Validation composition model.
-Enforcement is `flow`'s `guard`: true passes and outputs null, false stops
-the run with `Run_Error.Guard_Failed` and records the message on
+Every validation rule is a task. Predicates (the `guard` module) output
+toggles and compose through `logic` — `logic.all` is allOf, `logic.some` is
+anyOf, `logic.none` is noneOf, exactly the Respect Validation composition
+model. Enforcement is `flow.guard`: true passes and outputs null, false
+stops the run with `Run_Error.Guard_Failed` and records the message on
 `Engine.failed_guard_message` for the host or CLI to report. Size rules are
-composed, not enumerated: `collection`'s `length` turns text, a list, or a
-dictionary into a number, and the number guards do the rest — `between` over
-`length` instead of a family of `length_between` tasks:
+composed, not enumerated: `value.length` turns text, a list, or a
+dictionary into a number, and the number guards do the rest —
+`guard.between` over `value.length` instead of a family of
+`length_between` tasks:
 
 ```json
-{"type": "guard",
- "condition": {"type": "between_or_equal",
-   "value": {"type": "length", "value": {"type": "text", "value": "ruthless"}},
-   "minimum": {"type": "number", "value": 3},
-   "maximum": {"type": "number", "value": 20}},
+{"type": "flow.guard",
+ "condition": {"type": "guard.between_or_equal",
+   "value": {"type": "value.length", "value": {"type": "value.text", "value": "ruthless"}},
+   "minimum": {"type": "value.number", "value": 3},
+   "maximum": {"type": "value.number", "value": 20}},
  "message": "the username must be 3 to 20 characters"}
 ```
 
@@ -190,14 +210,14 @@ JSON document is just the case where every one is a literal, and any item
 can be computed:
 
 ```json
-{"type": "list", "items": [
-  {"type": "number", "value": 1},
-  {"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 3}}
+{"type": "value.list", "items": [
+  {"type": "value.number", "value": 1},
+  {"type": "number.sum", "left": {"type": "value.number", "value": 2}, "right": {"type": "value.number", "value": 3}}
 ]}
 ```
 
-Semantics note vs the PHP prototype: `remainder` is a float modulo (`fmod`),
-not PHP's integer-truncating `%`.
+Semantics note vs the PHP prototype: `number.remainder` is a float modulo
+(`fmod`), not PHP's integer-truncating `%`.
 
 ### Adding a task
 
@@ -205,11 +225,11 @@ The set is closed at compile time (no plugin loading) and adding one is
 mechanical — one file and two registration lines:
 
 1. Add its `Kind` in `engine/program.odin`.
-2. Create `tasks/<domain>/<name>.odin` holding its Schema
-   (`schema_<domain>_<name>`) and its five lifecycle procs:
-   `validate_<domain>_<name>`, `compile_<domain>_<name>`,
-   `typecheck_<domain>_<name>`, `resolve_<domain>_<name>`,
-   `verify_<domain>_<name>`. A new domain is a new directory (and one import
+2. Create `tasks/<module>/<name>.odin` holding its Schema
+   (`schema_<module>_<name>`, JSON-facing id `"<module>.<name>"`) and its
+   five lifecycle procs: `validate_<module>_<name>`, `compile_<module>_<name>`,
+   `typecheck_<module>_<name>`, `resolve_<module>_<name>`,
+   `verify_<module>_<name>`. A new module is a new directory (and one import
    line in the catalog).
 3. Register it in both tables in `tasks/catalog.odin`. The runtime
    catalog is an exhaustive enumerated array, so a missing registration is a
@@ -222,12 +242,12 @@ plus one member in `engine.Type_Kind`.
 
 ## Binary format (`.rp`)
 
-Version 4: sectioned pools, zero-copy on load. Little-endian throughout;
+Version 5: sectioned pools, zero-copy on load. Little-endian throughout;
 the consts section is padded to 8-byte alignment.
 
 ```
 header (32 B)
-  magic "RTHL" | version u16 = 4 | flags u16 | root u32
+  magic "RTHL" | version u16 = 5 | flags u16 | root u32
   node_count u32 | operand_count u32 | const_count u32
   string_count u32 | blob_length u32
 

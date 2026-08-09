@@ -1,43 +1,43 @@
 {
-  "type": "sequence",
+  "type": "flow.sequence",
   "steps": [
     {
-      "type": "conditional",
+      "type": "flow.conditional",
       "condition": {
-        "type": "all",
+        "type": "logic.all",
         "conditions": [
           {
-            "type": "greater",
+            "type": "guard.greater",
             "left": {
-              "type": "sum",
-              "left": { "type": "number", "value": 10 },
+              "type": "number.sum",
+              "left": { "type": "value.number", "value": 10 },
               "right": {
-                "type": "product",
-                "left": { "type": "number", "value": 3 },
-                "right": { "type": "number", "value": 5 }
+                "type": "number.product",
+                "left": { "type": "value.number", "value": 3 },
+                "right": { "type": "value.number", "value": 5 }
               }
             },
-            "right": { "type": "number", "value": 10 }
+            "right": { "type": "value.number", "value": 10 }
           },
           {
-            "type": "none",
+            "type": "logic.none",
             "conditions": [
               {
-                "type": "greater",
-                "left": { "type": "number", "value": 25 },
-                "right": { "type": "number", "value": 50 }
+                "type": "guard.greater",
+                "left": { "type": "value.number", "value": 25 },
+                "right": { "type": "value.number", "value": 50 }
               }
             ]
           }
         ]
       },
-      "on_pass": { "type": "log", "message": "threshold is medium" },
-      "on_fail": { "type": "log", "message": "threshold is out of range", "level": "warning" }
+      "on_pass": { "type": "effect.log", "message": "threshold is medium" },
+      "on_fail": { "type": "effect.log", "message": "threshold is out of range", "level": "warning" }
     },
     {
-      "type": "remainder",
-      "left": { "type": "number", "value": 25 },
-      "right": { "type": "number", "value": 7 }
+      "type": "number.remainder",
+      "left": { "type": "value.number", "value": 25 },
+      "right": { "type": "value.number", "value": 7 }
     }
   ]
 }

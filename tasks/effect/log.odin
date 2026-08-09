@@ -11,7 +11,7 @@ import "../../engine"
 
 schema_effect_log := schema.Schema {
 	id          = .Log,
-	name        = "log",
+	name        = "effect.log",
 	description = "Asks the host to log a message; outputs null.",
 	input       = {
 		{name = "message", description = "The message to log.", shape = .Text_Literal},

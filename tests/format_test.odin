@@ -1,6 +1,6 @@
 package tests
 
-// Format v4 coverage: a synthetic program carrying every Kind round-trips
+// Format v5 coverage: a synthetic program carrying every Kind round-trips
 // byte-for-byte, and the builder's const pool deduplicates.
 
 import "core:slice"
@@ -73,7 +73,7 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Product, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Quotient, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Remainder, engine.node_operand(two), engine.node_operand(half))
-	hand_push(hand, .Equals, engine.node_operand(two), engine.node_operand(half))
+	hand_push(hand, .Equal, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Greater, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .All, engine.node_operand(yes))
 	hand_push(hand, .Some, engine.node_operand(yes))
@@ -97,7 +97,7 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Positive, engine.node_operand(two))
 	hand_push(hand, .Negative, engine.node_operand(two))
 	hand_push(hand, .Integer, engine.node_operand(two))
-	hand_push(hand, .Divisible, engine.node_operand(two), engine.node_operand(half))
+	hand_push(hand, .Multiple_Of, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Contains, engine.node_operand(hi), engine.node_operand(hi))
 	hand_push(hand, .Starts_With, engine.node_operand(hi), engine.node_operand(hi))
 	hand_push(hand, .Ends_With, engine.node_operand(hi), engine.node_operand(hi))

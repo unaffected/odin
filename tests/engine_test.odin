@@ -480,6 +480,6 @@ a_failed_guard_records_its_message_on_the_engine :: proc(test: ^testing.T) {
 }
 
 @(test)
-format_version_is_four :: proc(test: ^testing.T) {
-	testing.expect_value(test, engine.FORMAT_VERSION, u16(4))
+format_version_is_five :: proc(test: ^testing.T) {
+	testing.expect_value(test, engine.FORMAT_VERSION, u16(5))
 }

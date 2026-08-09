@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_logic_all := schema.Schema {
 	id          = .All,
-	name        = "all",
+	name        = "logic.all",
 	description = "Whether every condition is true; stops at the first false one.",
 	input       = {{name = "conditions", description = "The conditions to check.", shape = .Task_List, produces = {kind = .Toggle}}},
 	output      = {kind = .Toggle},

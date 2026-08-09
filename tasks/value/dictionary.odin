@@ -13,7 +13,7 @@ import "../../engine"
 
 schema_value_dictionary := schema.Schema {
 	id          = .Dictionary,
-	name        = "dictionary",
+	name        = "value.dictionary",
 	description = "A literal dictionary; each entry's value is a task.",
 	input       = {{name = "entries", description = "The name-to-task entries whose outputs become the properties.", shape = .Task_Map, produces = {kind = .Any}}},
 	output      = {kind = .Dictionary},

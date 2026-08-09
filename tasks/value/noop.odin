@@ -9,7 +9,7 @@ import "../../engine"
 
 schema_value_noop := schema.Schema {
 	id          = .Noop,
-	name        = "noop",
+	name        = "value.noop",
 	description = "Does nothing and outputs null.",
 	output      = {kind = .Null},
 	validate    = validate_value_noop,

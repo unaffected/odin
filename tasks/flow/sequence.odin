@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_flow_sequence := schema.Schema {
 	id          = .Sequence,
-	name        = "sequence",
+	name        = "flow.sequence",
 	description = "Runs its steps in order and outputs the last step's value.",
 	input       = {{name = "steps", description = "The tasks to run, in order.", shape = .Task_List, produces = {kind = .Any}}},
 	output      = {kind = .Any}, // the last step decides

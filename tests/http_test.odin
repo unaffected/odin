@@ -77,11 +77,11 @@ run_with_host :: proc(
 }
 
 @(private = "file")
-REQUEST_OBJECT :: `{"type": "dictionary", "entries": {
-	"method": {"type": "text", "value": "GET"},
-	"url": {"type": "text", "value": "https://example.test/events"},
-	"headers": {"type": "dictionary", "entries": {"accept": {"type": "text", "value": "application/json"}}},
-	"body": {"type": "null"}}}`
+REQUEST_OBJECT :: `{"type": "value.dictionary", "entries": {
+	"method": {"type": "value.text", "value": "GET"},
+	"url": {"type": "value.text", "value": "https://example.test/events"},
+	"headers": {"type": "value.dictionary", "entries": {"accept": {"type": "value.text", "value": "application/json"}}},
+	"body": {"type": "value.null"}}}`
 
 @(test)
 request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
@@ -90,7 +90,7 @@ request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
 		user    = &recording,
 		request = record_request,
 	}
-	value, run_error := run_with_host(test, `{"type": "request_send", "request": ` + REQUEST_OBJECT + `}`, host)
+	value, run_error := run_with_host(test, `{"type": "request.send", "request": ` + REQUEST_OBJECT + `}`, host)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 
 	response := value.(map[string]engine.Value)
@@ -103,7 +103,7 @@ request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
 
 @(test)
 request_send_without_a_capable_host_fails_cleanly :: proc(test: ^testing.T) {
-	_, run_error := run_with_host(test, `{"type": "request_send", "request": ` + REQUEST_OBJECT + `}`, engine.Host{})
+	_, run_error := run_with_host(test, `{"type": "request.send", "request": ` + REQUEST_OBJECT + `}`, engine.Host{})
 	testing.expect_value(test, run_error, engine.Run_Error.Effect_Failed)
 }
 
@@ -115,9 +115,9 @@ header_get_matches_case_insensitively :: proc(test: ^testing.T) {
 		request = record_request,
 	}
 	value, run_error := run_with_host(test, `{
-		"type": "header_get",
-		"message": {"type": "request_send", "request": ` + REQUEST_OBJECT + `},
-		"name": {"type": "text", "value": "content-type"}}`, host)
+		"type": "request.header_get",
+		"message": {"type": "request.send", "request": ` + REQUEST_OBJECT + `},
+		"name": {"type": "value.text", "value": "content-type"}}`, host)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "application/json")
 }
@@ -125,12 +125,12 @@ header_get_matches_case_insensitively :: proc(test: ^testing.T) {
 @(test)
 header_set_normalizes_and_replaces :: proc(test: ^testing.T) {
 	value, run_error := run_with_host(test, `{
-		"type": "header_get",
-		"message": {"type": "header_set",
+		"type": "request.header_get",
+		"message": {"type": "request.header_set",
 			"message": ` + REQUEST_OBJECT + `,
-			"name": {"type": "text", "value": "Accept"},
-			"value": {"type": "text", "value": "text/html"}},
-		"name": {"type": "text", "value": "ACCEPT"}}`, engine.Host{})
+			"name": {"type": "value.text", "value": "Accept"},
+			"value": {"type": "value.text", "value": "text/html"}},
+		"name": {"type": "value.text", "value": "ACCEPT"}}`, engine.Host{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "text/html")
 }
@@ -143,8 +143,8 @@ request_get_compiles_to_request_send_over_an_object :: proc(test: ^testing.T) {
 	// Request_Send node over an Object literal, and no trace of the
 	// composite exists in the binary.
 	source := `{
-		"type": "request_get",
-		"url": {"type": "text", "value": "https://example.test/"}}`
+		"type": "request.get",
+		"url": {"type": "value.text", "value": "https://example.test/"}}`
 	program, report, ok := compiler.compile(transmute([]byte)source)
 	defer compiler.destroy_report(&report)
 	testing.expectf(test, ok, "compile failed: %v", report.problems)
@@ -168,9 +168,9 @@ request_post_sends_method_and_body :: proc(test: ^testing.T) {
 		request = record_request,
 	}
 	_, run_error := run_with_host(test, `{
-		"type": "request_post",
-		"url": {"type": "text", "value": "https://example.test/items"},
-		"body": {"type": "json_print", "value": {"type": "dictionary", "entries": {"name": {"type": "text", "value": "odin"}}}}}`, host)
+		"type": "request.post",
+		"url": {"type": "value.text", "value": "https://example.test/items"},
+		"body": {"type": "codec.json_print", "value": {"type": "value.dictionary", "entries": {"name": {"type": "value.text", "value": "odin"}}}}}`, host)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, recording.method, "POST")
 	testing.expect_value(test, recording.body, `{"name":"odin"}`)
@@ -179,18 +179,18 @@ request_post_sends_method_and_body :: proc(test: ^testing.T) {
 @(test)
 request_create_builds_without_sending :: proc(test: ^testing.T) {
 	value, run_error := run_with_host(test, `{
-		"type": "get",
-		"value": {"type": "request_create",
+		"type": "value.get",
+		"value": {"type": "request.create",
 			"method": "PUT",
-			"url": {"type": "text", "value": "https://example.test/items/1"}},
-		"path": {"type": "text", "value": "method"}}`, engine.Host{})
+			"url": {"type": "value.text", "value": "https://example.test/items/1"}},
+		"path": {"type": "value.text", "value": "method"}}`, engine.Host{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "PUT")
 }
 
 @(test)
 request_get_rejects_a_missing_url :: proc(test: ^testing.T) {
-	source := `{"type": "request_get"}`
+	source := `{"type": "request.get"}`
 	_, report, ok := compiler.compile(transmute([]byte)source)
 	defer compiler.destroy_report(&report)
 	testing.expect(test, !ok, "a request_get without url must fail validation")

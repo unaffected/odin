@@ -32,17 +32,17 @@ package tasks
 import "../schema"
 import "../engine"
 
-import "arithmetic"
 import "codec"
-import "collection"
+import run_context "context"
 import "effect"
 import "flow"
 import "guard"
-import "http"
-import "value"
+import "list"
 import "logic"
-import run_context "context"
+import "number"
+import "request"
 import "text"
+import "value"
 
 @(init)
 register :: proc "contextless" () {
@@ -63,6 +63,7 @@ register :: proc "contextless" () {
 
 @(private)
 schema_catalog := [?]schema.Schema {
+	// value — literals, guards, and structural access over any value.
 	value.schema_value_noop,
 	value.schema_value_null,
 	value.schema_value_toggle,
@@ -70,57 +71,81 @@ schema_catalog := [?]schema.Schema {
 	value.schema_value_text,
 	value.schema_value_list,
 	value.schema_value_dictionary,
-	arithmetic.schema_arithmetic_sum,
-	arithmetic.schema_arithmetic_product,
-	arithmetic.schema_arithmetic_quotient,
-	arithmetic.schema_arithmetic_remainder,
-	guard.schema_guard_equals,
+	value.schema_value_is_null,
+	value.schema_value_is_toggle,
+	value.schema_value_is_number,
+	value.schema_value_is_text,
+	value.schema_value_is_list,
+	value.schema_value_is_dictionary,
+	value.schema_value_is_any,
+	value.schema_value_length,
+	value.schema_value_get,
+
+	// number — arithmetic and numeric guards.
+	number.schema_number_sum,
+	number.schema_number_product,
+	number.schema_number_quotient,
+	number.schema_number_remainder,
+	number.schema_number_positive,
+	number.schema_number_negative,
+	number.schema_number_integer,
+	number.schema_number_multiple_of,
+
+	// text — string guards and manipulation.
+	text.schema_text_contains,
+	text.schema_text_starts_with,
+	text.schema_text_ends_with,
+	text.schema_text_matches,
+	text.schema_text_replace,
+
+	// list — operations over the List value shape.
+	list.schema_list_reduce,
+
+	// dictionary — reserved for the fixed module set (no tasks yet).
+
+	// guard — comparisons over ordered values.
+	guard.schema_guard_equal,
 	guard.schema_guard_greater,
 	guard.schema_guard_greater_or_equal,
 	guard.schema_guard_less,
 	guard.schema_guard_less_or_equal,
 	guard.schema_guard_between,
 	guard.schema_guard_between_or_equal,
-	guard.schema_guard_is_null,
-	guard.schema_guard_is_toggle,
-	guard.schema_guard_is_number,
-	guard.schema_guard_is_text,
-	guard.schema_guard_is_list,
-	guard.schema_guard_is_dictionary,
-	guard.schema_guard_is_any,
-	guard.schema_guard_positive,
-	guard.schema_guard_negative,
-	guard.schema_guard_integer,
-	guard.schema_guard_divisible,
-	guard.schema_guard_contains,
-	guard.schema_guard_starts_with,
-	guard.schema_guard_ends_with,
-	guard.schema_guard_matches,
-	collection.schema_collection_length,
-	collection.schema_collection_get,
-	collection.schema_collection_reduce,
+
+	// logic — combinators over toggle tasks.
 	logic.schema_logic_all,
 	logic.schema_logic_some,
 	logic.schema_logic_none,
-	effect.schema_effect_log,
-	effect.schema_effect_random,
+
+	// flow — control flow.
 	flow.schema_flow_sequence,
 	flow.schema_flow_conditional,
 	flow.schema_flow_guard,
+
+	// context — the run context and callback frames.
 	run_context.schema_context_get,
 	run_context.schema_context_set,
 	run_context.schema_context_exists,
 	run_context.schema_context_type,
-	text.schema_text_replace,
+
+	// request — building and sending HTTP messages.
+	request.schema_request_send,
+	request.schema_request_header_get,
+	request.schema_request_header_set,
+	request.schema_request_create,
+	request.schema_request_get,
+	request.schema_request_post,
+	request.schema_request_put,
+	request.schema_request_patch,
+	request.schema_request_delete,
+
+	// codec — encoding and decoding text.
 	codec.schema_codec_json_parse,
 	codec.schema_codec_json_print,
-	http.schema_http_request_send,
-	http.schema_http_header_get,
-	http.schema_http_header_set,
-	http.schema_http_request_create,
-	http.schema_http_request_get,
-	http.schema_http_request_post,
-	http.schema_http_request_put,
-	http.schema_http_request_patch,
-	http.schema_http_request_delete,
+
+	// effect — impure host effects.
+	effect.schema_effect_log,
+	effect.schema_effect_random,
+
+	// validate — reserved for the fixed module set (no tasks yet).
 }

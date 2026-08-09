@@ -9,7 +9,7 @@ import "../../engine"
 
 schema_guard_less := schema.Schema {
 	id          = .Less,
-	name        = "less",
+	name        = "guard.less",
 	description = "Whether the left number is below the right.",
 	input       = {
 		{name = "left", description = "The left operand.", shape = .Task, produces = {kind = .Number}},

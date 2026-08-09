@@ -14,7 +14,7 @@ import "../../engine"
 
 schema_text_replace := schema.Schema {
 	id          = .Replace,
-	name        = "replace",
+	name        = "text.replace",
 	description = "Replaces the first (or every) occurrence of a match inside a text.",
 	input       = {
 		{name = "text", description = "The text to search.", shape = .Task, produces = {kind = .Text}},

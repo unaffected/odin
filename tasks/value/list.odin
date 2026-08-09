@@ -13,7 +13,7 @@ import "../../engine"
 
 schema_value_list := schema.Schema {
 	id          = .List,
-	name        = "list",
+	name        = "value.list",
 	description = "A literal list; each item is a task resolved in order.",
 	input       = {{name = "items", description = "The tasks whose outputs become the elements.", shape = .Task_List, produces = {kind = .Any}}},
 	output      = {kind = .List},

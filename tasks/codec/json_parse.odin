@@ -13,7 +13,7 @@ import "../../engine"
 
 schema_codec_json_parse := schema.Schema {
 	id          = .Json_Parse,
-	name        = "json_parse",
+	name        = "codec.json_parse",
 	description = "Parses JSON text into a value.",
 	input       = {
 		{name = "text", description = "The JSON text to parse.", shape = .Task, produces = {kind = .Text}},

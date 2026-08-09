@@ -13,7 +13,7 @@ import "../../engine"
 
 schema_context_type := schema.Schema {
 	id          = .Context_Type,
-	name        = "context_type",
+	name        = "context.type",
 	description = "Outputs the type name of the value stored under a key.",
 	input       = {{name = "key", description = "The key to examine.", shape = .Task, produces = {kind = .Text}}},
 	output      = {kind = .Text},

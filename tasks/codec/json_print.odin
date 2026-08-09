@@ -15,7 +15,7 @@ import "../../engine"
 
 schema_codec_json_print := schema.Schema {
 	id          = .Json_Print,
-	name        = "json_print",
+	name        = "codec.json_print",
 	description = "Writes a value as JSON text.",
 	input       = {{name = "value", description = "The value to write.", shape = .Task, produces = {kind = .Any}}},
 	output      = {kind = .Text},

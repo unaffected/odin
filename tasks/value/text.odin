@@ -10,7 +10,7 @@ import "../../engine"
 
 schema_value_text := schema.Schema {
 	id          = .Text,
-	name        = "text",
+	name        = "value.text",
 	description = "A literal text value.",
 	input       = {{name = "value", description = "The text itself.", shape = .Text_Literal}},
 	output      = {kind = .Text},

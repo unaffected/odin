@@ -9,7 +9,7 @@ import "../../engine"
 
 schema_guard_less_or_equal := schema.Schema {
 	id          = .Less_Or_Equal,
-	name        = "less_or_equal",
+	name        = "guard.less_or_equal",
 	description = "Whether the left number is at most the right.",
 	input       = {
 		{name = "left", description = "The left operand.", shape = .Task, produces = {kind = .Number}},
