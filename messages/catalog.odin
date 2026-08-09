@@ -159,4 +159,44 @@ register_defaults :: proc "contextless" () {
 		message = "The {field} must be a valid NIF number.",
 		negated = "The {field} must not be a NIF number.",
 	}
+
+	// Task 16 — the disposition table's gap-filling aliases and composite:
+	// bic, roman_numeral, time, yes, no, ip_cidr (aliases_validators.odin),
+	// control/graphical (charset classes), not_blank (composite).
+	defaults["bic"] = {
+		message = "The {field} must be a valid BIC.",
+		negated = "The {field} must not be a BIC.",
+	}
+	defaults["roman_numeral"] = {
+		message = "The {field} must be a valid Roman numeral.",
+		negated = "The {field} must not be a Roman numeral.",
+	}
+	defaults["time"] = {
+		message = "The {field} must be a valid time.",
+		negated = "The {field} must not be a time.",
+	}
+	defaults["yes"] = {
+		message = "The {field} must be an affirmative word.",
+		negated = "The {field} must not be an affirmative word.",
+	}
+	defaults["no"] = {
+		message = "The {field} must be a negative word.",
+		negated = "The {field} must not be a negative word.",
+	}
+	defaults["ip_cidr"] = {
+		message = "The {field} must be a valid IPv4 CIDR range.",
+		negated = "The {field} must not be an IPv4 CIDR range.",
+	}
+	defaults["control"] = {
+		message = "The {field} must be entirely control characters.",
+		negated = "The {field} must not be entirely control characters.",
+	}
+	defaults["graphical"] = {
+		message = "The {field} must be entirely graphical characters.",
+		negated = "The {field} must not be entirely graphical characters.",
+	}
+	defaults["not_blank"] = {
+		message = "The {field} must not be blank.",
+		negated = "The {field} must be blank.",
+	}
 }

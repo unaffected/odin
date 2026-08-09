@@ -188,6 +188,10 @@ schema_catalog := [?]schema.Schema {
 	text.schema_text_nip,
 	text.schema_text_nif,
 
+	// text — validator catalog (Task 16): the alias/class gaps the
+	// disposition table (docs/validator-dispositions.md) found and closed.
+	text.schema_text_not_blank,
+
 	// list — operations over the List value shape.
 	list.schema_list_reduce,
 	list.schema_list_map,

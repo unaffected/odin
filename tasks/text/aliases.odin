@@ -80,6 +80,18 @@ aliases_text := []schema.Alias {
 		bindings = {{field = "class", value = "consonant"}},
 	},
 	{
+		name = "text.control",
+		description = "Whether the text is entirely control characters (runes below 0x20 or 0x7F).",
+		target = "text.charset",
+		bindings = {{field = "class", value = "control"}},
+	},
+	{
+		name = "text.graphical",
+		description = "Whether the text is entirely graphical characters (printable, excluding space).",
+		target = "text.charset",
+		bindings = {{field = "class", value = "graphical"}},
+	},
+	{
 		name = "text.lowercase",
 		description = "Whether the text is entirely lowercase.",
 		target = "text.casing",

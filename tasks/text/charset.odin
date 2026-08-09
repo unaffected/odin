@@ -30,6 +30,8 @@ CHARSET_CHOICES := []string {
 	"printable",
 	"vowel",
 	"consonant",
+	"control",
+	"graphical",
 }
 
 schema_text_charset := schema.Schema {
@@ -56,6 +58,8 @@ schema_text_charset := schema.Schema {
 				"printable",
 				"vowel",
 				"consonant",
+				"control",
+				"graphical",
 			},
 		},
 	},
@@ -163,6 +167,10 @@ rune_in_class :: proc(r: rune, class: string) -> bool {
 		return is_ascii_vowel(r)
 	case "consonant":
 		return is_ascii_alpha(r) && !is_ascii_vowel(r)
+	case "control":
+		return r < 0x20 || r == 0x7f
+	case "graphical":
+		return !unicode.is_control(r) && r != ' '
 	}
 	return false
 }

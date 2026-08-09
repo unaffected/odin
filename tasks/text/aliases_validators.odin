@@ -86,4 +86,40 @@ aliases_validators := []schema.Alias {
 		target = "text.matches",
 		bindings = {{field = "pattern", value = `^[A-Z]{2}-[A-Z0-9]{1,3}$`}},
 	},
+	{
+		name = "text.bic",
+		description = "Whether the text has ISO 9362 Business Identifier Code shape.",
+		target = "text.matches",
+		bindings = {{field = "pattern", value = `^[A-Za-z]{4}[A-Za-z]{2}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$`}},
+	},
+	{
+		name = "text.roman_numeral",
+		description = "Whether the text is a valid Roman numeral.",
+		target = "text.matches",
+		bindings = {{field = "pattern", value = `^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$`}},
+	},
+	{
+		name = "text.time",
+		description = "Whether the text is a valid 24-hour time (\"HH:MM\" or \"HH:MM:SS\").",
+		target = "text.matches",
+		bindings = {{field = "pattern", value = `^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$`}},
+	},
+	{
+		name = "text.yes",
+		description = "Whether the text is an affirmative word (\"y\", \"Y\", \"yes\", ...).",
+		target = "text.matches",
+		bindings = {{field = "pattern", value = `^[Yy]([Ee][Ss])?$`}},
+	},
+	{
+		name = "text.no",
+		description = "Whether the text is a negative word (\"n\", \"N\", \"no\", ...).",
+		target = "text.matches",
+		bindings = {{field = "pattern", value = `^[Nn]([Oo])?$`}},
+	},
+	{
+		name = "text.ip_cidr",
+		description = "Whether the text is a valid IPv4 address in CIDR notation (\"a.b.c.d/nn\").",
+		target = "text.matches",
+		bindings = {{field = "pattern", value = `^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/([0-9]|[12][0-9]|3[0-2])$`}},
+	},
 }

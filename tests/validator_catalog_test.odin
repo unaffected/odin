@@ -287,6 +287,64 @@ test_validator_catalog :: proc(t: ^testing.T) {
 			valid = {"489325289", "809570157", "430391170"},
 			invalid = {"489325280", "12345678", "not-a-nif"},
 		},
+		{
+			// Task 16 — the disposition table's gap-filling aliases and
+			// composite: coverage for docs/validator-dispositions.md's
+			// bic, roman_numeral, time, yes, no, ip_cidr, control,
+			// graphical, not_blank rows.
+			task = "text.bic",
+			rule = "bic",
+			valid = {"DEUTDEFF", "NEDSZAJJXXX", "RABONL2U"},
+			invalid = {"DEUTDEFF5", "1EUTDEFF", "DE"},
+		},
+		{
+			task = "text.roman_numeral",
+			rule = "roman_numeral",
+			valid = {"XIV", "MCMXCIV", "III"},
+			invalid = {"IIII", "ABC", "MMMM"},
+		},
+		{
+			task = "text.time",
+			rule = "time",
+			valid = {"09:30", "23:59:59", "00:00"},
+			invalid = {"24:00", "9:30", "12:60"},
+		},
+		{
+			task = "text.yes",
+			rule = "yes",
+			valid = {"y", "yes", "YES"},
+			invalid = {"yeah", "no", "Yess"},
+		},
+		{
+			task = "text.no",
+			rule = "no",
+			valid = {"n", "no", "NO"},
+			invalid = {"nope", "yes", "N1"},
+		},
+		{
+			task = "text.ip_cidr",
+			rule = "ip_cidr",
+			valid = {"192.168.1.0/24", "10.0.0.0/8", "0.0.0.0/0"},
+			invalid = {"192.168.1.0", "192.168.1.0/33", "999.1.1.1/24"},
+		},
+		{
+			task = "text.control",
+			rule = "control",
+			valid = {"\t", "\n", "\r"},
+			invalid = {"a", " ", "\t "},
+		},
+		{
+			task = "text.graphical",
+			rule = "graphical",
+			valid = {"abc", "123", "!@#"},
+			invalid = {" ", "a b", "\t"},
+		},
+		{
+			task = "text.not_blank",
+			rule = "not_blank",
+			valid = {"a", " a ", "hello"},
+			invalid = {"", "   ", "\t\n"},
+		},
 	}
 
 	for fixture in fixtures {
