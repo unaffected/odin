@@ -32,8 +32,12 @@ data-platform plan changes its answers to the "where" and "when" questions.
    (`exists`, `unique`, `references`) for one resource compiles into a
    single `validate.service` node, so the host is asked once per resource
    per run, no matter how many such rules the author wrote. The host
-   contract is fail-closed: no `service` proc, or `ok = false`, is
-   `.Missing_Capability`, never a silent pass.
+   contract is fail-closed on three branches, never a silent pass: no
+   `service` proc is `.Missing_Capability`, `ok = false` is
+   `.Missing_Capability`, and an answer batch whose length differs from the
+   batch of checks it was given is `.Effect_Failed` — the answers cannot be
+   matched to the checks that produced them, so the run is refused rather
+   than an alignment guessed.
 5. **Messages render through the messages package.** Findings become
    sentences only at the edge, via `messages.render`, resolving in this
    order: field override → application override → locale catalog → rule

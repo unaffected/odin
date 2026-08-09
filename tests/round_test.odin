@@ -266,6 +266,11 @@ test_round_end_to_end_validation_program :: proc(t: ^testing.T) {
 	testing.expect_value(t, messages.render(running.findings[2], options, context.temp_allocator), "The company is required when is_business is set.")
 	// 4. rule default (messages/catalog.odin's "unique")
 	testing.expect_value(t, messages.render(running.findings[4], options, context.temp_allocator), "The email address must be unique.")
+	// The same layer for a bound rule, interpolating the bound the finding
+	// carried: "min" has its own rule default, so this no longer falls
+	// through to the hardcoded "is invalid" sentence. The field has no
+	// label here, so the path is the field name.
+	testing.expect_value(t, messages.render(running.findings[3], options, context.temp_allocator), "The items.1.quantity must be at least 1.")
 }
 
 // --- 2. verify end to end, with authored-path provenance ---------------

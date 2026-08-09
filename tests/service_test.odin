@@ -105,6 +105,34 @@ test_service_batches_one_call_per_resource :: proc(t: ^testing.T) {
 	testing.expect_value(t, running.findings[0].rule, "exists")
 }
 
+// A host that answers a batch of the wrong length: three checks in, two
+// answers out. The engine cannot tell which answer belongs to which check,
+// so the run is refused.
+@(private = "file")
+answer_short_batch :: proc(user: rawptr, resource: string, checks: []engine.Service_Check) -> (passed: []bool, ok: bool) {
+	answers := make([]bool, len(checks) - 1, context.temp_allocator)
+	for position in 0 ..< len(answers) {
+		answers[position] = true
+	}
+	return answers, true
+}
+
+@(test)
+test_service_fails_closed_on_a_mismatched_batch_length :: proc(t: ^testing.T) {
+	// The third fail-closed branch (see tasks/validate/service.odin's
+	// header and docs/resource-rules-contract.md): a broken host contract
+	// is .Effect_Failed, and no finding is invented from the answers that
+	// did arrive.
+	host := engine.Host {
+		service = answer_short_batch,
+	}
+	running, program, _, error := run_with_host_and_context(t, SERVICE_SOURCE, host)
+	defer destroy_run(&running, &program)
+
+	testing.expect_value(t, error, engine.Run_Error.Effect_Failed)
+	testing.expect_value(t, len(running.findings), 0)
+}
+
 @(test)
 test_service_fails_closed_without_capability :: proc(t: ^testing.T) {
 	running, program, _, error := run_with_host_and_context(t, SERVICE_SOURCE, engine.default_host())

@@ -185,19 +185,20 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | value | `value.noop` | — | null |
 | value | `value.is_type` | `value` (any task), `kind` (choice: `null`/`toggle`/`number`/`text`/`list`/`dictionary`/`any`) | toggle |
 | value | `value.length` | `value` (text/list/dictionary task) | number (rune/element/entry count) |
-| value | `value.get` | `value`, `path` | the value at that path |
+| value | `value.get` | `value`, `path`, `fallback?` (resolved when the path misses) | the value at that path |
 | value | `value.verify` | `value`, `schema` (MCP-shaped dictionary) | the value, refined to the schema's type; findings + `.Verification_Failed` on mismatch |
 | value | `value.in_set` | `value`, `set` (list task) | toggle |
 | value | `value.empty`, `value.not_empty` | `value` | toggle |
 | number | `number.sum`, `number.product`, `number.quotient`, `number.remainder` | `left`, `right` (number tasks) | number |
 | number | `number.positive`, `number.negative`, `number.integer`, `number.finite` | `value` (number task) | toggle |
 | number | `number.multiple_of` | `value`, `divisor` (number tasks; zero divisor is an error) | toggle |
-| number | `number.odd`, `number.sign`, `number.leap_year` | `value` (number task) | toggle / number |
+| number | `number.odd`, `number.leap_year` | `value` (number task) | toggle |
+| number | `number.sign` | `value` (number task) | text (`"positive"`, `"negative"`, or `"zero"`) |
 | text | `text.contains`, `text.starts_with`, `text.ends_with` | `value` + `search`/`prefix`/`suffix` (text tasks) | toggle |
 | text | `text.matches` | `value` (text task), `pattern` (literal regex, checked at author time) | toggle |
-| text | `text.replace` | `value`, `search`, `replacement` (text tasks) | text |
-| text | `text.casing` | `value`, `casing` (choice: `lower`/`upper`/`title`) | toggle |
-| text | `text.charset` | `value`, `class` (choice: `alpha`, `digit`, `hexadecimal`, `base64`, ...) | toggle |
+| text | `text.replace` | `text`, `match`, `replacement` (text tasks), `all?` (toggle literal, default false) | text |
+| text | `text.casing` | `value`, `casing` (choice: `upper`/`lower`/`title`) | toggle |
+| text | `text.charset` | `value`, `class` (choice: `alpha`, `alphanumeric`, `digit`, `hex`, `base64`, `punctuation`, `whitespace`, `printable`, `vowel`, `consonant`, `control`, `graphical`) | toggle |
 | text | `text.trimmed`, `text.not_blank` | `value` (text task) | toggle |
 | text | `text.checksum` | `value`, `algorithm` (choice: `luhn`, `mod11`, `mod97`, `verhoeff`, `ean13`, `cpf`, `cnpj`, `bsn`, `pesel`, `nip`, `nif`) | toggle |
 | text | `text.parse_date` | `value`, `fallback?` | dictionary (the parsed date's parts) |
@@ -205,7 +206,8 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | list | `list.reduce` | `list`, `initial`, `callback` (tasks) | the folded value |
 | list | `list.map`, `list.filter` | `list`, `callback` (`$callback.element` / `$callback.index` in context) | list |
 | list | `list.each` | `list`, `callback` (toggle) | toggle — resolves every element, no early exit |
-| list | `list.sorted`, `list.unique` | `list` | toggle |
+| list | `list.sorted` | `list`, `direction` (choice: `ascending`/`descending`) | toggle |
+| list | `list.unique` | `list` | toggle |
 | list | `list.contains_all`, `list.contains_any` | `list`, `values` | toggle |
 | guard | `guard.equal` | `left`, `right` (any tasks; deep equality) | toggle |
 | guard | `guard.greater`, `guard.greater_or_equal`, `guard.less`, `guard.less_or_equal` | `left`, `right` (number tasks) | toggle |
@@ -219,7 +221,8 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | request | `request.send` | `request` (a Request-shaped dictionary task) | the response value (impure: host performs it) |
 | request | `request.header_get`, `request.header_set` | `message`, `name`, ... | header read/write, case-insensitive |
 | request | `request.create`, `request.get`, `request.post`, `request.put`, `request.patch`, `request.delete` | `method`/`url`/`headers?`/`body?` | Request-shaped dictionary (composites) |
-| codec | `codec.json_parse`, `codec.json_print` | `value` | parsed/printed text |
+| codec | `codec.json_parse` | `text`, `fallback?` (resolved when the text is not valid JSON) | the parsed value |
+| codec | `codec.json_print` | `value` | JSON text |
 | effect | `effect.random` | `min`, `max` (number tasks) | number (impure: host draws it) |
 | effect | `effect.log` | `message`, `level?` (`debug`/`info`/`warning`/`error`) | null (impure: host logs it) |
 | validate | `validate.rule` | `check` (toggle), `path` (text task), `rule` (literal), `negated?`, `parameters?` | toggle; appends a Finding when it fails |
@@ -227,6 +230,12 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | validate | `validate.record` | `fields` (toggle tasks) | toggle; collects across fields without bailing |
 | validate | `validate.service` | `resource` (literal), `checks` (dictionary tasks) | toggle (impure: one batched host call per resource) |
 | validate | `validate.dns_resolves`, `validate.reachable` | `value` (text task) | toggle (impure: host answers; fails closed) |
+
+`text.charset`'s hexadecimal class is spelled `hex`, not `hexadecimal` —
+`"class": "hexadecimal"` is refused at author time. The *alias* is named
+`text.hexadecimal` (aliases are named for readers, classes for the engine),
+so authors write either `{"type": "text.hexadecimal", "value": ...}` or
+`{"type": "text.charset", "value": ..., "class": "hex"}`.
 
 ### Validation, the engine's way
 

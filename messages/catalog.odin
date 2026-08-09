@@ -222,4 +222,20 @@ register_defaults :: proc "contextless" () {
 		message = "The {field} must be reachable.",
 		negated = "The {field} must not be reachable.",
 	}
+
+	// The two numeric-bound rules every authoring surface emits, over
+	// guard.greater_or_equal and guard.less_or_equal. Their parameter names
+	// are the bound itself ({min}, {max}), which is what the authored
+	// parameters dictionary carries — see docs/resource-rules-contract.md's
+	// worked example. Without these two entries a bound finding rendered
+	// through the hardcoded fallback, "The {field} is invalid ({rule}).",
+	// which tells the reader nothing about the bound it broke.
+	defaults["min"] = {
+		message = "The {field} must be at least {min}.",
+		negated = "The {field} must be less than {min}.",
+	}
+	defaults["max"] = {
+		message = "The {field} must be at most {max}.",
+		negated = "The {field} must be more than {max}.",
+	}
 }

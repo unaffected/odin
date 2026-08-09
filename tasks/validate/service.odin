@@ -17,9 +17,17 @@ package validate
 // []engine.Service_Check (temp allocator), makes exactly one host.service
 // call, then for each check the host marked failed, appends a finding at
 // that check's path with that check's rule and parameters. Output: whether
-// every check passed. A nil host.service proc, or ok = false from it,
-// fails the run with .Missing_Capability — this validator never fails
-// open.
+// every check passed.
+//
+// This validator fails closed on three branches, never open:
+//   1. a nil host.service proc         -> .Missing_Capability
+//   2. ok = false from host.service    -> .Missing_Capability
+//   3. len(passed) != len(checks)      -> .Effect_Failed
+// The third is the host answering a batch of a different length from the
+// one it was handed. That is a broken host contract, not a validation
+// outcome: the answers cannot be matched to the checks that produced
+// them, so the run is refused rather than an alignment guessed and
+// checks nobody actually ran reported as passing.
 
 import "core:encoding/json"
 
