@@ -1,10 +1,12 @@
 package tests
 
-// The whole data catalog in one authored document: examples/inventory.json
-// creates a resource, defines fields and an index, inserts records through
-// the run context, and ends on a filtered, ordered record.find — proving
-// task chaining (context.set / context.get / value.get) works against a
-// real workspace end to end.
+// The whole data catalog in one authored document:
+// examples/data/inventory.json ensures its resource, fields, and index
+// exist (create on the first run, skip after), upserts its records
+// through find + conditional, and ends on a filtered, ordered
+// record.find — proving task chaining (context.set / context.get /
+// value.get / list.filter callbacks) works against a real workspace end
+// to end, and re-running is safe.
 
 import "core:fmt"
 import "core:os"
@@ -14,7 +16,7 @@ import "../compiler"
 import "../engine"
 import "../workspace"
 
-INVENTORY_SCHEMA := #load("../examples/inventory.json", string)
+INVENTORY_SCHEMA := #load("../examples/data/inventory.json", string)
 
 @(test)
 inventory_example_runs_end_to_end :: proc(test: ^testing.T) {
@@ -57,4 +59,21 @@ inventory_example_runs_end_to_end :: proc(test: ^testing.T) {
 
 	_, leaked := record["id"]
 	testing.expect(test, !leaked, "internal id leaked into the example's output")
+
+	// The same program against the same workspace: the ensure steps skip,
+	// the upserts restock, and the second run is the proof the example is
+	// safe to run forever.
+	again, again_error := engine.run_program(&compiled, application)
+	testing.expect_value(test, again_error, engine.Run_Error.None)
+	restocked, restocked_is_list := again.([]engine.Value)
+	if !testing.expect(test, restocked_is_list, "the second run must also end on a record list") {
+		return
+	}
+	testing.expect_value(test, len(restocked), 2)
+	first_values := restocked[0].(map[string]engine.Value)["values"].(map[string]engine.Value)
+	second_values := restocked[1].(map[string]engine.Value)["values"].(map[string]engine.Value)
+	testing.expect(test, engine.equal_values(first_values["name"], "gadget"), "descending order must put the gadget first")
+	testing.expect(test, engine.equal_values(first_values["quantity"], 24.0), "the gadget upsert did not restock")
+	testing.expect(test, engine.equal_values(second_values["name"], "widget"), "the widget must cross the threshold on run two")
+	testing.expect(test, engine.equal_values(second_values["quantity"], 10.0), "the widget upsert did not restock")
 }

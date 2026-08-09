@@ -15,12 +15,14 @@ EXAMPLE_SCHEMAS := [?]struct {
 	name:   string,
 	source: string,
 } {
-	{"damage", #load("../examples/damage.json", string)},
-	{"fizzbuzz", #load("../examples/fizzbuzz.json", string)},
-	{"github-score", #load("../examples/github-score.json", string)},
-	{"health-check", #load("../examples/health-check.json", string)},
-	{"signup", #load("../examples/signup.json", string)},
-	{"threshold", #load("../examples/threshold.json", string)},
+	{"damage", #load("../examples/basics/damage.json", string)},
+	{"fizzbuzz", #load("../examples/basics/fizzbuzz.json", string)},
+	{"github-score", #load("../examples/requests/github-score.json", string)},
+	{"health-check", #load("../examples/requests/health-check.json", string)},
+	{"signup", #load("../examples/validation/signup.json", string)},
+	{"threshold", #load("../examples/basics/threshold.json", string)},
+	{"inventory", #load("../examples/data/inventory.json", string)},
+	{"leaderboard", #load("../examples/data/leaderboard.json", string)},
 }
 
 @(test)

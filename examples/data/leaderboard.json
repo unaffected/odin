@@ -1,0 +1,150 @@
+{
+  "type": "flow.sequence",
+  "steps": [
+    {
+      "type": "flow.conditional",
+      "condition": {
+        "type": "guard.equal",
+        "left": {
+          "type": "value.length",
+          "value": {
+            "type": "list.filter",
+            "list": { "type": "resource.find" },
+            "callback": {
+              "type": "guard.equal",
+              "left": {
+                "type": "value.get",
+                "value": { "type": "context.get", "key": { "type": "value.text", "value": "$callback.element" } },
+                "path": { "type": "value.text", "value": "name" }
+              },
+              "right": { "type": "value.text", "value": "player" }
+            }
+          }
+        },
+        "right": { "type": "value.number", "value": 0 }
+      },
+      "on_pass": {
+        "type": "flow.sequence",
+        "steps": [
+          {
+            "type": "context.set",
+            "key": { "type": "value.text", "value": "players" },
+            "value": {
+              "type": "value.get",
+              "value": {
+                "type": "resource.create",
+                "name": { "type": "value.text", "value": "player" }
+              },
+              "path": { "type": "value.text", "value": "uuid" }
+            }
+          },
+          {
+            "type": "field.create",
+            "resource": { "type": "context.get", "key": { "type": "value.text", "value": "players" } },
+            "name": { "type": "value.text", "value": "name" },
+            "kind": "text",
+            "required": true
+          },
+          {
+            "type": "field.create",
+            "resource": { "type": "context.get", "key": { "type": "value.text", "value": "players" } },
+            "name": { "type": "value.text", "value": "score" },
+            "kind": "number",
+            "required": true
+          },
+          {
+            "type": "index.create",
+            "resource": { "type": "context.get", "key": { "type": "value.text", "value": "players" } },
+            "name": { "type": "value.text", "value": "by_score" },
+            "fields": { "type": "value.list", "items": [{ "type": "value.text", "value": "score" }] }
+          }
+        ]
+      }
+    },
+    {
+      "type": "context.set",
+      "key": { "type": "value.text", "value": "players" },
+      "value": {
+        "type": "value.get",
+        "value": {
+          "type": "list.filter",
+          "list": { "type": "resource.find" },
+          "callback": {
+            "type": "guard.equal",
+            "left": {
+              "type": "value.get",
+              "value": { "type": "context.get", "key": { "type": "value.text", "value": "$callback.element" } },
+              "path": { "type": "value.text", "value": "name" }
+            },
+            "right": { "type": "value.text", "value": "player" }
+          }
+        },
+        "path": { "type": "value.text", "value": "0.uuid" }
+      }
+    },
+    {
+      "type": "context.set",
+      "key": { "type": "value.text", "value": "contender" },
+      "value": {
+        "type": "text.replace",
+        "text": { "type": "value.text", "value": "player-#" },
+        "match": { "type": "value.text", "value": "#" },
+        "replacement": {
+          "type": "codec.json_print",
+          "value": {
+            "type": "number.sum",
+            "left": {
+              "type": "record.count",
+              "resource": { "type": "context.get", "key": { "type": "value.text", "value": "players" } }
+            },
+            "right": { "type": "value.number", "value": 1 }
+          }
+        }
+      }
+    },
+    {
+      "type": "context.set",
+      "key": { "type": "value.text", "value": "roll" },
+      "value": {
+        "type": "effect.random",
+        "min": { "type": "value.number", "value": 10 },
+        "max": { "type": "value.number", "value": 100 }
+      }
+    },
+    {
+      "type": "record.create",
+      "resource": { "type": "context.get", "key": { "type": "value.text", "value": "players" } },
+      "values": {
+        "type": "value.dictionary",
+        "entries": {
+          "name": { "type": "context.get", "key": { "type": "value.text", "value": "contender" } },
+          "score": {
+            "type": "number.sum",
+            "left": { "type": "context.get", "key": { "type": "value.text", "value": "roll" } },
+            "right": {
+              "type": "number.product",
+              "left": { "type": "value.number", "value": -1 },
+              "right": {
+                "type": "number.remainder",
+                "left": { "type": "context.get", "key": { "type": "value.text", "value": "roll" } },
+                "right": { "type": "value.number", "value": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "effect.log",
+      "message": "a new contender entered the arena",
+      "level": "info"
+    },
+    {
+      "type": "record.find",
+      "resource": { "type": "context.get", "key": { "type": "value.text", "value": "players" } },
+      "order_by": "score",
+      "descending": true,
+      "limit": 5
+    }
+  ]
+}

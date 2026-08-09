@@ -4,10 +4,10 @@ A workflow/expression engine. Workflows are authored as JSON, compiled once
 into a compact binary, and the binary is what the app consumes — in a game
 loop or an API worker.
 
-Compact is not a figure of speech: `examples/fizzbuzz.json` is 1,033 bytes
-of JSON; the compiled `fizzbuzz.rp` is 117 bytes — smaller than the JSON
-*zipped* (724 bytes), and zipping the binary only inflates it. The `.zip`
-files in `examples/` exist to make that comparison honest.
+Compact is not a figure of speech: `examples/basics/fizzbuzz.json` is 1,033
+bytes of JSON; the compiled `fizzbuzz.rp` is 117 bytes — smaller than the
+JSON *zipped* (724 bytes), and zipping the binary only inflates it. The
+`.zip` files beside it exist to make that comparison honest.
 
 ## Getting started
 
@@ -21,10 +21,10 @@ odin test tests
 Compile a document and run the program:
 
 ```sh
-$ ./bin/ruthless compile examples/fizzbuzz.json
-compiled examples/fizzbuzz.json -> examples/fizzbuzz.rp (3 nodes, 117 bytes)
+$ ./bin/ruthless compile examples/basics/fizzbuzz.json
+compiled examples/basics/fizzbuzz.json -> examples/basics/fizzbuzz.rp (3 nodes, 117 bytes)
 
-$ ./bin/ruthless run examples/fizzbuzz.rp
+$ ./bin/ruthless run examples/basics/fizzbuzz.rp
 15
 ```
 
@@ -42,7 +42,7 @@ ruthless run <program.rp | schema.json> [--provenance <program.prov>] [--workspa
 the output pipes clean:
 
 ```sh
-$ ./bin/ruthless run examples/inventory.rp --json | jq .
+$ ./bin/ruthless run examples/data/inventory.rp --json | jq .
 [
   {
     "uuid": "019fe73c-4cde-7fa3-9d0f-19907ab5d010",
@@ -60,9 +60,13 @@ Programs that use the data tasks (`resource.*`, `field.*`, `index.*`,
 `record.*`) run against a SQLite workspace file. The CLI opens one only
 when the program actually contains a data task — default
 `.workspaces/workspace.db` in the current directory, created on first use;
-`--workspace <path>` picks another file. `examples/inventory.rp` above is
-exactly that: it creates a resource, defines fields and an index, inserts
-records, and returns a `record.find`.
+`--workspace <path>` picks another file. `examples/data/inventory.rp` above
+is exactly that — and it is safe to run over and over: it *ensures* its
+resource, fields, and index exist (created on the first run, found on every
+later one), upserts its records, and returns a `record.find`. Run it twice
+and the quantities grow. `examples/data/leaderboard.rp` is the fuller
+application: every run registers a new player with a random score and
+returns the running top five.
 
 ### Error reporting
 
@@ -108,9 +112,10 @@ the rest:
  "message": "the username must be 3 to 20 characters"}
 ```
 
-The `examples/` directory covers the range: `threshold` (arithmetic and
-logic), `fizzbuzz` (conditionals), `damage` (impure effects), `signup`
-(validation), `health-check` (requests), `inventory` (data).
+The `examples/` directory is organized by theme — `basics/` (pure
+computation), `validation/`, `requests/`, and `data/` (re-runnable
+applications over a workspace) — with its own
+[README](examples/README.md) walking each one.
 
 ## Vocabulary
 
@@ -362,7 +367,7 @@ tasks/       THE task catalog — one package per module, one file per task, ids
 compiler/    `compile` — the public document → program entry point.
 cli/         `ruthless compile` and `ruthless run` — see Getting started.
 tests/       The whole test suite: runtime, format, and pipeline tests in one package.
-examples/    Sample documents
+examples/    Sample documents by theme: basics/, validation/, requests/, data/ — see examples/README.md
 docs/        The platform guides:
                validation.md               validation, verification and rendering, author-facing
                resource-rules-contract.md  the fixed resource <-> rules integration contract

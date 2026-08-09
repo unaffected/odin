@@ -13,7 +13,7 @@ import "../compiler"
 import "../engine"
 
 @(private = "file")
-GITHUB_SCORE_SCHEMA := #load("../examples/github-score.json", string)
+GITHUB_SCORE_SCHEMA := #load("../examples/requests/github-score.json", string)
 
 // Two pushes (1+1), a pull request (5), a fork (2), and an unknown event
 // type (0): 9.
