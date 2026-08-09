@@ -38,6 +38,7 @@ import "collection"
 import "effect"
 import "flow"
 import "guard"
+import "http"
 import "literal"
 import "logic"
 import run_context "context"
@@ -114,4 +115,7 @@ specification_catalog := [?]blueprint.Specification {
 	text.specification_text_replace,
 	codec.specification_codec_json_parse,
 	codec.specification_codec_json_print,
+	http.specification_http_request_send,
+	http.specification_http_header_get,
+	http.specification_http_header_set,
 }
