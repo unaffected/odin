@@ -68,6 +68,8 @@ CHARSET_ROWS := []struct {
 	{"=YQ=", "base64", false},
 	{"YWJj", "base64", true},
 	{"YQ=A", "base64", false},
+	{"=", "base64", false},
+	{"==", "base64", false},
 	{"", "punctuation", false},
 	{"!@#.,;", "punctuation", true},
 	{"a!", "punctuation", false},
@@ -122,6 +124,8 @@ CASING_ROWS := []struct {
 	{"Hello World", "title", true},
 	{"Hello world", "title", false},
 	{"Hello", "title", true},
+	{"1b", "title", false},
+	{"1B", "title", true},
 }
 
 @(test)

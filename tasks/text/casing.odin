@@ -3,8 +3,11 @@ package text
 // casing — value: text, casing: choice — outputs a toggle: whether every
 // cased letter in the text conforms to the named casing. A string with no
 // cased letters answers false (matching Respect's lowercase/uppercase).
-// Title casing requires every space-separated word to start uppercase with
-// the rest of the word lowercase.
+// Title casing requires each space-separated word's FIRST CASED letter
+// (not necessarily the word's first rune — a leading digit or other
+// uncased rune does not count) to be uppercase, and every cased letter
+// after it to be lowercase. So "1b" is false (the word's first cased
+// letter, 'b', is lowercase) and "1B" is true.
 
 import "core:encoding/json"
 import "core:unicode"
@@ -113,30 +116,34 @@ conforms_to_case :: proc(value: string, want_upper: bool) -> bool {
 	return has_cased
 }
 
-// True when every space-separated word starts uppercase with the rest of
-// the word lowercase, and at least one cased rune is present.
+// True when every space-separated word's first cased letter is uppercase
+// and every cased letter after it is lowercase, and at least one cased
+// rune is present overall. A word's first cased letter need not be the
+// word's first rune — leading digits or other uncased runes are skipped
+// over when looking for it.
 @(private = "file")
 conforms_to_title_case :: proc(value: string) -> bool {
 	has_cased := false
-	at_word_start := true
+	found_first_cased_in_word := false
 	for r in value {
 		if r == ' ' {
-			at_word_start = true
+			found_first_cased_in_word = false
 			continue
 		}
 		is_upper := unicode.is_upper(r)
 		is_lower := unicode.is_lower(r)
-		if is_upper || is_lower {
-			has_cased = true
+		if !is_upper && !is_lower {
+			continue
 		}
-		if at_word_start {
+		has_cased = true
+		if !found_first_cased_in_word {
+			found_first_cased_in_word = true
 			if is_lower {
 				return false
 			}
 		} else if is_upper {
 			return false
 		}
-		at_word_start = false
 	}
 	return has_cased
 }

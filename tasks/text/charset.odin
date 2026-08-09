@@ -176,11 +176,13 @@ is_base64_alphabet :: proc(r: rune) -> bool {
 
 // True when value is entirely base64-alphabet characters, with at most two
 // trailing `=` padding characters and no non-padding character following a
-// padding character.
+// padding character. Padding-only strings ("=", "==") are rejected: at
+// least one alphabet character must precede any padding.
 @(private = "file")
 is_base64 :: proc(value: string) -> bool {
 	padding := 0
 	seen_padding := false
+	alphabet_runes := 0
 	for r in value {
 		if r == '=' {
 			seen_padding = true
@@ -196,6 +198,7 @@ is_base64 :: proc(value: string) -> bool {
 		if !is_base64_alphabet(r) {
 			return false
 		}
+		alphabet_runes += 1
 	}
-	return true
+	return alphabet_runes > 0
 }
