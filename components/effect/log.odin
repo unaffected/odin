@@ -24,7 +24,6 @@ schema_effect_log := schema.Schema {
 	resolve     = resolve_effect_log,
 	verify      = verify_effect_log,
 	pure        = false,
-	layout      = .Leaf,
 }
 
 validate_effect_log :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -47,14 +46,14 @@ compile_effect_log :: proc(builder: ^schema.Builder, object: json.Object) -> u32
 			level = .Error
 		}
 	}
-	return schema.push(builder, {kind = schema_effect_log.id, a = schema.intern(builder, message), b = u32(level)})
+	return schema.push(builder, schema_effect_log.id, engine.text_operand(schema.intern(builder, message)), engine.immediate_operand(u32(level)))
 }
 
 typecheck_effect_log :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= u32(len(program.strings)) {
-		return .Invalid_String
-	}
-	if node.b > u32(max(engine.Log_Level)) {
+	operands := engine.expect_operands(program, node, 2) or_return
+	_ = engine.text_ref(operands[0]) or_return
+	level := engine.immediate(operands[1]) or_return
+	if level > u32(max(engine.Log_Level)) {
 		return .Invalid_Level
 	}
 	types[index] = {kind = .Null}
@@ -63,14 +62,17 @@ typecheck_effect_log :: proc(program: engine.Program, node: engine.Node, index: 
 
 resolve_effect_log :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	// Validate the inputs before asking the host for the effect.
-	if node.a >= u32(len(running_engine.program.strings)) || node.b > u32(max(engine.Log_Level)) {
+	operands := engine.operands(running_engine, node) or_return
+	message := engine.operand_text(running_engine, operands[0]) or_return
+	level := engine.operand_payload(operands[1])
+	if level > u32(max(engine.Log_Level)) {
 		return nil, .Invalid_Node
 	}
 	host := running_engine.host
 	if host.log == nil {
 		return nil, .Effect_Failed
 	}
-	if !host.log(host.user, engine.Log_Level(node.b), running_engine.program.strings[node.a]) {
+	if !host.log(host.user, engine.Log_Level(level), message) {
 		return nil, .Effect_Failed
 	}
 	return nil, .None

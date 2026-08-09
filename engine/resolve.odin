@@ -15,7 +15,7 @@ Run_Error :: enum {
 	Invalid_Range,
 	Effect_Failed,
 	Guard_Failed,
-	Missing_Context, // a context component ran on a engine with no run context
+	Missing_Context, // a context component ran on an engine with no run context
 	Reserved_Key, // context_set on a "$"-prefixed key
 	Parse_Failed, // json_parse on unparseable text, with no fallback
 }
@@ -40,25 +40,25 @@ resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error
 
 // --- shared helpers for component resolve procs ---
 
-// The node's slice of the child-index pool (all/some/none/sequence/array).
-children_of :: proc(engine: ^Engine, node: Node) -> (children: []u32, error: Run_Error) {
-	if u64(node.a) + u64(node.b) > u64(len(engine.program.children)) {
+// The node's operand slice, bounds-checked against the pool.
+operands :: proc(engine: ^Engine, node: Node) -> (pool_slice: []u32, error: Run_Error) {
+	if u64(node.first) + u64(node.count) > u64(len(engine.program.operands)) {
 		return nil, .Invalid_Node
 	}
-	return engine.program.children[node.a:node.a + node.b], .None
+	return engine.program.operands[node.first:node.first + u32(node.count)], .None
 }
 
-// The node's slice of key/child pairs in the pool (object).
-entries_of :: proc(engine: ^Engine, node: Node) -> (pairs: []u32, error: Run_Error) {
-	if u64(node.a) + 2 * u64(node.b) > u64(len(engine.program.children)) {
+// Resolves a node-ref operand to its value.
+resolve_operand :: proc(engine: ^Engine, operand: u32) -> (result: Value, error: Run_Error) {
+	if operand_tag(operand) != .Node {
 		return nil, .Invalid_Node
 	}
-	return engine.program.children[node.a:node.a + 2 * node.b], .None
+	return resolve(engine, operand_payload(operand))
 }
 
-// Resolves the node at index and requires a number.
-resolve_number_operand :: proc(engine: ^Engine, index: u32) -> (number: f64, error: Run_Error) {
-	value := resolve(engine, index) or_return
+// Resolves a node-ref operand and requires a number.
+resolve_number_operand :: proc(engine: ^Engine, operand: u32) -> (number: f64, error: Run_Error) {
+	value := resolve_operand(engine, operand) or_return
 	number_value, is_number := value.(f64)
 	if !is_number {
 		return 0, .Type_Mismatch
@@ -66,9 +66,9 @@ resolve_number_operand :: proc(engine: ^Engine, index: u32) -> (number: f64, err
 	return number_value, .None
 }
 
-// Resolves the node at index and requires a boolean.
-resolve_boolean_operand :: proc(engine: ^Engine, index: u32) -> (condition: bool, error: Run_Error) {
-	value := resolve(engine, index) or_return
+// Resolves a node-ref operand and requires a toggle.
+resolve_boolean_operand :: proc(engine: ^Engine, operand: u32) -> (condition: bool, error: Run_Error) {
+	value := resolve_operand(engine, operand) or_return
 	boolean_value, is_toggle := value.(bool)
 	if !is_toggle {
 		return false, .Type_Mismatch
@@ -76,12 +76,40 @@ resolve_boolean_operand :: proc(engine: ^Engine, index: u32) -> (condition: bool
 	return boolean_value, .None
 }
 
-// Resolves the node at index and requires a string.
-resolve_string_operand :: proc(engine: ^Engine, index: u32) -> (text: string, error: Run_Error) {
-	value := resolve(engine, index) or_return
+// Resolves a node-ref operand and requires text.
+resolve_string_operand :: proc(engine: ^Engine, operand: u32) -> (text: string, error: Run_Error) {
+	value := resolve_operand(engine, operand) or_return
 	string_value, is_text := value.(string)
 	if !is_text {
 		return "", .Type_Mismatch
 	}
 	return string_value, .None
+}
+
+// A number-carrying operand's value: the const pool entry for a const
+// ref, the payload itself for an immediate.
+operand_number :: proc(engine: ^Engine, operand: u32) -> (number: f64, error: Run_Error) {
+	payload := operand_payload(operand)
+	#partial switch operand_tag(operand) {
+	case .Const:
+		if payload >= u32(len(engine.program.consts)) {
+			return 0, .Invalid_Node
+		}
+		return engine.program.consts[payload], .None
+	case .Immediate:
+		return f64(payload), .None
+	}
+	return 0, .Invalid_Node
+}
+
+// A text-ref operand's string.
+operand_text :: proc(engine: ^Engine, operand: u32) -> (text: string, error: Run_Error) {
+	if operand_tag(operand) != .Text {
+		return "", .Invalid_Node
+	}
+	index := operand_payload(operand)
+	if index >= u32(len(engine.program.strings)) {
+		return "", .Invalid_Node
+	}
+	return engine.program.strings[index], .None
 }

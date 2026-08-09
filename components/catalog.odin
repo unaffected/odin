@@ -5,7 +5,7 @@ package components
 // component file holds ONE Schema carrying everything about the
 // component — id, name, description, input, output, its five lifecycle
 // procs (each named <stage>_<domain>_<component> so no two components can
-// ever collide), its purity, and its node layout:
+// ever collide) and its purity:
 //
 //   validate_<domain>_<name>    its input rules, run at author time (pass one)
 //   compile_<domain>_<name>     its emission rule, run on validated JSON (pass two)
@@ -14,7 +14,7 @@ package components
 //   verify_<domain>_<name>      its output rule, run after every resolution
 //
 // Registration derives every engine table from the one list below: the
-// engine's runtime catalog and reference layouts, and the schema
+// engine's runtime catalog and the schema
 // package's schema catalog. Any program that imports this package —
 // the compiler does, so the CLI and tests get it transitively — is fully
 // registered before main runs.
@@ -57,7 +57,6 @@ register :: proc "contextless" () {
 			verify    = schema.verify,
 			pure      = schema.pure,
 		}
-		engine.reference_layouts[schema.id] = schema.layout
 	}
 	schema.schemas = schema_catalog[:]
 }

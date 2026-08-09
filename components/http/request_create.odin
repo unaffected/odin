@@ -49,40 +49,39 @@ request_object_type :: proc() -> engine.Type {
 	return {kind = .Dictionary, properties = properties}
 }
 
-// Emits the Request-shaped object literal every request composite shares:
-// method as a string node, url from the schema, headers defaulting to
-// an empty object, body defaulting to null. Entries land in the child pool
-// in sorted key order (body, headers, method, url), matching
-// map_field's determinism rule.
+// Emits the Request-shaped dictionary literal every request composite
+// shares: method as a text node, url from the schema, headers defaulting
+// to an empty dictionary, body defaulting to null. Entries land in sorted
+// key order (body, headers, method, url), matching map_field's
+// determinism rule.
 emit_request_object :: proc(builder: ^schema.Builder, object: json.Object, method: string) -> u32 {
-	method_index := schema.push(builder, {kind = .Text, a = schema.intern(builder, method)})
+	method_index := schema.push(builder, .Text, engine.text_operand(schema.intern(builder, method)))
 	url := schema.field(builder, object, "url")
-	headers := schema.optional_field(builder, object, "headers")
-	if headers == engine.NIL_INDEX {
-		headers = schema.push(builder, {kind = .Dictionary, a = u32(len(builder.children)), b = 0})
+	headers, has_headers := schema.optional_field(builder, object, "headers")
+	if !has_headers {
+		headers = schema.push(builder, .Dictionary)
 	}
-	body := schema.optional_field(builder, object, "body")
-	if body == engine.NIL_INDEX {
-		body = schema.push(builder, {kind = .Null})
+	body, has_body := schema.optional_field(builder, object, "body")
+	if !has_body {
+		body = schema.push(builder, .Null)
 	}
-	offset := u32(len(builder.children))
-	append(
-		&builder.children,
-		schema.intern(builder, "body"),
-		body,
-		schema.intern(builder, "headers"),
-		headers,
-		schema.intern(builder, "method"),
-		method_index,
-		schema.intern(builder, "url"),
-		url,
+	return schema.push(
+		builder,
+		.Dictionary,
+		engine.text_operand(schema.intern(builder, "body")),
+		engine.node_operand(body),
+		engine.text_operand(schema.intern(builder, "headers")),
+		engine.node_operand(headers),
+		engine.text_operand(schema.intern(builder, "method")),
+		engine.node_operand(method_index),
+		engine.text_operand(schema.intern(builder, "url")),
+		engine.node_operand(url),
 	)
-	return schema.push(builder, {kind = .Dictionary, a = offset, b = 4})
 }
 
 // Emits the whole send: the request object above wrapped in a
 // Request_Send node. The five method composites compile through this.
 emit_request_method :: proc(builder: ^schema.Builder, object: json.Object, method: string) -> u32 {
 	request := emit_request_object(builder, object, method)
-	return schema.push(builder, {kind = .Request_Send, a = request})
+	return schema.push(builder, .Request_Send, engine.node_operand(request))
 }

@@ -2,8 +2,8 @@ package value
 
 // list — items: [components] — a literal list. Every item is itself a
 // component, resolved in order; a plain JSON array is just the case where
-// every item is a value. node.a is the child pool offset, node.b the item
-// count. The list's element type is the join of what its items output —
+// every item is a value. Its operands are one node ref per item. The
+// list's element type is the join of what its items output —
 // [number, sum] types as a list of numbers, not a list of anything.
 
 import "core:encoding/json"
@@ -23,7 +23,6 @@ schema_value_list := schema.Schema {
 	resolve     = resolve_value_list,
 	verify      = verify_value_list,
 	pure        = true,
-	layout      = .Pool,
 }
 
 validate_value_list :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -56,19 +55,13 @@ join_of_elements :: proc(elements: []schema.Produced) -> ^engine.Type {
 }
 
 compile_value_list :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
-	offset, count := schema.list_field(builder, object, "items")
-	return schema.push(builder, {kind = schema_value_list.id, a = offset, b = count})
+	return schema.push(builder, schema_value_list.id, ..schema.list_field(builder, object, "items"))
 }
 
 typecheck_value_list :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if u64(node.a) + u64(node.b) > u64(len(program.children)) {
-		return .Invalid_List
-	}
 	items: ^engine.Type
-	for child, position in program.children[node.a:node.a + node.b] {
-		if child >= index {
-			return .Invalid_Child
-		}
+	for operand, position in engine.operands_of(program, node) {
+		child := engine.node_ref(operand) or_return
 		if position == 0 {
 			items = new_clone(types[child], context.temp_allocator)
 		} else if items != nil {
@@ -85,10 +78,10 @@ typecheck_value_list :: proc(program: engine.Program, node: engine.Node, index: 
 }
 
 resolve_value_list :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	items := engine.children_of(running_engine, node) or_return
+	items := engine.operands(running_engine, node) or_return
 	elements := make([]engine.Value, len(items), context.temp_allocator)
 	for item, position in items {
-		elements[position] = engine.resolve(running_engine, item) or_return
+		elements[position] = engine.resolve_operand(running_engine, item) or_return
 	}
 	return elements, .None
 }
@@ -98,7 +91,7 @@ verify_value_list :: proc(running_engine: ^engine.Engine, node: engine.Node, res
 	if !is_list {
 		return .Invalid_Output
 	}
-	if u32(len(elements)) != node.b {
+	if len(elements) != int(node.count) {
 		return .Invalid_Output
 	}
 	return .None

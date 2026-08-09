@@ -222,18 +222,33 @@ plus one member in `engine.Type_Kind`.
 
 ## Binary format (`.rp`)
 
-Little-endian throughout.
+Version 4: sectioned pools, zero-copy on load. Little-endian throughout;
+the consts section is padded to 8-byte alignment.
 
 ```
-"RTHL"  magic
-u16     format version (3), u16 reserved
-u32     root node index
-u32     node count, u32 child pool count, u32 string count
-nodes   kind u8, a u32, b u32, c u32, value f64   (21 bytes each)
-pool    u32 child indices (all/some/none/sequence/list),
-        or (key string index, child index) pairs (dictionary)
-strings u32 byte length + UTF-8 bytes each
+header (32 B)
+  magic "RTHL" | version u16 = 4 | flags u16 | root u32
+  node_count u32 | operand_count u32 | const_count u32
+  string_count u32 | blob_length u32
+
+nodes     8 B each: kind u8 | flags u8 | count u16 | first u32
+operands  u32 pool, tagged in the top 2 bits:
+            00 node ref | 01 const ref | 10 string ref | 11 immediate
+          payload = low 30 bits
+consts    f64[], 8-byte aligned, deduplicated at encode time
+strings   (offset u32, length u32)[] table, then UTF-8 blob
 ```
+
+A node's operands are the contiguous pool slice `[first, first+count)`;
+what each position means is the component's contract. Numbers live in the
+const pool (small non-negative integers ride as immediates); toggles and
+log levels are immediates. Optional inputs are simply absent operands —
+`count` tells. `load` verifies the header, runs one O(n) structural pass
+(every tag and index in range, node refs strictly below their parent),
+typechecks, and then casts `nodes`/`operands`/`consts` straight into the
+buffer — the only allocation is the small `strings` slice into the blob.
+Corrupt bytes fail closed with nothing leaked; an unaligned buffer is
+copied into an aligned allocation (still at most one copy total).
 
 ## Develop
 

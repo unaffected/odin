@@ -61,8 +61,8 @@ github_event_score_workflow_end_to_end :: proc(test: ^testing.T) {
 	}
 	defer engine.destroy(&program)
 
-	binary := engine.encode(program)
-	defer delete(binary)
+	binary, encode_error := engine.encode(program)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
 	loaded, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.None)
 	defer engine.destroy(&loaded)

@@ -32,7 +32,6 @@ schema_guard_matches := schema.Schema {
 	resolve     = resolve_guard_matches,
 	verify      = verify_guard_matches,
 	pure        = true,
-	layout      = .One,
 }
 
 validate_guard_matches :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -52,20 +51,17 @@ validate_guard_matches :: proc(report: ^schema.Report, object: json.Object, path
 compile_guard_matches :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
 	pattern := schema.text_of(object, "pattern")
-	return schema.push(builder, {kind = schema_guard_matches.id, a = value, b = schema.intern(builder, pattern)})
+	return schema.push(builder, schema_guard_matches.id, engine.node_operand(value), engine.text_operand(schema.intern(builder, pattern)))
 }
 
 typecheck_guard_matches :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index {
-		return .Invalid_Child
-	}
-	if types[node.a].kind != .Text {
+	operands := engine.expect_operands(program, node, 2) or_return
+	value := engine.node_ref(operands[0]) or_return
+	if types[value].kind != .Text {
 		return .Type_Error
 	}
-	if node.b >= u32(len(program.strings)) {
-		return .Invalid_String
-	}
-	expression, compile_error := regex.create(program.strings[node.b], PATTERN_FLAGS, context.temp_allocator, context.temp_allocator)
+	pattern := engine.text_ref(operands[1]) or_return
+	expression, compile_error := regex.create(program.strings[pattern], PATTERN_FLAGS, context.temp_allocator, context.temp_allocator)
 	if compile_error != nil {
 		return .Invalid_Pattern
 	}
@@ -75,12 +71,11 @@ typecheck_guard_matches :: proc(program: engine.Program, node: engine.Node, inde
 }
 
 resolve_guard_matches :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve_string_operand(running_engine, node.a) or_return
-	if node.b >= u32(len(running_engine.program.strings)) {
-		return nil, .Invalid_Node
-	}
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_string_operand(running_engine, operands[0]) or_return
+	pattern := engine.operand_text(running_engine, operands[1]) or_return
 	expression, compile_error := regex.create(
-		running_engine.program.strings[node.b],
+		pattern,
 		PATTERN_FLAGS,
 		context.temp_allocator,
 		context.temp_allocator,

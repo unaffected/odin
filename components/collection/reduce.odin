@@ -30,7 +30,6 @@ schema_collection_reduce := schema.Schema {
 	resolve     = resolve_collection_reduce,
 	verify      = verify_collection_reduce,
 	pure        = false, // folding it needs a $callback-only analysis of the callback; later
-	layout      = .Three,
 }
 
 validate_collection_reduce :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -42,14 +41,15 @@ compile_collection_reduce :: proc(builder: ^schema.Builder, object: json.Object)
 	list := schema.field(builder, object, "list")
 	initial := schema.field(builder, object, "initial")
 	callback := schema.field(builder, object, "callback")
-	return schema.push(builder, {kind = schema_collection_reduce.id, a = list, b = initial, c = callback})
+	return schema.push(builder, schema_collection_reduce.id, engine.node_operand(list), engine.node_operand(initial), engine.node_operand(callback))
 }
 
 typecheck_collection_reduce :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index || node.b >= index || node.c >= index {
-		return .Invalid_Child
-	}
-	if types[node.a].kind != .List && types[node.a].kind != .Any {
+	operands := engine.expect_operands(program, node, 3) or_return
+	list := engine.node_ref(operands[0]) or_return
+	_ = engine.node_ref(operands[1]) or_return
+	_ = engine.node_ref(operands[2]) or_return
+	if types[list].kind != .List && types[list].kind != .Any {
 		return .Type_Error
 	}
 	types[index] = {kind = .Any}
@@ -57,19 +57,20 @@ typecheck_collection_reduce :: proc(program: engine.Program, node: engine.Node, 
 }
 
 resolve_collection_reduce :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	list_value := engine.resolve(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	list_value := engine.resolve_operand(running_engine, operands[0]) or_return
 	elements, list_is_list := list_value.([]engine.Value)
 	if !list_is_list {
 		return nil, .Type_Mismatch
 	}
-	accumulator := engine.resolve(running_engine, node.b) or_return
+	accumulator := engine.resolve_operand(running_engine, operands[1]) or_return
 	for element, position in elements {
 		frame := make([]engine.Frame_Entry, 3, context.temp_allocator)
 		frame[0] = {name = "accumulator", value = accumulator}
 		frame[1] = {name = "element", value = element}
 		frame[2] = {name = "index", value = f64(position)}
 		append(&running_engine.frames, frame)
-		folded, callback_error := engine.resolve(running_engine, node.c)
+		folded, callback_error := engine.resolve_operand(running_engine, operands[2])
 		pop(&running_engine.frames)
 		if callback_error != .None {
 			return nil, callback_error

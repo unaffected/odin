@@ -25,7 +25,6 @@ schema_effect_random := schema.Schema {
 	resolve     = resolve_effect_random,
 	verify      = verify_effect_random,
 	pure        = false,
-	layout      = .Two,
 }
 
 validate_effect_random :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -36,21 +35,22 @@ validate_effect_random :: proc(report: ^schema.Report, object: json.Object, path
 compile_effect_random :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	minimum := schema.field(builder, object, "min")
 	maximum := schema.field(builder, object, "max")
-	return schema.push(builder, {kind = schema_effect_random.id, a = minimum, b = maximum})
+	return schema.push(builder, schema_effect_random.id, engine.node_operand(minimum), engine.node_operand(maximum))
 }
 
 typecheck_effect_random :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_number_operands(node, index, types) or_return
+	engine.typecheck_number_operands(program, node, index, types) or_return
 	types[index] = {kind = .Number}
 	return .None
 }
 
 resolve_effect_random :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	operands := engine.operands(running_engine, node) or_return
 	// Validate the range before the effect, and check the host's answer
 	// against it here where the bounds are in scope — verify_effect_random then
 	// confirms the output's shape like every other component.
-	minimum := engine.resolve_number_operand(running_engine, node.a) or_return
-	maximum := engine.resolve_number_operand(running_engine, node.b) or_return
+	minimum := engine.resolve_number_operand(running_engine, operands[0]) or_return
+	maximum := engine.resolve_number_operand(running_engine, operands[1]) or_return
 	if minimum > maximum {
 		return nil, .Invalid_Range
 	}

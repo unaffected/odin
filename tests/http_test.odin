@@ -60,12 +60,13 @@ run_with_host :: proc(
 	}
 	defer engine.destroy(&program)
 
-	binary := engine.encode(program)
-	defer delete(binary)
+	binary, encode_error := engine.encode(program)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
 
 	loaded, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.None, loc = location)
 	if load_error != .None {
+		delete(binary)
 		return nil, .None
 	}
 	defer engine.destroy(&loaded)
@@ -154,9 +155,9 @@ request_get_compiles_to_request_send_over_an_object :: proc(test: ^testing.T) {
 
 	root := program.nodes[program.root]
 	testing.expect_value(test, root.kind, engine.Kind.Request_Send)
-	request := program.nodes[root.a]
+	request := program.nodes[engine.operand_payload(program.operands[root.first])]
 	testing.expect_value(test, request.kind, engine.Kind.Dictionary)
-	testing.expect_value(test, request.b, u32(4))
+	testing.expect_value(test, request.count, u16(8)) // four (key, child) entry pairs
 }
 
 @(test)

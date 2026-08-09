@@ -28,7 +28,6 @@ schema_context_set := schema.Schema {
 	resolve     = resolve_context_set,
 	verify      = verify_context_set,
 	pure        = false,
-	layout      = .Two,
 }
 
 validate_context_set :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -50,28 +49,31 @@ validate_context_set :: proc(report: ^schema.Report, object: json.Object, path: 
 compile_context_set :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	key := schema.field(builder, object, "key")
 	value := schema.field(builder, object, "value")
-	return schema.push(builder, {kind = schema_context_set.id, a = key, b = value})
+	return schema.push(builder, schema_context_set.id, engine.node_operand(key), engine.node_operand(value))
 }
 
 typecheck_context_set :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_string_operand_with_optional(node, index, types) or_return
-	if node.b == engine.NIL_INDEX {
-		// The value operand is not optional.
-		return .Invalid_Child
+	// Both operands are required: the text key, then the stored value.
+	operands := engine.expect_operands(program, node, 2) or_return
+	key := engine.node_ref(operands[0]) or_return
+	if types[key].kind != .Text && types[key].kind != .Any {
+		return .Type_Error
 	}
+	_ = engine.node_ref(operands[1]) or_return
 	types[index] = {kind = .Any}
 	return .None
 }
 
 resolve_context_set :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	key := engine.resolve_string_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	key := engine.resolve_string_operand(running_engine, operands[0]) or_return
 	if strings.has_prefix(key, engine.RESERVED_PREFIX) {
 		return nil, .Reserved_Key
 	}
 	if running_engine.run_context == nil {
 		return nil, .Missing_Context
 	}
-	value := engine.resolve(running_engine, node.b) or_return
+	value := engine.resolve_operand(running_engine, operands[1]) or_return
 	engine.store(running_engine.run_context, key, value)
 	return value, .None
 }

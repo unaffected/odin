@@ -18,6 +18,29 @@ compile_program :: proc(test: ^testing.T, source: string, location := #caller_lo
 	return compiled, compiled_ok
 }
 
+// The number a folded Number node carries in its single operand.
+@(private = "file")
+literal_number :: proc(program: engine.Program, node: engine.Node) -> f64 {
+	operand := program.operands[node.first]
+	#partial switch engine.operand_tag(operand) {
+	case .Const:
+		return program.consts[engine.operand_payload(operand)]
+	case .Immediate:
+		return f64(engine.operand_payload(operand))
+	}
+	return 0
+}
+
+// The string a Text-ref operand names — used for Log messages here.
+@(private = "file")
+literal_text :: proc(program: engine.Program, node: engine.Node) -> string {
+	operand := program.operands[node.first]
+	if engine.operand_tag(operand) != .Text {
+		return ""
+	}
+	return program.strings[engine.operand_payload(operand)]
+}
+
 @(test)
 collapse_folds_pure_arithmetic_to_one_literal :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
@@ -33,7 +56,7 @@ collapse_folds_pure_arithmetic_to_one_literal :: proc(test: ^testing.T) {
 
 	testing.expect_value(test, len(program.nodes), 1)
 	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Number)
-	testing.expect_value(test, program.nodes[program.root].value, 17)
+	testing.expect_value(test, literal_number(program, program.nodes[program.root]), 17)
 }
 
 @(test)
@@ -58,7 +81,7 @@ collapse_keeps_impure_nodes_and_folds_their_operands :: proc(test: ^testing.T) {
 	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Product)
 	found_folded_maximum := false
 	for node in program.nodes {
-		if node.kind == .Number && node.value == 20 {
+		if node.kind == .Number && literal_number(program, node) == 20 {
 			found_folded_maximum = true
 		}
 		testing.expect(test, node.kind != .Sum, "the pure sum must have folded away")
@@ -83,7 +106,7 @@ collapse_picks_static_conditional_branches :: proc(test: ^testing.T) {
 	// The conditional and its condition vanish; only the taken log remains.
 	testing.expect_value(test, len(program.nodes), 1)
 	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Log)
-	message := program.strings[program.nodes[program.root].a]
+	message := literal_text(program, program.nodes[program.root])
 	testing.expect_value(test, message, "always")
 }
 
@@ -105,7 +128,7 @@ collapse_folds_arrays_and_objects :: proc(test: ^testing.T) {
 	// get is pure, so the WHOLE expression folds to the number 3.
 	testing.expect_value(test, len(program.nodes), 1)
 	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Number)
-	testing.expect_value(test, program.nodes[program.root].value, 3)
+	testing.expect_value(test, literal_number(program, program.nodes[program.root]), 3)
 }
 
 @(test)
@@ -157,8 +180,8 @@ collapsed_programs_round_trip_and_run_identically :: proc(test: ^testing.T) {
 	}
 	defer engine.destroy(&program)
 
-	binary := engine.encode(program)
-	defer delete(binary)
+	binary, encode_error := engine.encode(program)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
 	loaded, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.None)
 	defer engine.destroy(&loaded)

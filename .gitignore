@@ -1,2 +1,4 @@
+*.bin
+*.bin.dSYM/
 bin/
-.DS_Store
+ruthless_cli

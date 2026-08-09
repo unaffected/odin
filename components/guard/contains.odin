@@ -24,7 +24,6 @@ schema_guard_contains := schema.Schema {
 	resolve     = resolve_guard_contains,
 	verify      = verify_guard_contains,
 	pure        = true,
-	layout      = .Two,
 }
 
 validate_guard_contains :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -35,18 +34,19 @@ validate_guard_contains :: proc(report: ^schema.Report, object: json.Object, pat
 compile_guard_contains :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
 	search := schema.field(builder, object, "search")
-	return schema.push(builder, {kind = schema_guard_contains.id, a = value, b = search})
+	return schema.push(builder, schema_guard_contains.id, engine.node_operand(value), engine.node_operand(search))
 }
 
 typecheck_guard_contains :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_string_operands(node, index, types) or_return
+	engine.typecheck_string_operands(program, node, index, types) or_return
 	types[index] = {kind = .Toggle}
 	return .None
 }
 
 resolve_guard_contains :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve_string_operand(running_engine, node.a) or_return
-	search := engine.resolve_string_operand(running_engine, node.b) or_return
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_string_operand(running_engine, operands[0]) or_return
+	search := engine.resolve_string_operand(running_engine, operands[1]) or_return
 	return strings.contains(value, search), .None
 }
 

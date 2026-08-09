@@ -14,29 +14,78 @@ import "../engine"
 // Importing components registers the catalogs; nothing here calls it.
 _ :: components
 
-// greater(number(10), number(5)) — hand-built, postorder.
+// A hand-built program view over temp-allocated pools; encode turns it
+// into real bytes. Building by hand (not through the compiler) lets these
+// tests express structures the compiler would refuse to emit.
+Hand :: struct {
+	nodes:    [dynamic]engine.Node,
+	operands: [dynamic]u32,
+	consts:   [dynamic]f64,
+	strings:  [dynamic]string,
+}
+
+hand_init :: proc(hand: ^Hand) {
+	if hand.nodes == nil {
+		hand.nodes = make([dynamic]engine.Node, context.temp_allocator)
+	}
+	if hand.operands == nil {
+		hand.operands = make([dynamic]u32, context.temp_allocator)
+	}
+	if hand.consts == nil {
+		hand.consts = make([dynamic]f64, context.temp_allocator)
+	}
+	if hand.strings == nil {
+		hand.strings = make([dynamic]string, context.temp_allocator)
+	}
+}
+
+hand_push :: proc(hand: ^Hand, kind: engine.Kind, operands: ..u32) -> u32 {
+	hand_init(hand)
+	first := u32(len(hand.operands))
+	append(&hand.operands, ..operands)
+	append(&hand.nodes, engine.Node{kind = kind, count = u16(len(operands)), first = first})
+	return u32(len(hand.nodes) - 1)
+}
+
+hand_program :: proc(hand: ^Hand, root: u32) -> engine.Program {
+	return {root = root, nodes = hand.nodes[:], operands = hand.operands[:], consts = hand.consts[:], strings = hand.strings[:]}
+}
+
+// greater(number(10), number(5)) — postorder, immediates for the numbers.
 @(private = "file")
-sample_program :: proc() -> engine.Program {
-	nodes := make([]engine.Node, 3)
-	nodes[0] = {kind = .Number, value = 10}
-	nodes[1] = {kind = .Number, value = 5}
-	nodes[2] = {kind = .Greater, a = 0, b = 1}
-	return {root = 2, nodes = nodes, children = make([]u32, 0), strings = make([]string, 0)}
+sample_program :: proc(hand: ^Hand) -> engine.Program {
+	left := hand_push(hand, .Number, engine.immediate_operand(10))
+	right := hand_push(hand, .Number, engine.immediate_operand(5))
+	root := hand_push(hand, .Greater, engine.node_operand(left), engine.node_operand(right))
+	return hand_program(hand, root)
+}
+
+@(private = "file")
+sample_binary :: proc(test: ^testing.T, location := #caller_location) -> []byte {
+	hand: Hand
+	binary, encode_error := engine.encode(sample_program(&hand))
+	testing.expect_value(test, encode_error, engine.Load_Error.None, loc = location)
+	return binary
+}
+
+@(private = "file")
+write_u32_at :: proc(binary: []byte, offset: int, value: u32) {
+	binary[offset] = u8(value)
+	binary[offset + 1] = u8(value >> 8)
+	binary[offset + 2] = u8(value >> 16)
+	binary[offset + 3] = u8(value >> 24)
 }
 
 @(test)
 encode_load_round_trips :: proc(test: ^testing.T) {
-	original := sample_program()
-	defer engine.destroy(&original)
-
-	binary := engine.encode(original)
-	defer delete(binary)
+	binary := sample_binary(test)
 
 	loaded, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.None)
 	defer engine.destroy(&loaded)
 
-	binary_again := engine.encode(loaded)
+	binary_again, encode_error := engine.encode(loaded)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
 	defer delete(binary_again)
 	testing.expect(test, slice.equal(binary, binary_again), "re-encoding a loaded program must be byte-identical")
 
@@ -46,10 +95,41 @@ encode_load_round_trips :: proc(test: ^testing.T) {
 }
 
 @(test)
+numbers_round_trip_through_the_const_pool :: proc(test: ^testing.T) {
+	// 3.5 cannot ride as an immediate; it must travel the const pool.
+	hand: Hand
+	left := hand_push(&hand, .Number, engine.const_operand(const_index(&hand, 3.5)))
+	right := hand_push(&hand, .Number, engine.const_operand(const_index(&hand, 3.5)))
+	root := hand_push(&hand, .Sum, engine.node_operand(left), engine.node_operand(right))
+	program := hand_program(&hand, root)
+
+	binary, encode_error := engine.encode(program)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
+	loaded, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.None)
+	defer engine.destroy(&loaded)
+
+	value, run_error := engine.run(&loaded, engine.Host{})
+	testing.expect_value(test, run_error, engine.Run_Error.None)
+	testing.expect_value(test, value.(f64), 7.0)
+}
+
+const_index :: proc(hand: ^Hand, value: f64) -> u32 {
+	hand_init(hand)
+	for existing, position in hand.consts {
+		if existing == value {
+			return u32(position)
+		}
+	}
+	append(&hand.consts, value)
+	return u32(len(hand.consts) - 1)
+}
+
+// --- the corrupt-input table: every entry fails closed, nothing leaks ---
+
+@(test)
 load_rejects_bad_magic :: proc(test: ^testing.T) {
-	program := sample_program()
-	defer engine.destroy(&program)
-	binary := engine.encode(program)
+	binary := sample_binary(test)
 	defer delete(binary)
 
 	binary[0] = 'X'
@@ -59,9 +139,7 @@ load_rejects_bad_magic :: proc(test: ^testing.T) {
 
 @(test)
 load_rejects_bad_version :: proc(test: ^testing.T) {
-	program := sample_program()
-	defer engine.destroy(&program)
-	binary := engine.encode(program)
+	binary := sample_binary(test)
 	defer delete(binary)
 
 	binary[4] = 99
@@ -71,9 +149,7 @@ load_rejects_bad_version :: proc(test: ^testing.T) {
 
 @(test)
 load_rejects_truncated_data :: proc(test: ^testing.T) {
-	program := sample_program()
-	defer engine.destroy(&program)
-	binary := engine.encode(program)
+	binary := sample_binary(test)
 	defer delete(binary)
 
 	_, load_error := engine.load(binary[:len(binary) - 4])
@@ -81,77 +157,218 @@ load_rejects_truncated_data :: proc(test: ^testing.T) {
 }
 
 @(test)
-load_rejects_trailing_data :: proc(test: ^testing.T) {
-	program := sample_program()
-	defer engine.destroy(&program)
-	binary := engine.encode(program)
+load_rejects_section_size_mismatch :: proc(test: ^testing.T) {
+	binary := sample_binary(test)
 	defer delete(binary)
 
-	extended := make([dynamic]u8)
-	defer delete(extended)
-	append(&extended, ..binary)
-	append(&extended, 0)
-
-	_, load_error := engine.load(extended[:])
-	testing.expect_value(test, load_error, engine.Load_Error.Trailing_Data)
+	// Claim one more node than the buffer holds.
+	write_u32_at(binary, 12, 4)
+	_, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.Truncated)
 }
 
 @(test)
-typecheck_rejects_forward_child_reference :: proc(test: ^testing.T) {
-	// A child index >= its parent's index would allow cycles; typecheck must
-	// refuse it even when the index is in bounds.
-	nodes := make([]engine.Node, 3)
-	defer delete(nodes)
-	nodes[0] = {kind = .Number, value = 1}
-	nodes[1] = {kind = .Greater, a = 0, b = 2} // refers forward to node 2
-	nodes[2] = {kind = .Number, value = 2}
+load_rejects_trailing_data :: proc(test: ^testing.T) {
+	binary := sample_binary(test)
+	defer delete(binary)
 
-	program := engine.Program{root = 1, nodes = nodes}
+	extended := make([dynamic]u8, 0, len(binary) + 8, context.temp_allocator)
+	append(&extended, ..binary)
+	append(&extended, 0, 0, 0, 0, 0, 0, 0, 0) // keep 8-alignment honest
+
+	_, load_error := engine.load(extended[:])
+	testing.expect_value(test, load_error, engine.Load_Error.Truncated)
+}
+
+@(test)
+load_rejects_out_of_range_operand_index :: proc(test: ^testing.T) {
+	binary := sample_binary(test)
+	defer delete(binary)
+
+	// The operand pool starts after the 32 B header and three 8 B nodes.
+	// Patch the first Number's immediate into a const ref — no consts exist.
+	write_u32_at(binary, 56, engine.const_operand(5))
+	_, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Operand)
+}
+
+@(test)
+load_rejects_wrong_tag_for_position :: proc(test: ^testing.T) {
+	binary := sample_binary(test)
+	defer delete(binary)
+
+	// Greater's first operand must be a node ref; make it an immediate.
+	write_u32_at(binary, 64, engine.immediate_operand(0))
+	_, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Operand)
+}
+
+@(test)
+load_rejects_forward_node_reference :: proc(test: ^testing.T) {
+	binary := sample_binary(test)
+	defer delete(binary)
+
+	// Greater (node 2) referencing node 2: forward refs would allow cycles.
+	write_u32_at(binary, 64, engine.node_operand(2))
+	_, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Child)
+}
+
+@(test)
+load_rejects_operand_run_outside_the_pool :: proc(test: ^testing.T) {
+	binary := sample_binary(test)
+	defer delete(binary)
+
+	// Node 2's `first` (at 32 + 2*8 + 4) escapes the four-word pool.
+	write_u32_at(binary, 52, 100)
+	_, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Operand)
+}
+
+@(test)
+load_rejects_string_span_overflow :: proc(test: ^testing.T) {
+	// A one-string program: text("hi"). The string table entry's length is
+	// then inflated past the blob.
+	hand: Hand
+	root := hand_push(&hand, .Text, engine.text_operand(0))
+	program := hand_program(&hand, root)
+	append(&hand.strings, "hi")
+	program.strings = hand.strings[:]
+
+	binary, encode_error := engine.encode(program)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
+	defer delete(binary)
+
+	// Layout: header 32 | 1 node 8 | 1 operand 4 | pad 4 | 0 consts |
+	// table (offset u32, length u32) | blob "hi". The length sits 4 bytes
+	// before the blob.
+	length_offset := len(binary) - 2 - 4
+	write_u32_at(binary, length_offset, 99)
+	_, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.Invalid_String)
+}
+
+@(test)
+load_copies_a_misaligned_buffer :: proc(test: ^testing.T) {
+	binary := sample_binary(test)
+	defer delete(binary)
+
+	// Rehouse the program at a deliberately odd address.
+	backing := make([]byte, len(binary) + 8, context.temp_allocator)
+	offset := int(uintptr(raw_data(backing)) % 8) == 7 ? 2 : 1
+	misaligned := backing[offset:offset + len(binary)]
+	copy(misaligned, binary)
+	testing.expect(test, uintptr(raw_data(misaligned)) % 8 != 0, "the fixture must actually be misaligned")
+
+	loaded, load_error := engine.load(misaligned)
+	testing.expect_value(test, load_error, engine.Load_Error.None)
+	defer engine.destroy(&loaded)
+	testing.expect(test, uintptr(raw_data(loaded.bytes)) % 8 == 0, "the copy path must produce an aligned buffer")
+	testing.expect(test, raw_data(loaded.bytes) != raw_data(misaligned), "an unaligned source must be copied, not aliased")
+
+	value, run_error := engine.run(&loaded, engine.Host{})
+	testing.expect_value(test, run_error, engine.Run_Error.None)
+	testing.expect_value(test, value.(bool), true)
+}
+
+// --- typecheck of hand-built views ---
+
+@(test)
+typecheck_rejects_forward_child_reference :: proc(test: ^testing.T) {
+	hand: Hand
+	one := hand_push(&hand, .Number, engine.immediate_operand(1))
+	hand_push(&hand, .Greater, engine.node_operand(one), engine.node_operand(2)) // refers forward to node 2
+	hand_push(&hand, .Number, engine.immediate_operand(2))
+	program := hand_program(&hand, 1)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Child)
 }
 
 @(test)
 typecheck_rejects_ill_typed_program :: proc(test: ^testing.T) {
 	// conditional whose condition is a number, not a truth.
-	nodes := make([]engine.Node, 3)
-	defer delete(nodes)
-	nodes[0] = {kind = .Number, value = 1}
-	nodes[1] = {kind = .Noop}
-	nodes[2] = {kind = .Conditional, a = 0, b = 1, c = engine.NIL_INDEX}
-
-	program := engine.Program{root = 2, nodes = nodes}
+	hand: Hand
+	condition := hand_push(&hand, .Number, engine.immediate_operand(1))
+	on_pass := hand_push(&hand, .Noop)
+	root := hand_push(&hand, .Conditional, engine.node_operand(condition), engine.node_operand(on_pass))
+	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Type_Error)
 }
 
 @(test)
 typecheck_rejects_root_out_of_range :: proc(test: ^testing.T) {
-	nodes := make([]engine.Node, 1)
-	defer delete(nodes)
-	nodes[0] = {kind = .Noop}
-
-	program := engine.Program{root = 5, nodes = nodes}
+	hand: Hand
+	hand_push(&hand, .Noop)
+	program := hand_program(&hand, 5)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Root)
 }
 
 @(test)
 typecheck_rejects_bad_string_index :: proc(test: ^testing.T) {
-	nodes := make([]engine.Node, 1)
-	defer delete(nodes)
-	nodes[0] = {kind = .Text, a = 3} // no strings exist
-
-	program := engine.Program{root = 0, nodes = nodes}
+	hand: Hand
+	root := hand_push(&hand, .Text, engine.text_operand(3)) // no strings exist
+	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_String)
 }
 
 @(test)
-run_reports_division_by_zero :: proc(test: ^testing.T) {
-	nodes := make([]engine.Node, 3)
-	defer delete(nodes)
-	nodes[0] = {kind = .Number, value = 10}
-	nodes[1] = {kind = .Number, value = 0}
-	nodes[2] = {kind = .Quotient, a = 0, b = 1}
+typecheck_rejects_invalid_boolean_encoding :: proc(test: ^testing.T) {
+	// A toggle node must hold exactly 0 or 1.
+	hand: Hand
+	root := hand_push(&hand, .Toggle, engine.immediate_operand(7))
+	program := hand_program(&hand, root)
+	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Toggle)
+}
 
-	program := engine.Program{root = 2, nodes = nodes}
+@(test)
+typecheck_rejects_dictionary_with_bad_key_index :: proc(test: ^testing.T) {
+	// dictionary operands are (text ref key, node ref child) pairs; a key
+	// outside the string table must be refused.
+	hand: Hand
+	child := hand_push(&hand, .Number, engine.immediate_operand(1))
+	root := hand_push(&hand, .Dictionary, engine.text_operand(9), engine.node_operand(child))
+	program := hand_program(&hand, root)
+	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_String)
+}
+
+@(test)
+typecheck_rejects_guard_with_bad_message_index :: proc(test: ^testing.T) {
+	hand: Hand
+	condition := hand_push(&hand, .Toggle, engine.immediate_operand(1))
+	root := hand_push(&hand, .Guard, engine.node_operand(condition), engine.text_operand(4)) // no strings exist
+	program := hand_program(&hand, root)
+	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_String)
+}
+
+@(test)
+typecheck_rejects_matches_with_invalid_pattern :: proc(test: ^testing.T) {
+	// A binary carrying a pattern that does not compile must be refused at
+	// load time, not discovered mid-run.
+	hand: Hand
+	value := hand_push(&hand, .Text, engine.text_operand(1))
+	root := hand_push(&hand, .Matches, engine.node_operand(value), engine.text_operand(0))
+	program := hand_program(&hand, root)
+	append(&hand.strings, "(unclosed", "subject")
+	program.strings = hand.strings[:]
+	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Pattern)
+}
+
+@(test)
+typecheck_rejects_unregistered_kind :: proc(test: ^testing.T) {
+	hand: Hand
+	root := hand_push(&hand, .Invalid) // no runtime is ever registered for .Invalid
+	program := hand_program(&hand, root)
+	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Kind)
+}
+
+// --- runtime behavior ---
+
+@(test)
+run_reports_division_by_zero :: proc(test: ^testing.T) {
+	hand: Hand
+	left := hand_push(&hand, .Number, engine.immediate_operand(10))
+	right := hand_push(&hand, .Number, engine.immediate_operand(0))
+	root := hand_push(&hand, .Quotient, engine.node_operand(left), engine.node_operand(right))
+	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
 	_, run_error := engine.run(&program, engine.Host{})
@@ -162,13 +379,11 @@ run_reports_division_by_zero :: proc(test: ^testing.T) {
 run_rejects_lying_random_host :: proc(test: ^testing.T) {
 	// The engine must verify the host's answer lies inside the requested
 	// range — a host returning 999 for random(1, 6) is a failed effect.
-	nodes := make([]engine.Node, 3)
-	defer delete(nodes)
-	nodes[0] = {kind = .Number, value = 1}
-	nodes[1] = {kind = .Number, value = 6}
-	nodes[2] = {kind = .Random, a = 0, b = 1}
-
-	program := engine.Program{root = 2, nodes = nodes}
+	hand: Hand
+	minimum := hand_push(&hand, .Number, engine.immediate_operand(1))
+	maximum := hand_push(&hand, .Number, engine.immediate_operand(6))
+	root := hand_push(&hand, .Random, engine.node_operand(minimum), engine.node_operand(maximum))
+	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
 	lying_host := engine.Host {
@@ -182,13 +397,11 @@ run_rejects_lying_random_host :: proc(test: ^testing.T) {
 
 @(test)
 run_rejects_inverted_random_range :: proc(test: ^testing.T) {
-	nodes := make([]engine.Node, 3)
-	defer delete(nodes)
-	nodes[0] = {kind = .Number, value = 6}
-	nodes[1] = {kind = .Number, value = 1}
-	nodes[2] = {kind = .Random, a = 0, b = 1}
-
-	program := engine.Program{root = 2, nodes = nodes}
+	hand: Hand
+	minimum := hand_push(&hand, .Number, engine.immediate_operand(6))
+	maximum := hand_push(&hand, .Number, engine.immediate_operand(1))
+	root := hand_push(&hand, .Random, engine.node_operand(minimum), engine.node_operand(maximum))
+	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
 	_, run_error := engine.run(&program, engine.default_host())
@@ -199,14 +412,11 @@ run_rejects_inverted_random_range :: proc(test: ^testing.T) {
 run_reports_missing_effect :: proc(test: ^testing.T) {
 	// A program that logs, run against a host with no log capability: the
 	// engine must fail the effect, not crash.
-	string_table := make([]string, 1)
-	defer delete(string_table)
-	string_table[0] = "hello"
-	nodes := make([]engine.Node, 1)
-	defer delete(nodes)
-	nodes[0] = {kind = .Log, a = 0, b = u32(engine.Log_Level.Info)}
-
-	program := engine.Program{root = 0, nodes = nodes, strings = string_table}
+	hand: Hand
+	root := hand_push(&hand, .Log, engine.text_operand(0), engine.immediate_operand(u32(engine.Log_Level.Info)))
+	program := hand_program(&hand, root)
+	append(&hand.strings, "hello")
+	program.strings = hand.strings[:]
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
 	// A zero host has no log proc.
@@ -215,45 +425,17 @@ run_reports_missing_effect :: proc(test: ^testing.T) {
 }
 
 @(test)
-typecheck_rejects_invalid_boolean_encoding :: proc(test: ^testing.T) {
-	// A toggle node must hold exactly 0 or 1.
-	nodes := make([]engine.Node, 1)
-	defer delete(nodes)
-	nodes[0] = {kind = .Toggle, a = 7}
-
-	program := engine.Program{root = 0, nodes = nodes}
-	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Boolean)
-}
-
-@(test)
-typecheck_rejects_object_with_bad_key_index :: proc(test: ^testing.T) {
-	// dictionary entry pairs are (key string index, child index); a key index
-	// outside the string table must be refused.
-	nodes := make([]engine.Node, 2)
-	defer delete(nodes)
-	nodes[0] = {kind = .Number, value = 1}
-	nodes[1] = {kind = .Dictionary, a = 0, b = 1}
-	children := []u32{9, 0} // key string index 9, but no strings exist
-	program := engine.Program{root = 1, nodes = nodes, children = children}
-	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_String)
-}
-
-@(test)
 composite_values_round_trip_through_the_binary :: proc(test: ^testing.T) {
 	// list [number(1), toggle(true)] — hand-built, postorder.
-	string_table := make([]string, 0)
-	defer delete(string_table)
-	nodes := make([]engine.Node, 3)
-	defer delete(nodes)
-	nodes[0] = {kind = .Number, value = 1}
-	nodes[1] = {kind = .Toggle, a = 1}
-	nodes[2] = {kind = .List, a = 0, b = 2}
-	children := []u32{0, 1}
-	original := engine.Program{root = 2, nodes = nodes, children = children, strings = string_table}
+	hand: Hand
+	one := hand_push(&hand, .Number, engine.immediate_operand(1))
+	yes := hand_push(&hand, .Toggle, engine.immediate_operand(1))
+	root := hand_push(&hand, .List, engine.node_operand(one), engine.node_operand(yes))
+	original := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(original), engine.Load_Error.None)
 
-	binary := engine.encode(original)
-	defer delete(binary)
+	binary, encode_error := engine.encode(original)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
 	loaded, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.None)
 	defer engine.destroy(&loaded)
@@ -280,44 +462,13 @@ verify_output_checks_value_shapes :: proc(test: ^testing.T) {
 }
 
 @(test)
-typecheck_rejects_guard_with_bad_message_index :: proc(test: ^testing.T) {
-	// guard's message must point into the string table.
-	nodes := make([]engine.Node, 2)
-	defer delete(nodes)
-	nodes[0] = {kind = .Toggle, a = 1}
-	nodes[1] = {kind = .Guard, a = 0, b = 4} // no strings exist
-
-	program := engine.Program{root = 1, nodes = nodes}
-	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_String)
-}
-
-@(test)
-typecheck_rejects_matches_with_invalid_pattern :: proc(test: ^testing.T) {
-	// A binary carrying a pattern that does not compile must be refused at
-	// load time, not discovered mid-run.
-	string_table := make([]string, 1)
-	defer delete(string_table)
-	string_table[0] = "(unclosed"
-	nodes := make([]engine.Node, 2)
-	defer delete(nodes)
-	nodes[0] = {kind = .Text, a = 0}
-	nodes[1] = {kind = .Matches, a = 0, b = 0}
-
-	program := engine.Program{root = 1, nodes = nodes, strings = string_table}
-	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Pattern)
-}
-
-@(test)
 a_failed_guard_records_its_message_on_the_engine :: proc(test: ^testing.T) {
-	string_table := make([]string, 1)
-	defer delete(string_table)
-	string_table[0] = "health must stay positive"
-	nodes := make([]engine.Node, 2)
-	defer delete(nodes)
-	nodes[0] = {kind = .Toggle, a = 0} // false
-	nodes[1] = {kind = .Guard, a = 0, b = 0}
-
-	program := engine.Program{root = 1, nodes = nodes, strings = string_table}
+	hand: Hand
+	condition := hand_push(&hand, .Toggle, engine.immediate_operand(0)) // false
+	root := hand_push(&hand, .Guard, engine.node_operand(condition), engine.text_operand(0))
+	program := hand_program(&hand, root)
+	append(&hand.strings, "health must stay positive")
+	program.strings = hand.strings[:]
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
 	running_engine := engine.Engine {
@@ -329,15 +480,6 @@ a_failed_guard_records_its_message_on_the_engine :: proc(test: ^testing.T) {
 }
 
 @(test)
-format_version_is_three :: proc(test: ^testing.T) {
-	testing.expect_value(test, engine.FORMAT_VERSION, u16(3))
-}
-
-@(test)
-typecheck_rejects_unregistered_kind :: proc(test: ^testing.T) {
-	nodes := make([]engine.Node, 1)
-	nodes[0] = {kind = .Invalid} // no runtime is ever registered for .Invalid
-	program := engine.Program{root = 0, nodes = nodes, children = make([]u32, 0), strings = make([]string, 0)}
-	defer engine.destroy(&program)
-	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Kind)
+format_version_is_four :: proc(test: ^testing.T) {
+	testing.expect_value(test, engine.FORMAT_VERSION, u16(4))
 }

@@ -1,10 +1,10 @@
 package flow
 
 // conditional — condition: toggle component, on_pass: component,
-// on_fail?: component — resolves the condition (node.a), then runs on_pass
-// (node.b) or on_fail (node.c, NIL_INDEX when absent). Outputs the branch's
-// value; its static type is the join of the branches — their type when they
-// agree, Any only when they genuinely diverge.
+// on_fail?: component — resolves the condition, then runs on_pass or
+// on_fail (a third node-ref operand, present only when authored). Outputs
+// the branch's value; its static type is the join of the branches — their
+// type when they agree, Any only when they genuinely diverge.
 
 import "core:encoding/json"
 
@@ -27,7 +27,6 @@ schema_flow_conditional := schema.Schema {
 	resolve     = resolve_flow_conditional,
 	verify      = verify_flow_conditional,
 	pure        = true,
-	layout      = .Two_Optional,
 }
 
 validate_flow_conditional :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -48,42 +47,45 @@ validate_flow_conditional :: proc(report: ^schema.Report, object: json.Object, p
 compile_flow_conditional :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	condition := schema.field(builder, object, "condition")
 	on_pass := schema.field(builder, object, "on_pass")
-	on_fail := schema.optional_field(builder, object, "on_fail")
-	return schema.push(builder, {kind = schema_flow_conditional.id, a = condition, b = on_pass, c = on_fail})
+	if on_fail, present := schema.optional_field(builder, object, "on_fail"); present {
+		return schema.push(builder, schema_flow_conditional.id, engine.node_operand(condition), engine.node_operand(on_pass), engine.node_operand(on_fail))
+	}
+	return schema.push(builder, schema_flow_conditional.id, engine.node_operand(condition), engine.node_operand(on_pass))
 }
 
 typecheck_flow_conditional :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index || node.b >= index {
-		return .Invalid_Child
+	if node.count != 2 && node.count != 3 {
+		return .Invalid_Operand
 	}
-
-	if types[node.a].kind != .Toggle {
+	operands := engine.operands_of(program, node)
+	condition := engine.node_ref(operands[0]) or_return
+	if types[condition].kind != .Toggle {
 		return .Type_Error
 	}
-	
-	pass_type := types[node.b]
+
+	on_pass := engine.node_ref(operands[1]) or_return
+	pass_type := types[on_pass]
 	fail_type := engine.Type {
 		kind = .Null,
 	}
-	if node.c != engine.NIL_INDEX {
-		if node.c >= index {
-			return .Invalid_Child
-		}
-		fail_type = types[node.c]
+	if node.count == 3 {
+		on_fail := engine.node_ref(operands[2]) or_return
+		fail_type = types[on_fail]
 	}
 	types[index] = engine.join(pass_type, fail_type)
 	return .None
 }
 
 resolve_flow_conditional :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	passed := engine.resolve_boolean_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	passed := engine.resolve_boolean_operand(running_engine, operands[0]) or_return
 	if passed {
-		return engine.resolve(running_engine, node.b)
+		return engine.resolve_operand(running_engine, operands[1])
 	}
-	if node.c == engine.NIL_INDEX {
+	if len(operands) < 3 {
 		return nil, .None
 	}
-	return engine.resolve(running_engine, node.c)
+	return engine.resolve_operand(running_engine, operands[2])
 }
 
 verify_flow_conditional :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {

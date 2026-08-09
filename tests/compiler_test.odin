@@ -68,12 +68,13 @@ pipeline :: proc(
 	}
 	defer engine.destroy(&program)
 
-	binary := engine.encode(program)
-	defer delete(binary)
+	binary, encode_error := engine.encode(program)
+	testing.expect_value(test, encode_error, engine.Load_Error.None)
 
 	loaded, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.None, loc = location)
 	if load_error != .None {
+		delete(binary)
 		return nil, .None
 	}
 	defer engine.destroy(&loaded)

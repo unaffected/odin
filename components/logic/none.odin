@@ -20,7 +20,6 @@ schema_logic_none := schema.Schema {
 	resolve     = resolve_logic_none,
 	verify      = verify_logic_none,
 	pure        = true,
-	layout      = .Pool,
 }
 
 validate_logic_none :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -29,8 +28,7 @@ validate_logic_none :: proc(report: ^schema.Report, object: json.Object, path: s
 }
 
 compile_logic_none :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
-	offset, count := schema.list_field(builder, object, "conditions")
-	return schema.push(builder, {kind = schema_logic_none.id, a = offset, b = count})
+	return schema.push(builder, schema_logic_none.id, ..schema.list_field(builder, object, "conditions"))
 }
 
 typecheck_logic_none :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
@@ -40,7 +38,7 @@ typecheck_logic_none :: proc(program: engine.Program, node: engine.Node, index: 
 }
 
 resolve_logic_none :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	conditions := engine.children_of(running_engine, node) or_return
+	conditions := engine.operands(running_engine, node) or_return
 	for condition in conditions {
 		passed := engine.resolve_boolean_operand(running_engine, condition) or_return
 		if passed {

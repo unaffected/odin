@@ -19,7 +19,6 @@ schema_guard_negative := schema.Schema {
 	resolve     = resolve_guard_negative,
 	verify      = verify_guard_negative,
 	pure        = true,
-	layout      = .One,
 }
 
 validate_guard_negative :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -29,17 +28,18 @@ validate_guard_negative :: proc(report: ^schema.Report, object: json.Object, pat
 
 compile_guard_negative :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
-	return schema.push(builder, {kind = schema_guard_negative.id, a = value})
+	return schema.push(builder, schema_guard_negative.id, engine.node_operand(value))
 }
 
 typecheck_guard_negative :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_number_operand(node, index, types) or_return
+	engine.typecheck_number_operand(program, node, index, types) or_return
 	types[index] = {kind = .Toggle}
 	return .None
 }
 
 resolve_guard_negative :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve_number_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_number_operand(running_engine, operands[0]) or_return
 	return value < 0, .None
 }
 

@@ -50,14 +50,15 @@ compile_command :: proc(arguments: []string) {
 		program_path = fmt.tprintf("%s.rp", schema_path)
 	}
 
+	// A compiled program is the loaded form of its own encoding, so its
+	// backing buffer is exactly the file to write.
 	program := compile_schema_file(schema_path)
-	binary := engine.encode(program)
 
-	if write_error := os.write_entire_file(program_path, binary); write_error != nil {
+	if write_error := os.write_entire_file(program_path, program.bytes); write_error != nil {
 		fmt.eprintfln("error: cannot write %s: %v", program_path, write_error)
 		os.exit(1)
 	}
-	fmt.printfln("compiled %s -> %s (%d nodes, %d bytes)", schema_path, program_path, len(program.nodes), len(binary))
+	fmt.printfln("compiled %s -> %s (%d nodes, %d bytes)", schema_path, program_path, len(program.nodes), len(program.bytes))
 }
 
 run_command :: proc(arguments: []string) {

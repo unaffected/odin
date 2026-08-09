@@ -2,9 +2,8 @@ package value
 
 // dictionary — entries: {name: component, ...} — a literal dictionary. Every entry
 // value is itself a component; a plain JSON object is just the case where
-// every entry is a value. node.a is the child pool offset, node.b the
-// entry count; the pool holds 2*b indices — key string index then child
-// index, per entry, in sorted key order. The dictionary's type carries the name
+// every entry is a value. Its operands are (text ref key, node ref child)
+// per entry, in sorted key order. The dictionary's type carries the name
 // and output type of every entry.
 
 import "core:encoding/json"
@@ -24,7 +23,6 @@ schema_value_dictionary := schema.Schema {
 	resolve     = resolve_value_dictionary,
 	verify      = verify_value_dictionary,
 	pure        = true,
-	layout      = .Pair_Pool,
 }
 
 validate_value_dictionary :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -42,24 +40,19 @@ validate_value_dictionary :: proc(report: ^schema.Report, object: json.Object, p
 }
 
 compile_value_dictionary :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
-	offset, count := schema.map_field(builder, object, "entries")
-	return schema.push(builder, {kind = schema_value_dictionary.id, a = offset, b = count})
+	return schema.push(builder, schema_value_dictionary.id, ..schema.map_field(builder, object, "entries"))
 }
 
 typecheck_value_dictionary :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if u64(node.a) + 2 * u64(node.b) > u64(len(program.children)) {
-		return .Invalid_List
+	if node.count % 2 != 0 {
+		return .Invalid_Operand
 	}
-	properties := make([]engine.Property, node.b, context.temp_allocator)
-	for position in 0 ..< node.b {
-		name_index := program.children[node.a + 2 * position]
-		child := program.children[node.a + 2 * position + 1]
-		if name_index >= u32(len(program.strings)) {
-			return .Invalid_String
-		}
-		if child >= index {
-			return .Invalid_Child
-		}
+	operands := engine.operands_of(program, node)
+	entry_count := int(node.count) / 2
+	properties := make([]engine.Property, entry_count, context.temp_allocator)
+	for position in 0 ..< entry_count {
+		name_index := engine.text_ref(operands[2 * position]) or_return
+		child := engine.node_ref(operands[2 * position + 1]) or_return
 		properties[position] = {name = program.strings[name_index], type = types[child]}
 	}
 	types[index] = {kind = .Dictionary, properties = properties}
@@ -67,16 +60,11 @@ typecheck_value_dictionary :: proc(program: engine.Program, node: engine.Node, i
 }
 
 resolve_value_dictionary :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	pairs := engine.entries_of(running_engine, node) or_return
+	pairs := engine.operands(running_engine, node) or_return
 	entries := make(map[string]engine.Value, allocator = context.temp_allocator)
-	for position in 0 ..< node.b {
-		name_index := pairs[2 * position]
-		child := pairs[2 * position + 1]
-		if name_index >= u32(len(running_engine.program.strings)) {
-			return nil, .Invalid_Node
-		}
-		name := running_engine.program.strings[name_index]
-		entries[name] = engine.resolve(running_engine, child) or_return
+	for position := 0; position + 1 < len(pairs); position += 2 {
+		name := engine.operand_text(running_engine, pairs[position]) or_return
+		entries[name] = engine.resolve_operand(running_engine, pairs[position + 1]) or_return
 	}
 	return entries, .None
 }
@@ -86,7 +74,7 @@ verify_value_dictionary :: proc(running_engine: ^engine.Engine, node: engine.Nod
 	if !is_dictionary {
 		return .Invalid_Output
 	}
-	if u32(len(entries)) != node.b {
+	if len(entries) != int(node.count) / 2 {
 		return .Invalid_Output
 	}
 	return .None

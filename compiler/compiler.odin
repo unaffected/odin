@@ -9,14 +9,18 @@ package compiler
 // literal values and drops everything unreachable; a pure branch that
 // deterministically fails is reported as a problem, not shipped.
 //
+// The returned program is the loaded form of its own encoding: compile
+// encodes the builder's pools and loads the result, so what tests run is
+// byte-for-byte what ships, and destroy works the same on every program.
+//
 // Importing the components package here is what registers every component's
 // catalogs before main runs — so the CLI and tests are covered transitively.
 
 import "core:encoding/json"
 
-import "../schema"
 import "../components"
 import "../engine"
+import "../schema"
 
 // Force the components package to link even though nothing here calls it
 // directly: its @(init) registration is the point.
@@ -41,33 +45,34 @@ compile :: proc(source: []byte, allocator := context.allocator) -> (program: eng
 		return {}, report, false
 	}
 
-	builder := schema.Builder {
-		allocator    = allocator,
-		nodes        = make([dynamic]engine.Node, allocator),
-		children     = make([dynamic]u32, allocator),
-		strings      = make([dynamic]string, allocator),
-		string_index = make(map[string]u32, context.temp_allocator),
-	}
+	builder := schema.make_builder(allocator)
+	defer schema.destroy_builder(&builder)
 	root := schema.emit(&builder, document)
 	root = schema.collapse(&builder, root, &report)
-
-	program = engine.Program {
-		root     = root,
-		nodes    = builder.nodes[:],
-		children = builder.children[:],
-		strings  = builder.strings[:],
-	}
 
 	if !schema.is_clean(report) {
 		// Collapse proved a pure branch always fails; the schema is the
 		// user's problem, not a program.
-		engine.destroy(&program, allocator)
 		return {}, report, false
 	}
 
+	view := engine.Program {
+		root     = root,
+		nodes    = builder.nodes[:],
+		operands = builder.operands[:],
+		consts   = builder.consts[:],
+		strings  = builder.strings[:],
+	}
+
 	// Validation cleared the tree and emit is postorder, so a failed
-	// typecheck here is a compiler bug, not a user error.
-	assert(engine.typecheck(program) == .None, "compiler emitted an invalid program")
+	// typecheck here — encode runs it — is a compiler bug, not a user
+	// error.
+	binary, encode_error := engine.encode(view, allocator)
+	assert(encode_error == .None, "compiler emitted an invalid program")
+
+	load_error: engine.Load_Error
+	program, load_error = engine.load(binary, allocator)
+	assert(load_error == .None, "compiler encoded an unloadable program")
 
 	return program, report, true
 }

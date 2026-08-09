@@ -29,7 +29,6 @@ schema_context_get := schema.Schema {
 	resolve     = resolve_context_get,
 	verify      = verify_context_get,
 	pure        = false,
-	layout      = .One_Optional,
 }
 
 validate_context_get :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -39,23 +38,26 @@ validate_context_get :: proc(report: ^schema.Report, object: json.Object, path: 
 
 compile_context_get :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	key := schema.field(builder, object, "key")
-	fallback := schema.optional_field(builder, object, "fallback")
-	return schema.push(builder, {kind = schema_context_get.id, a = key, b = fallback})
+	if fallback, present := schema.optional_field(builder, object, "fallback"); present {
+		return schema.push(builder, schema_context_get.id, engine.node_operand(key), engine.node_operand(fallback))
+	}
+	return schema.push(builder, schema_context_get.id, engine.node_operand(key))
 }
 
 typecheck_context_get :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_string_operand_with_optional(node, index, types) or_return
+	engine.typecheck_string_operand_with_optional(program, node, index, types) or_return
 	types[index] = {kind = .Any}
 	return .None
 }
 
 resolve_context_get :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	key := engine.resolve_string_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	key := engine.resolve_string_operand(running_engine, operands[0]) or_return
 	if strings.has_prefix(key, engine.RESERVED_PREFIX) {
 		if value, found := engine.lookup_callback(running_engine, key); found {
 			return value, .None
 		}
-		return resolve_context_missing(running_engine, node.b)
+		return resolve_context_missing(running_engine, operands)
 	}
 	if running_engine.run_context == nil {
 		return nil, .Missing_Context
@@ -63,16 +65,16 @@ resolve_context_get :: proc(running_engine: ^engine.Engine, node: engine.Node) -
 	if value, present := running_engine.run_context.entries[key]; present {
 		return value, .None
 	}
-	return resolve_context_missing(running_engine, node.b)
+	return resolve_context_missing(running_engine, operands)
 }
 
 // Shared by the reading context components: a miss resolves the fallback
-// node, or null when the schema gave none.
-resolve_context_missing :: proc(running_engine: ^engine.Engine, fallback: u32) -> (result: engine.Value, error: engine.Run_Error) {
-	if fallback == engine.NIL_INDEX {
+// (the second operand), or null when the schema gave none.
+resolve_context_missing :: proc(running_engine: ^engine.Engine, operands: []u32) -> (result: engine.Value, error: engine.Run_Error) {
+	if len(operands) < 2 {
 		return nil, .None
 	}
-	return engine.resolve(running_engine, fallback)
+	return engine.resolve_operand(running_engine, operands[1])
 }
 
 verify_context_get :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {

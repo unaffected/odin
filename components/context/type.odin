@@ -23,7 +23,6 @@ schema_context_type := schema.Schema {
 	resolve     = resolve_context_type,
 	verify      = verify_context_type,
 	pure        = false,
-	layout      = .One,
 }
 
 validate_context_type :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -33,17 +32,18 @@ validate_context_type :: proc(report: ^schema.Report, object: json.Object, path:
 
 compile_context_type :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	key := schema.field(builder, object, "key")
-	return schema.push(builder, {kind = schema_context_type.id, a = key})
+	return schema.push(builder, schema_context_type.id, engine.node_operand(key))
 }
 
 typecheck_context_type :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_string_operand(node, index, types) or_return
+	engine.typecheck_string_operand(program, node, index, types) or_return
 	types[index] = {kind = .Text}
 	return .None
 }
 
 resolve_context_type :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	key := engine.resolve_string_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	key := engine.resolve_string_operand(running_engine, operands[0]) or_return
 	if strings.has_prefix(key, engine.RESERVED_PREFIX) {
 		value, found := engine.lookup_callback(running_engine, key)
 		if !found {

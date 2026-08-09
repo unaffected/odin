@@ -24,7 +24,6 @@ schema_collection_length := schema.Schema {
 	resolve     = resolve_collection_length,
 	verify      = verify_collection_length,
 	pure        = true,
-	layout      = .One,
 }
 
 validate_collection_length :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -41,12 +40,13 @@ validate_collection_length :: proc(report: ^schema.Report, object: json.Object, 
 
 compile_collection_length :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
-	return schema.push(builder, {kind = schema_collection_length.id, a = value})
+	return schema.push(builder, schema_collection_length.id, engine.node_operand(value))
 }
 
 typecheck_collection_length :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_any_operand(node, index) or_return
-	#partial switch types[node.a].kind {
+	operands := engine.expect_operands(program, node, 1) or_return
+	value := engine.node_ref(operands[0]) or_return
+	#partial switch types[value].kind {
 	case .Null, .Toggle, .Number:
 		return .Type_Error
 	}
@@ -55,7 +55,8 @@ typecheck_collection_length :: proc(program: engine.Program, node: engine.Node, 
 }
 
 resolve_collection_length :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_operand(running_engine, operands[0]) or_return
 	switch measured in value {
 	case string:
 		return f64(utf8.rune_count_in_string(measured)), .None

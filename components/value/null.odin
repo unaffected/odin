@@ -18,7 +18,6 @@ schema_value_null := schema.Schema {
 	resolve     = resolve_value_null,
 	verify      = verify_value_null,
 	pure        = true,
-	layout      = .Leaf,
 }
 
 validate_value_null :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -27,7 +26,7 @@ validate_value_null :: proc(report: ^schema.Report, object: json.Object, path: s
 }
 
 compile_value_null :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
-	return schema.push(builder, {kind = schema_value_null.id})
+	return schema.push(builder, schema_value_null.id)
 }
 
 typecheck_value_null :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {

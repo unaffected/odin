@@ -24,7 +24,6 @@ schema_guard_equals := schema.Schema {
 	resolve     = resolve_guard_equals,
 	verify      = verify_guard_equals,
 	pure        = true,
-	layout      = .Two,
 }
 
 validate_guard_equals :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -35,20 +34,21 @@ validate_guard_equals :: proc(report: ^schema.Report, object: json.Object, path:
 compile_guard_equals :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	left := schema.field(builder, object, "left")
 	right := schema.field(builder, object, "right")
-	return schema.push(builder, {kind = schema_guard_equals.id, a = left, b = right})
+	return schema.push(builder, schema_guard_equals.id, engine.node_operand(left), engine.node_operand(right))
 }
 
 typecheck_guard_equals :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index || node.b >= index {
-		return .Invalid_Child
-	}
+	operands := engine.expect_operands(program, node, 2) or_return
+	_ = engine.node_ref(operands[0]) or_return
+	_ = engine.node_ref(operands[1]) or_return
 	types[index] = {kind = .Toggle}
 	return .None
 }
 
 resolve_guard_equals :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	left := engine.resolve(running_engine, node.a) or_return
-	right := engine.resolve(running_engine, node.b) or_return
+	operands := engine.operands(running_engine, node) or_return
+	left := engine.resolve_operand(running_engine, operands[0]) or_return
+	right := engine.resolve_operand(running_engine, operands[1]) or_return
 	return engine.equal_values(left, right), .None
 }
 

@@ -18,7 +18,6 @@ schema_value_noop := schema.Schema {
 	resolve     = resolve_value_noop,
 	verify      = verify_value_noop,
 	pure        = true,
-	layout      = .Leaf,
 }
 
 validate_value_noop :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -27,7 +26,7 @@ validate_value_noop :: proc(report: ^schema.Report, object: json.Object, path: s
 }
 
 compile_value_noop :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
-	return schema.push(builder, {kind = schema_value_noop.id})
+	return schema.push(builder, schema_value_noop.id)
 }
 
 typecheck_value_noop :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {

@@ -29,7 +29,6 @@ schema_http_request_send := schema.Schema {
 	resolve     = resolve_http_request_send,
 	verify      = verify_http_request_send,
 	pure        = false,
-	layout      = .One,
 }
 
 validate_http_request_send :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -39,17 +38,18 @@ validate_http_request_send :: proc(report: ^schema.Report, object: json.Object, 
 
 compile_http_request_send :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	request := schema.field(builder, object, "request")
-	return schema.push(builder, {kind = schema_http_request_send.id, a = request})
+	return schema.push(builder, schema_http_request_send.id, engine.node_operand(request))
 }
 
 typecheck_http_request_send :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_any_operand(node, index) or_return
+	engine.typecheck_any_operand(program, node) or_return
 	types[index] = {kind = .Any}
 	return .None
 }
 
 resolve_http_request_send :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	subject := engine.resolve(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	subject := engine.resolve_operand(running_engine, operands[0]) or_return
 	message, message_is_dictionary := subject.(map[string]engine.Value)
 	if !message_is_dictionary {
 		return nil, .Type_Mismatch

@@ -1,7 +1,7 @@
 package schema
 
-// Builder accumulates the program — nodes, child pool, interned strings —
-// while emit walks a validated schema.
+// Builder accumulates the program — nodes, tagged operands, interned
+// consts and strings — while emit walks a validated schema.
 
 import "base:runtime"
 import "core:strings"
@@ -11,13 +11,45 @@ import "../engine"
 Builder :: struct {
 	allocator:    runtime.Allocator,
 	nodes:        [dynamic]engine.Node,
-	children:     [dynamic]u32,
+	operands:     [dynamic]u32,
+	consts:       [dynamic]f64,
 	strings:      [dynamic]string,
 	string_index: map[string]u32,
+	const_index:  map[u64]u32,
 }
 
-push :: proc(builder: ^Builder, node: engine.Node) -> u32 {
-	append(&builder.nodes, node)
+make_builder :: proc(allocator := context.allocator) -> Builder {
+	return Builder {
+		allocator    = allocator,
+		nodes        = make([dynamic]engine.Node, allocator),
+		operands     = make([dynamic]u32, allocator),
+		consts       = make([dynamic]f64, allocator),
+		strings      = make([dynamic]string, allocator),
+		string_index = make(map[string]u32, context.temp_allocator),
+		const_index  = make(map[u64]u32, context.temp_allocator),
+	}
+}
+
+// Frees the builder's pools (the program views them only transiently —
+// compile encodes and loads before the builder dies).
+destroy_builder :: proc(builder: ^Builder) {
+	for text in builder.strings {
+		delete(text, builder.allocator)
+	}
+	delete(builder.strings)
+	delete(builder.nodes)
+	delete(builder.operands)
+	delete(builder.consts)
+	builder^ = {}
+}
+
+// Appends the operands as one contiguous pool block and pushes a node
+// referencing them. Returns the new node's index.
+push :: proc(builder: ^Builder, kind: engine.Kind, operands: ..u32) -> u32 {
+	assert(len(operands) <= int(max(u16)), "a node holds at most 65535 operands")
+	first := u32(len(builder.operands))
+	append(&builder.operands, ..operands)
+	append(&builder.nodes, engine.Node{kind = kind, count = u16(len(operands)), first = first})
 	return u32(len(builder.nodes) - 1)
 }
 
@@ -30,4 +62,28 @@ intern :: proc(builder: ^Builder, text: string) -> u32 {
 	append(&builder.strings, owned)
 	builder.string_index[owned] = index
 	return index
+}
+
+// Deduplicating const-pool intern, keyed by exact bit pattern.
+intern_const :: proc(builder: ^Builder, value: f64) -> u32 {
+	bits := transmute(u64)value
+	if index, interned := builder.const_index[bits]; interned {
+		return index
+	}
+	index := u32(len(builder.consts))
+	append(&builder.consts, value)
+	builder.const_index[bits] = index
+	return index
+}
+
+// The operand that reproduces a number at run time: an immediate when the
+// value is a small non-negative integer, a const-pool ref otherwise.
+number_operand :: proc(builder: ^Builder, value: f64) -> u32 {
+	if value >= 0 && value < f64(engine.OPERAND_PAYLOAD_LIMIT) {
+		whole := u32(value)
+		if f64(whole) == value {
+			return engine.immediate_operand(whole)
+		}
+	}
+	return engine.const_operand(intern_const(builder, value))
 }

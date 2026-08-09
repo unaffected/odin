@@ -28,7 +28,6 @@ schema_flow_guard := schema.Schema {
 	resolve     = resolve_flow_guard,
 	verify      = verify_flow_guard,
 	pure        = true,
-	layout      = .One,
 }
 
 validate_flow_guard :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -39,30 +38,26 @@ validate_flow_guard :: proc(report: ^schema.Report, object: json.Object, path: s
 compile_flow_guard :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	condition := schema.field(builder, object, "condition")
 	message := schema.text_of(object, "message")
-	return schema.push(builder, {kind = schema_flow_guard.id, a = condition, b = schema.intern(builder, message)})
+	return schema.push(builder, schema_flow_guard.id, engine.node_operand(condition), engine.text_operand(schema.intern(builder, message)))
 }
 
 typecheck_flow_guard :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index {
-		return .Invalid_Child
-	}
-	if types[node.a].kind != .Toggle {
+	operands := engine.expect_operands(program, node, 2) or_return
+	condition := engine.node_ref(operands[0]) or_return
+	if types[condition].kind != .Toggle {
 		return .Type_Error
 	}
-	if node.b >= u32(len(program.strings)) {
-		return .Invalid_String
-	}
+	_ = engine.text_ref(operands[1]) or_return
 	types[index] = {kind = .Null}
 	return .None
 }
 
 resolve_flow_guard :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	if node.b >= u32(len(running_engine.program.strings)) {
-		return nil, .Invalid_Node
-	}
-	passed := engine.resolve_boolean_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	message := engine.operand_text(running_engine, operands[1]) or_return
+	passed := engine.resolve_boolean_operand(running_engine, operands[0]) or_return
 	if !passed {
-		running_engine.failed_guard_message = running_engine.program.strings[node.b]
+		running_engine.failed_guard_message = message
 		return nil, .Guard_Failed
 	}
 	return nil, .None

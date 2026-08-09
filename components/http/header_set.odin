@@ -28,7 +28,6 @@ schema_http_header_set := schema.Schema {
 	resolve     = resolve_http_header_set,
 	verify      = verify_http_header_set,
 	pure        = true,
-	layout      = .Three,
 }
 
 validate_http_header_set :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -40,17 +39,18 @@ compile_http_header_set :: proc(builder: ^schema.Builder, object: json.Object) -
 	message := schema.field(builder, object, "message")
 	name := schema.field(builder, object, "name")
 	value := schema.field(builder, object, "value")
-	return schema.push(builder, {kind = schema_http_header_set.id, a = message, b = name, c = value})
+	return schema.push(builder, schema_http_header_set.id, engine.node_operand(message), engine.node_operand(name), engine.node_operand(value))
 }
 
 typecheck_http_header_set :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index || node.b >= index || node.c >= index {
-		return .Invalid_Child
-	}
-	if types[node.b].kind != .Text && types[node.b].kind != .Any {
+	operands := engine.expect_operands(program, node, 3) or_return
+	_ = engine.node_ref(operands[0]) or_return
+	name := engine.node_ref(operands[1]) or_return
+	value := engine.node_ref(operands[2]) or_return
+	if types[name].kind != .Text && types[name].kind != .Any {
 		return .Type_Error
 	}
-	if types[node.c].kind != .Text && types[node.c].kind != .Any {
+	if types[value].kind != .Text && types[value].kind != .Any {
 		return .Type_Error
 	}
 	types[index] = {kind = .Any}
@@ -58,13 +58,14 @@ typecheck_http_header_set :: proc(program: engine.Program, node: engine.Node, in
 }
 
 resolve_http_header_set :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	subject := engine.resolve(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	subject := engine.resolve_operand(running_engine, operands[0]) or_return
 	message, message_is_dictionary := subject.(map[string]engine.Value)
 	if !message_is_dictionary {
 		return nil, .Type_Mismatch
 	}
-	name := engine.resolve_string_operand(running_engine, node.b) or_return
-	value := engine.resolve_string_operand(running_engine, node.c) or_return
+	name := engine.resolve_string_operand(running_engine, operands[1]) or_return
+	value := engine.resolve_string_operand(running_engine, operands[2]) or_return
 
 	updated := make(map[string]engine.Value, allocator = context.temp_allocator)
 	for property, property_value in message {

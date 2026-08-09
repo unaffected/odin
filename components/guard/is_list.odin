@@ -19,7 +19,6 @@ schema_guard_is_list := schema.Schema {
 	resolve     = resolve_guard_is_list,
 	verify      = verify_guard_is_list,
 	pure        = true,
-	layout      = .One,
 }
 
 validate_guard_is_list :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -29,17 +28,18 @@ validate_guard_is_list :: proc(report: ^schema.Report, object: json.Object, path
 
 compile_guard_is_list :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
-	return schema.push(builder, {kind = schema_guard_is_list.id, a = value})
+	return schema.push(builder, schema_guard_is_list.id, engine.node_operand(value))
 }
 
 typecheck_guard_is_list :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_any_operand(node, index) or_return
+	engine.typecheck_any_operand(program, node) or_return
 	types[index] = {kind = .Toggle}
 	return .None
 }
 
 resolve_guard_is_list :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_operand(running_engine, operands[0]) or_return
 	_, is_list_value := value.([]engine.Value)
 	return is_list_value, .None
 }

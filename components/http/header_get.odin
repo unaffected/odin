@@ -30,7 +30,6 @@ schema_http_header_get := schema.Schema {
 	resolve     = resolve_http_header_get,
 	verify      = verify_http_header_get,
 	pure        = true,
-	layout      = .Two_Optional,
 }
 
 validate_http_header_get :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -41,42 +40,48 @@ validate_http_header_get :: proc(report: ^schema.Report, object: json.Object, pa
 compile_http_header_get :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	message := schema.field(builder, object, "message")
 	name := schema.field(builder, object, "name")
-	fallback := schema.optional_field(builder, object, "fallback")
-	return schema.push(builder, {kind = schema_http_header_get.id, a = message, b = name, c = fallback})
+	if fallback, present := schema.optional_field(builder, object, "fallback"); present {
+		return schema.push(builder, schema_http_header_get.id, engine.node_operand(message), engine.node_operand(name), engine.node_operand(fallback))
+	}
+	return schema.push(builder, schema_http_header_get.id, engine.node_operand(message), engine.node_operand(name))
 }
 
 typecheck_http_header_get :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index || node.b >= index {
-		return .Invalid_Child
+	if node.count != 2 && node.count != 3 {
+		return .Invalid_Operand
 	}
-	if types[node.b].kind != .Text && types[node.b].kind != .Any {
+	operands := engine.operands_of(program, node)
+	_ = engine.node_ref(operands[0]) or_return
+	name := engine.node_ref(operands[1]) or_return
+	if types[name].kind != .Text && types[name].kind != .Any {
 		return .Type_Error
 	}
-	if node.c != engine.NIL_INDEX && node.c >= index {
-		return .Invalid_Child
+	if node.count == 3 {
+		_ = engine.node_ref(operands[2]) or_return
 	}
 	types[index] = {kind = .Any}
 	return .None
 }
 
 resolve_http_header_get :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	headers := resolve_message_headers(running_engine, node.a) or_return
-	wanted := engine.resolve_string_operand(running_engine, node.b) or_return
+	operands := engine.operands(running_engine, node) or_return
+	headers := resolve_message_headers(running_engine, operands[0]) or_return
+	wanted := engine.resolve_string_operand(running_engine, operands[1]) or_return
 	for name, header_value in headers {
 		if strings.equal_fold(name, wanted) {
 			return header_value, .None
 		}
 	}
-	if node.c == engine.NIL_INDEX {
+	if len(operands) < 3 {
 		return nil, .None
 	}
-	return engine.resolve(running_engine, node.c)
+	return engine.resolve_operand(running_engine, operands[2])
 }
 
-// Resolves a message node and returns its "headers" dictionary.
+// Resolves a message operand and returns its "headers" dictionary.
 @(private)
-resolve_message_headers :: proc(running_engine: ^engine.Engine, index: u32) -> (headers: map[string]engine.Value, error: engine.Run_Error) {
-	subject := engine.resolve(running_engine, index) or_return
+resolve_message_headers :: proc(running_engine: ^engine.Engine, operand: u32) -> (headers: map[string]engine.Value, error: engine.Run_Error) {
+	subject := engine.resolve_operand(running_engine, operand) or_return
 	message, message_is_dictionary := subject.(map[string]engine.Value)
 	if !message_is_dictionary {
 		return nil, .Type_Mismatch

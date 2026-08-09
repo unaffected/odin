@@ -29,7 +29,6 @@ schema_text_replace := schema.Schema {
 	resolve     = resolve_text_replace,
 	verify      = verify_text_replace,
 	pure        = true,
-	layout      = .Three,
 }
 
 validate_text_replace :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -43,30 +42,36 @@ compile_text_replace :: proc(builder: ^schema.Builder, object: json.Object) -> u
 	replacement := schema.field(builder, object, "replacement")
 	return schema.push(
 		builder,
-		{
-			kind = schema_text_replace.id,
-			a = subject,
-			b = match,
-			c = replacement,
-			value = schema.toggle_of(object, "all") ? 1 : 0,
-		},
+		schema_text_replace.id,
+		engine.node_operand(subject),
+		engine.node_operand(match),
+		engine.node_operand(replacement),
+		engine.immediate_operand(schema.toggle_of(object, "all") ? 1 : 0),
 	)
 }
 
 typecheck_text_replace :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_string_operand_trio(node, index, types) or_return
-	if node.value != 0 && node.value != 1 {
-		return .Invalid_Boolean
+	operands := engine.expect_operands(program, node, 4) or_return
+	for operand in operands[:3] {
+		child := engine.node_ref(operand) or_return
+		if types[child].kind != .Text && types[child].kind != .Any {
+			return .Type_Error
+		}
+	}
+	all := engine.immediate(operands[3]) or_return
+	if all > 1 {
+		return .Invalid_Toggle
 	}
 	types[index] = {kind = .Text}
 	return .None
 }
 
 resolve_text_replace :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	subject := engine.resolve_string_operand(running_engine, node.a) or_return
-	match := engine.resolve_string_operand(running_engine, node.b) or_return
-	replacement := engine.resolve_string_operand(running_engine, node.c) or_return
-	occurrences := node.value == 1 ? -1 : 1
+	operands := engine.operands(running_engine, node) or_return
+	subject := engine.resolve_string_operand(running_engine, operands[0]) or_return
+	match := engine.resolve_string_operand(running_engine, operands[1]) or_return
+	replacement := engine.resolve_string_operand(running_engine, operands[2]) or_return
+	occurrences := engine.operand_payload(operands[3]) == 1 ? -1 : 1
 	replaced, _ := strings.replace(subject, match, replacement, occurrences, context.temp_allocator)
 	return replaced, .None
 }

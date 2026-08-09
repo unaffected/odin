@@ -1,13 +1,11 @@
 package engine
 
 // A Program is the compiled binary form of a schema: a flat, postorder
-// table of fixed-size nodes plus a child-index pool and a string table.
-// Children always appear before their parents, so every child index is
-// strictly less than its parent's index: cycles are impossible by
-// construction, and a single forward pass can type-check an entire program.
-
-// Sentinel for "no node" (e.g. a conditional without an on_fail branch).
-NIL_INDEX :: max(u32)
+// table of fixed-size nodes plus a tagged operand pool, a const pool, and
+// a string table. Children always appear before their parents, so every
+// node-ref operand is strictly less than its parent's index: cycles are
+// impossible by construction, and a single forward pass can type-check an
+// entire program.
 
 // Every component kind the engine knows how to run. A component's Kind is its
 // stable identifier — the Schema carries it as `id`, and it is what
@@ -72,79 +70,87 @@ Kind :: enum u8 {
 	Json_Print,
 }
 
-// One compiled component. The meaning of a/b/c depends on kind:
-//
-//   Null/Noop                        —
-//   Boolean                          a = 0 or 1
-//   Number                           value = the literal
-//   String                           a = string index
-//   Array                            a = child pool offset, b = element count
-//   Object                           a = child pool offset, b = entry count
-//                                    (the pool holds 2*b indices: key string
-//                                    index then child index, per entry)
-//   Sum/Product/Quotient/Remainder   a, b = operand nodes
-//   Equals/Greater/Greater_Or_Equal/
-//   Less/Less_Or_Equal               a, b = operand nodes
-//   Between/Between_Or_Equal         a = value, b = minimum, c = maximum (operand nodes)
-//   Is_Null/.../Is_Any               a = the examined node
-//   Positive/Negative/Integer        a = the examined node
-//   Divisible                        a = value, b = divisor (operand nodes)
-//   Contains/Starts_With/Ends_With   a, b = operand nodes (value, search text)
-//   Matches                          a = value node, b = pattern string index
-//   Length                           a = the measured node
-//   Guard                            a = condition node, b = message string index
-//   Context_Get                      a = key node, b = fallback node (NIL_INDEX if absent)
-//   Context_Set                      a = key node, b = value node
-//   Context_Exists/Context_Type      a = key node
-//   Reduce                           a = list node, b = initial node, c = callback node
-//   Get                              a = value node, b = path node, c = fallback node (NIL_INDEX if absent)
-//   Replace                          a = text, b = match, c = replacement (operand nodes); value = 1 replaces all
-//   Request_Send                     a = request node
-//   Header_Get                       a = message node, b = name node, c = fallback node (NIL_INDEX if absent)
-//   Header_Set                       a = message node, b = name node, c = value node
-//   Json_Parse                       a = text node, b = fallback node (NIL_INDEX if absent)
-//   Json_Print                       a = the printed node
-//   All/Some/None/Sequence           a = child pool offset, b = child count
-//   Log                              a = message string index, b = level
-//   Conditional                      a = condition, b = on_pass, c = on_fail (NIL_INDEX if absent)
-//   Random                           a = min, b = max (operand nodes)
+// One compiled component: 8 bytes. A node's operands are the contiguous
+// pool slice operands[first : first + count]; what each position means is
+// the component's contract (see its typecheck proc). flags is reserved.
 Node :: struct {
-	kind:    Kind,
-	a, b, c: u32,
-	value:   f64,
+	kind:  Kind,
+	flags: u8,
+	count: u16,
+	first: u32,
 }
 
-// Which of a/b/c a node uses as child-node references, per kind — the
-// collapse pass and any future tooling walk programs through this table
-// instead of re-deriving the a/b/c comment above.
-Reference_Layout :: enum u8 {
-	Leaf, // no node references (literals; string/log/boolean use a/b as data)
-	One, // a = node (b/c data or unused)
-	Two, // a, b = nodes
-	Three, // a, b, c = nodes
-	One_Optional, // a = node, b = optional node (NIL_INDEX when absent)
-	Two_Optional, // a, b = nodes, c = optional node (NIL_INDEX when absent)
-	Pool, // a = child pool offset, b = count
-	Pair_Pool, // a = child pool offset, b = entry count (the pool holds 2*b indices)
+// --- tagged operands ---
+
+// An operand is a u32 tagged in its top 2 bits; the payload is the low 30
+// bits. Node refs index the node table (and always point strictly below
+// the referencing node), const refs index the const pool, text refs index
+// the string table, and immediates carry the payload itself (toggles,
+// log levels, small integers).
+Operand_Tag :: enum u8 {
+	Node      = 0,
+	Const     = 1,
+	Text      = 2,
+	Immediate = 3,
 }
 
-// Filled from the schema list when the components package
-// registers — unregistered kinds stay .Leaf, which references nothing.
-reference_layouts: [Kind]Reference_Layout
+// The payload cap: indices and immediates must stay below 2^30.
+OPERAND_PAYLOAD_LIMIT :: u32(1) << 30
 
+operand_tag :: proc(operand: u32) -> Operand_Tag {
+	return Operand_Tag(operand >> 30)
+}
+
+operand_payload :: proc(operand: u32) -> u32 {
+	return operand & (OPERAND_PAYLOAD_LIMIT - 1)
+}
+
+node_operand :: proc(index: u32) -> u32 {
+	assert(index < OPERAND_PAYLOAD_LIMIT, "node index exceeds the 30-bit operand payload")
+	return u32(Operand_Tag.Node) << 30 | index
+}
+
+const_operand :: proc(index: u32) -> u32 {
+	assert(index < OPERAND_PAYLOAD_LIMIT, "const index exceeds the 30-bit operand payload")
+	return u32(Operand_Tag.Const) << 30 | index
+}
+
+text_operand :: proc(index: u32) -> u32 {
+	assert(index < OPERAND_PAYLOAD_LIMIT, "string index exceeds the 30-bit operand payload")
+	return u32(Operand_Tag.Text) << 30 | index
+}
+
+immediate_operand :: proc(value: u32) -> u32 {
+	assert(value < OPERAND_PAYLOAD_LIMIT, "immediate exceeds the 30-bit operand payload")
+	return u32(Operand_Tag.Immediate) << 30 | value
+}
+
+// A program either owns its backing buffer (loaded form: nodes, operands,
+// and consts are casts into bytes) or aliases pools it does not own
+// (authoring form: the Builder's tables, bytes = nil). destroy frees only
+// what the program owns.
 Program :: struct {
+	bytes:    []byte, // owned, 8-aligned backing buffer; nil for an authoring-side view
 	root:     u32,
 	nodes:    []Node,
-	children: []u32,
-	strings:  []string,
+	operands: []u32,
+	consts:   []f64,
+	strings:  []string, // one allocation; each entry slices the blob (loaded form)
 }
 
+// Frees a loaded program: the strings slice and the backing buffer. The
+// string contents live inside bytes, so there is nothing else to free.
 destroy :: proc(program: ^Program, allocator := context.allocator) {
-	for text in program.strings {
-		delete(text, allocator)
-	}
 	delete(program.strings, allocator)
-	delete(program.nodes, allocator)
-	delete(program.children, allocator)
+	delete(program.bytes, allocator)
 	program^ = {}
+}
+
+// The node's operand slice. Returns nil when the recorded range escapes
+// the pool (never after a successful load or typecheck).
+operands_of :: proc(program: Program, node: Node) -> []u32 {
+	if u64(node.first) + u64(node.count) > u64(len(program.operands)) {
+		return nil
+	}
+	return program.operands[node.first:node.first + u32(node.count)]
 }

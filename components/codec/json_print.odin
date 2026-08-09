@@ -25,7 +25,6 @@ schema_codec_json_print := schema.Schema {
 	resolve     = resolve_codec_json_print,
 	verify      = verify_codec_json_print,
 	pure        = true,
-	layout      = .One,
 }
 
 validate_codec_json_print :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -35,17 +34,18 @@ validate_codec_json_print :: proc(report: ^schema.Report, object: json.Object, p
 
 compile_codec_json_print :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
-	return schema.push(builder, {kind = schema_codec_json_print.id, a = value})
+	return schema.push(builder, schema_codec_json_print.id, engine.node_operand(value))
 }
 
 typecheck_codec_json_print :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_any_operand(node, index) or_return
+	engine.typecheck_any_operand(program, node) or_return
 	types[index] = {kind = .Text}
 	return .None
 }
 
 resolve_codec_json_print :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_operand(running_engine, operands[0]) or_return
 	builder := strings.builder_make(context.temp_allocator)
 	write_json(&builder, value)
 	return strings.to_string(builder), .None

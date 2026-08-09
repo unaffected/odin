@@ -24,7 +24,6 @@ schema_guard_between_or_equal := schema.Schema {
 	resolve     = resolve_guard_between_or_equal,
 	verify      = verify_guard_between_or_equal,
 	pure        = true,
-	layout      = .Three,
 }
 
 validate_guard_between_or_equal :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -36,19 +35,20 @@ compile_guard_between_or_equal :: proc(builder: ^schema.Builder, object: json.Ob
 	value := schema.field(builder, object, "value")
 	minimum := schema.field(builder, object, "minimum")
 	maximum := schema.field(builder, object, "maximum")
-	return schema.push(builder, {kind = schema_guard_between_or_equal.id, a = value, b = minimum, c = maximum})
+	return schema.push(builder, schema_guard_between_or_equal.id, engine.node_operand(value), engine.node_operand(minimum), engine.node_operand(maximum))
 }
 
 typecheck_guard_between_or_equal :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_number_operand_trio(node, index, types) or_return
+	engine.typecheck_number_operand_trio(program, node, index, types) or_return
 	types[index] = {kind = .Toggle}
 	return .None
 }
 
 resolve_guard_between_or_equal :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve_number_operand(running_engine, node.a) or_return
-	minimum := engine.resolve_number_operand(running_engine, node.b) or_return
-	maximum := engine.resolve_number_operand(running_engine, node.c) or_return
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_number_operand(running_engine, operands[0]) or_return
+	minimum := engine.resolve_number_operand(running_engine, operands[1]) or_return
+	maximum := engine.resolve_number_operand(running_engine, operands[2]) or_return
 	return minimum <= value && value <= maximum, .None
 }
 

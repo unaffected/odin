@@ -20,7 +20,6 @@ schema_guard_integer := schema.Schema {
 	resolve     = resolve_guard_integer,
 	verify      = verify_guard_integer,
 	pure        = true,
-	layout      = .One,
 }
 
 validate_guard_integer :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -30,17 +29,18 @@ validate_guard_integer :: proc(report: ^schema.Report, object: json.Object, path
 
 compile_guard_integer :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
-	return schema.push(builder, {kind = schema_guard_integer.id, a = value})
+	return schema.push(builder, schema_guard_integer.id, engine.node_operand(value))
 }
 
 typecheck_guard_integer :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_number_operand(node, index, types) or_return
+	engine.typecheck_number_operand(program, node, index, types) or_return
 	types[index] = {kind = .Toggle}
 	return .None
 }
 
 resolve_guard_integer :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	value := engine.resolve_number_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	value := engine.resolve_number_operand(running_engine, operands[0]) or_return
 	return math.floor(value) == value && !math.is_inf(value), .None
 }
 

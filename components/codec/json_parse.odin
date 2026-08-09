@@ -26,7 +26,6 @@ schema_codec_json_parse := schema.Schema {
 	resolve     = resolve_codec_json_parse,
 	verify      = verify_codec_json_parse,
 	pure        = true,
-	layout      = .One_Optional,
 }
 
 validate_codec_json_parse :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -36,24 +35,27 @@ validate_codec_json_parse :: proc(report: ^schema.Report, object: json.Object, p
 
 compile_codec_json_parse :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	text := schema.field(builder, object, "text")
-	fallback := schema.optional_field(builder, object, "fallback")
-	return schema.push(builder, {kind = schema_codec_json_parse.id, a = text, b = fallback})
+	if fallback, present := schema.optional_field(builder, object, "fallback"); present {
+		return schema.push(builder, schema_codec_json_parse.id, engine.node_operand(text), engine.node_operand(fallback))
+	}
+	return schema.push(builder, schema_codec_json_parse.id, engine.node_operand(text))
 }
 
 typecheck_codec_json_parse :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	engine.typecheck_string_operand_with_optional(node, index, types) or_return
+	engine.typecheck_string_operand_with_optional(program, node, index, types) or_return
 	types[index] = {kind = .Any}
 	return .None
 }
 
 resolve_codec_json_parse :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	text := engine.resolve_string_operand(running_engine, node.a) or_return
+	operands := engine.operands(running_engine, node) or_return
+	text := engine.resolve_string_operand(running_engine, operands[0]) or_return
 	document, parse_error := json.parse_string(text, json.DEFAULT_SPECIFICATION, false, context.temp_allocator)
 	if parse_error != .None {
-		if node.b == engine.NIL_INDEX {
+		if len(operands) < 2 {
 			return nil, .Parse_Failed
 		}
-		return engine.resolve(running_engine, node.b)
+		return engine.resolve_operand(running_engine, operands[1])
 	}
 	return json_to_value(document), .None
 }

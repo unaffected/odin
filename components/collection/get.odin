@@ -6,8 +6,8 @@ package collection
 // Dictionary steps take text segments; list steps take numeric segments
 // (or numeric text). Any miss along the way — wrong shape, absent key,
 // index out of bounds — resolves the fallback, or null without one:
-// misses are data, and the guard components verify. node.a = value,
-// node.b = path, node.c = fallback.
+// misses are data, and the guard components verify. Operands: value,
+// path, then the fallback when authored.
 
 import "core:encoding/json"
 import "core:strconv"
@@ -32,7 +32,6 @@ schema_collection_get := schema.Schema {
 	resolve     = resolve_collection_get,
 	verify      = verify_collection_get,
 	pure        = true,
-	layout      = .Two_Optional,
 }
 
 validate_collection_get :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -43,28 +42,34 @@ validate_collection_get :: proc(report: ^schema.Report, object: json.Object, pat
 compile_collection_get :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
 	segments := schema.field(builder, object, "path")
-	fallback := schema.optional_field(builder, object, "fallback")
-	return schema.push(builder, {kind = schema_collection_get.id, a = value, b = segments, c = fallback})
+	if fallback, present := schema.optional_field(builder, object, "fallback"); present {
+		return schema.push(builder, schema_collection_get.id, engine.node_operand(value), engine.node_operand(segments), engine.node_operand(fallback))
+	}
+	return schema.push(builder, schema_collection_get.id, engine.node_operand(value), engine.node_operand(segments))
 }
 
 typecheck_collection_get :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if node.a >= index || node.b >= index {
-		return .Invalid_Child
+	if node.count != 2 && node.count != 3 {
+		return .Invalid_Operand
 	}
-	path_kind := types[node.b].kind
+	operands := engine.operands_of(program, node)
+	_ = engine.node_ref(operands[0]) or_return
+	path := engine.node_ref(operands[1]) or_return
+	path_kind := types[path].kind
 	if path_kind != .Text && path_kind != .List && path_kind != .Any {
 		return .Type_Error
 	}
-	if node.c != engine.NIL_INDEX && node.c >= index {
-		return .Invalid_Child
+	if node.count == 3 {
+		_ = engine.node_ref(operands[2]) or_return
 	}
 	types[index] = {kind = .Any}
 	return .None
 }
 
 resolve_collection_get :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	subject := engine.resolve(running_engine, node.a) or_return
-	path_value := engine.resolve(running_engine, node.b) or_return
+	operands := engine.operands(running_engine, node) or_return
+	subject := engine.resolve_operand(running_engine, operands[0]) or_return
+	path_value := engine.resolve_operand(running_engine, operands[1]) or_return
 
 	segments: []engine.Value
 	switch source in path_value {
@@ -87,10 +92,10 @@ resolve_collection_get :: proc(running_engine: ^engine.Engine, node: engine.Node
 	for segment in segments {
 		stepped, found := step_into(current, segment)
 		if !found {
-			if node.c == engine.NIL_INDEX {
+			if len(operands) < 3 {
 				return nil, .None
 			}
-			return engine.resolve(running_engine, node.c)
+			return engine.resolve_operand(running_engine, operands[2])
 		}
 		current = stepped
 	}

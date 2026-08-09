@@ -4,7 +4,7 @@ package schema
 // what it is (id, name, description, input, output — shaped like an MCP
 // tool definition), its five lifecycle procs — validate (inputs, author
 // time), compile (author time), typecheck (load time), resolve (run time),
-// verify (outputs, run time) — and its engine facts (pure, layout). The
+// verify (outputs, run time) — and its engine facts (pure). The
 // components package derives every engine table from the one schema
 // list, so registering a component is exactly one line there.
 //
@@ -28,7 +28,6 @@ Schema :: struct {
 	resolve:     proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error),
 	verify:      proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error,
 	pure:        bool, // may the collapse pass pre-calculate it? false is the safe default
-	layout:      engine.Reference_Layout, // which of node.a/b/c are child-node references
 }
 
 Field :: struct {

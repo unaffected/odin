@@ -20,7 +20,6 @@ schema_flow_sequence := schema.Schema {
 	resolve     = resolve_flow_sequence,
 	verify      = verify_flow_sequence,
 	pure        = true,
-	layout      = .Pool,
 }
 
 validate_flow_sequence :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
@@ -36,21 +35,15 @@ validate_flow_sequence :: proc(report: ^schema.Report, object: json.Object, path
 }
 
 compile_flow_sequence :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
-	offset, count := schema.list_field(builder, object, "steps")
-	return schema.push(builder, {kind = schema_flow_sequence.id, a = offset, b = count})
+	return schema.push(builder, schema_flow_sequence.id, ..schema.list_field(builder, object, "steps"))
 }
 
 typecheck_flow_sequence :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
-	if u64(node.a) + u64(node.b) > u64(len(program.children)) {
-		return .Invalid_List
-	}
 	last := engine.Type {
 		kind = .Null,
 	}
-	for child in program.children[node.a:node.a + node.b] {
-		if child >= index {
-			return .Invalid_Child
-		}
+	for operand in engine.operands_of(program, node) {
+		child := engine.node_ref(operand) or_return
 		last = types[child]
 	}
 	types[index] = last
@@ -58,10 +51,10 @@ typecheck_flow_sequence :: proc(program: engine.Program, node: engine.Node, inde
 }
 
 resolve_flow_sequence :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	steps := engine.children_of(running_engine, node) or_return
+	steps := engine.operands(running_engine, node) or_return
 	last: engine.Value
 	for step in steps {
-		last = engine.resolve(running_engine, step) or_return
+		last = engine.resolve_operand(running_engine, step) or_return
 	}
 	return last, .None
 }
