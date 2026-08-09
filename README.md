@@ -13,7 +13,10 @@ loop or an API worker.
 | **Report** | Every problem a document has, collected in one pass, each with its JSON path. |
 | **Program** | The compiled binary artifact (`.rp`): flat node table + string table. |
 | **Engine** | Runs a program and produces a **Value** (null, toggle, number, text, list, or dictionary). |
-| **Host** | The procs an app supplies for impure tasks (log today; http/db later). |
+| **Host** | The procs an app supplies for impure tasks (log, http, record-service checks, DNS/reachability). |
+| **Finding** | One structured validation result — `path`, `rule`, `negated`, `parameters`. Locale-free data; the `messages` package renders it into a sentence. |
+| **Alias** | A task declared as another task with inputs pre-bound (`number.is_number` = `value.is_type` + `kind: "number"`). Compiles away completely — byte-identical to the primitive. |
+| **Provenance** | The authored task id and document path per emitted node. A side artifact of the authoring build; absent from serving binaries. |
 
 ## Lifecycle
 
@@ -45,28 +48,50 @@ branches disagree — it is never a shortcut.
 ```
 engine/      Runtime: program format, loader/typecheck, resolver, output verification. What a game links.
 schema/      Compilation machinery: Schema, Report, messages, validate/emit passes.
-tasks/       THE task catalog — one package per module, one file per task, ids dot-namespaced by module:
+messages/    The rendering layer: findings -> sentences, with overrides, locales and labels.
+tasks/       THE task catalog — one package per module, one file per task, ids dot-namespaced by module.
+             Each module's aliases.odin declares its partial-application aliases as data:
   value/        value.noop, value.null, value.toggle, value.number, value.text, value.list, value.dictionary,
-                value.is_type, value.length, value.get, value.verify
+                value.is_type, value.length, value.get, value.verify, value.in_set, value.empty, value.not_empty
+                aliases: value.is_null, value.is_toggle
   number/       number.sum, number.product, number.quotient, number.remainder,
-                number.positive, number.negative, number.integer, number.multiple_of
-  text/         text.contains, text.starts_with, text.ends_with, text.matches, text.replace
-  list/         list.reduce
-  dictionary/   (reserved — no tasks yet)
+                number.positive, number.negative, number.integer, number.multiple_of,
+                number.finite, number.odd, number.sign, number.leap_year
+                aliases: number.is_number, number.whole, number.even
+  text/         text.contains, text.starts_with, text.ends_with, text.matches, text.replace,
+                text.casing, text.charset, text.trimmed, text.checksum, text.parse_date, text.not_blank,
+                text.credit_card, text.iban, text.isbn, text.imei, text.ip, text.ip_v6, text.domain,
+                text.country_code, text.currency_code, text.language_code, text.postal_code, text.json,
+                text.cpf, text.cnpj, text.bsn, text.pesel, text.nip, text.nif
+                aliases: text.email, text.uuid, text.slug, text.url, text.tld, text.ip_v4, text.ip_cidr,
+                text.hex_color, text.mac_address, text.semantic_version, text.phone, text.bic, text.time,
+                text.roman_numeral, text.subdivision_code, text.yes, text.no, text.length, text.is_text,
+                text.alpha, text.alphanumeric, text.digit, text.hexadecimal, text.base64, text.lowercase,
+                text.uppercase, text.title_case, text.vowel, text.consonant, text.punctuation,
+                text.whitespace, text.printable, text.graphical, text.control
+  list/         list.reduce, list.map, list.filter, list.each, list.sorted, list.unique,
+                list.contains_all, list.contains_any
+                aliases: list.get, list.is_list, list.length
+  dictionary/   aliases only: dictionary.get, dictionary.is_dictionary, dictionary.length
   guard/        guard.equal, guard.greater, guard.greater_or_equal, guard.less, guard.less_or_equal,
                 guard.between, guard.between_or_equal
-  logic/        logic.all, logic.some, logic.none
+  logic/        logic.all, logic.some, logic.none, logic.not
   flow/         flow.sequence, flow.conditional, flow.guard
   context/      context.get, context.set, context.exists, context.type
   request/      request.send, request.header_get, request.header_set,
                 request.create, request.get, request.post, request.put, request.patch, request.delete
   codec/        codec.json_parse, codec.json_print
   effect/       effect.log, effect.random
-  validate/     validate.rule, validate.field, validate.record
+  validate/     validate.rule, validate.field, validate.record,
+                validate.service, validate.dns_resolves, validate.reachable
 compiler/    `compile` — the public document → program entry point.
-cli/         `ruthless compile x.json [-o x.rp]` and `ruthless run x.rp`
+cli/         `ruthless compile x.json [-o x.rp] [--provenance p.json]` and `ruthless run x.rp`
 tests/       The whole test suite: runtime, format, and pipeline tests in one package.
 examples/    Sample documents
+docs/        The platform guides:
+               validation.md               validation, verification and rendering, author-facing
+               resource-rules-contract.md  the fixed resource <-> rules integration contract
+               validator-dispositions.md   every Respect Validation rule, mapped or rejected
 ```
 
 The architecture is built to scale to hundreds of tasks:
@@ -132,9 +157,10 @@ time, outputs at run time:
 
 ## Impure tasks
 
-The engine itself does no I/O or nondeterminism. Impure tasks (today:
-`effect.log`, `effect.random`) call a proc on `engine.Host` that the
-app provides:
+The engine itself does no I/O or nondeterminism. Impure tasks (`effect.log`,
+`effect.random`, `request.send`, `validate.service`,
+`validate.dns_resolves`, `validate.reachable`) call a proc on `engine.Host`
+that the app provides:
 
 ```odin
 value, error := engine.run(&program, engine.Host{user = &my_state, log = my_log_proc})
@@ -160,17 +186,32 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | value | `value.is_type` | `value` (any task), `kind` (choice: `null`/`toggle`/`number`/`text`/`list`/`dictionary`/`any`) | toggle |
 | value | `value.length` | `value` (text/list/dictionary task) | number (rune/element/entry count) |
 | value | `value.get` | `value`, `path` | the value at that path |
+| value | `value.verify` | `value`, `schema` (MCP-shaped dictionary) | the value, refined to the schema's type; findings + `.Verification_Failed` on mismatch |
+| value | `value.in_set` | `value`, `set` (list task) | toggle |
+| value | `value.empty`, `value.not_empty` | `value` | toggle |
 | number | `number.sum`, `number.product`, `number.quotient`, `number.remainder` | `left`, `right` (number tasks) | number |
-| number | `number.positive`, `number.negative`, `number.integer` | `value` (number task) | toggle |
+| number | `number.positive`, `number.negative`, `number.integer`, `number.finite` | `value` (number task) | toggle |
 | number | `number.multiple_of` | `value`, `divisor` (number tasks; zero divisor is an error) | toggle |
+| number | `number.odd`, `number.sign`, `number.leap_year` | `value` (number task) | toggle / number |
 | text | `text.contains`, `text.starts_with`, `text.ends_with` | `value` + `search`/`prefix`/`suffix` (text tasks) | toggle |
 | text | `text.matches` | `value` (text task), `pattern` (literal regex, checked at author time) | toggle |
 | text | `text.replace` | `value`, `search`, `replacement` (text tasks) | text |
+| text | `text.casing` | `value`, `casing` (choice: `lower`/`upper`/`title`) | toggle |
+| text | `text.charset` | `value`, `class` (choice: `alpha`, `digit`, `hexadecimal`, `base64`, ...) | toggle |
+| text | `text.trimmed`, `text.not_blank` | `value` (text task) | toggle |
+| text | `text.checksum` | `value`, `algorithm` (choice: `luhn`, `mod11`, `mod97`, `verhoeff`, `ean13`, `cpf`, `cnpj`, `bsn`, `pesel`, `nip`, `nif`) | toggle |
+| text | `text.parse_date` | `value`, `fallback?` | dictionary (the parsed date's parts) |
+| text | the validator catalog (`text.email`, `text.uuid`, `text.credit_card`, `text.iban`, `text.cpf`, ...) | `value` (text task) | toggle — see `docs/validator-dispositions.md` |
 | list | `list.reduce` | `list`, `initial`, `callback` (tasks) | the folded value |
+| list | `list.map`, `list.filter` | `list`, `callback` (`$callback.element` / `$callback.index` in context) | list |
+| list | `list.each` | `list`, `callback` (toggle) | toggle — resolves every element, no early exit |
+| list | `list.sorted`, `list.unique` | `list` | toggle |
+| list | `list.contains_all`, `list.contains_any` | `list`, `values` | toggle |
 | guard | `guard.equal` | `left`, `right` (any tasks; deep equality) | toggle |
 | guard | `guard.greater`, `guard.greater_or_equal`, `guard.less`, `guard.less_or_equal` | `left`, `right` (number tasks) | toggle |
 | guard | `guard.between` (strict), `guard.between_or_equal` (inclusive) | `value`, `minimum`, `maximum` (number tasks) | toggle |
 | logic | `logic.all`, `logic.some`, `logic.none` | `conditions` (toggle tasks) | toggle |
+| logic | `logic.not` | `condition` (toggle task) | toggle |
 | flow | `flow.sequence` | `steps` (any tasks) | value of last step |
 | flow | `flow.conditional` | `condition` (toggle), `on_pass`, `on_fail?` | branch value |
 | flow | `flow.guard` | `condition` (toggle), `message` (literal text) | null on pass; fails the run with the message otherwise |
@@ -181,6 +222,11 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | codec | `codec.json_parse`, `codec.json_print` | `value` | parsed/printed text |
 | effect | `effect.random` | `min`, `max` (number tasks) | number (impure: host draws it) |
 | effect | `effect.log` | `message`, `level?` (`debug`/`info`/`warning`/`error`) | null (impure: host logs it) |
+| validate | `validate.rule` | `check` (toggle), `path` (text task), `rule` (literal), `negated?`, `parameters?` | toggle; appends a Finding when it fails |
+| validate | `validate.field` | `checks` (toggle tasks) | toggle; bail-per-field — stops at the first failure |
+| validate | `validate.record` | `fields` (toggle tasks) | toggle; collects across fields without bailing |
+| validate | `validate.service` | `resource` (literal), `checks` (dictionary tasks) | toggle (impure: one batched host call per resource) |
+| validate | `validate.dns_resolves`, `validate.reachable` | `value` (text task) | toggle (impure: host answers; fails closed) |
 
 ### Validation, the engine's way
 
@@ -203,6 +249,31 @@ dictionary into a number, and the number guards do the rest —
    "maximum": {"type": "value.number", "value": 20}},
  "message": "the username must be 3 to 20 characters"}
 ```
+
+Stopping the run is only one of the two answers. The other is **collecting**:
+`validate.rule` turns a failing predicate into an `engine.Finding` (`path`,
+`rule`, `negated`, `parameters`) instead of a run error, so a whole record's
+problems come back in one pass; `validate.field` bails after a field's first
+failure, `validate.record` does not bail between fields, and
+`validate.service` batches every storage-backed check for a resource into a
+single host call. Findings are locale-free data — the `messages` package
+renders them, resolving each template through field override → application
+override → locale catalog → rule default → fallback.
+
+Untrusted values get `value.verify(value, schema)`: it hands the value
+through on a match and fails the run with findings on a mismatch. A literal
+schema is compiled into flat operand words (nothing is interpreted at run
+time) and refines the task's output type, so downstream typechecking
+survives an impure call.
+
+Three guides go deeper:
+
+- [`docs/validation.md`](docs/validation.md) — the author-facing guide:
+  findings, the rule bridge, ordering, rendering, verify, service checks.
+- [`docs/resource-rules-contract.md`](docs/resource-rules-contract.md) — the
+  fixed resource ↔ rules contract, with a full worked example.
+- [`docs/validator-dispositions.md`](docs/validator-dispositions.md) — every
+  Respect Validation rule, mapped to its task or recorded as rejected.
 
 List items and dictionary entries are tasks all the way down — a plain
 JSON document is just the case where every one is a literal, and any item
