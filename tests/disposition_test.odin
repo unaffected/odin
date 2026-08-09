@@ -14,6 +14,12 @@ package tests
 // scope and does not exist in the catalog yet. Task 17's own landing is
 // what proves those task ids real; this test only proves the disposition
 // cell is one of the five allowed values for those rows.
+//
+// DISPOSITION_TABLE_PATH is relative to the test binary's working
+// directory, which is the repo root when run the documented way,
+// `odin test tests` (README.md) — the same path the read-failure message
+// below names. Running the test binary from any other directory will
+// fail that read.
 
 import "core:os"
 import "core:strings"
@@ -52,6 +58,9 @@ test_disposition_table_integrity :: proc(t: ^testing.T) {
 	row_count := 0
 	unresolved: [dynamic]string
 	defer delete(unresolved)
+	duplicated: [dynamic]string
+	defer delete(duplicated)
+	seen_names := make(map[string]bool, allocator = context.temp_allocator)
 
 	line_iterator := content
 	for raw_line in strings.split_lines_iterator(&line_iterator) {
@@ -73,6 +82,12 @@ test_disposition_table_integrity :: proc(t: ^testing.T) {
 			continue
 		}
 		row_count += 1
+
+		validator_name := strings.trim_space(cells[0])
+		if seen_names[validator_name] {
+			append(&duplicated, strings.clone(validator_name, context.temp_allocator))
+		}
+		seen_names[validator_name] = true
 
 		disposition := strings.trim_space(cells[1])
 		matched: Maybe(Allowed_Disposition)
@@ -97,8 +112,12 @@ test_disposition_table_integrity :: proc(t: ^testing.T) {
 		}
 	}
 
-	for validator_name in unresolved {
-		testing.expectf(t, false, "row %q (kernel primitive/alias/composite) names no task id that resolves via schema.find or schema.find_alias", validator_name)
+	for name in unresolved {
+		testing.expectf(t, false, "row %q (kernel primitive/alias/composite) names no task id that resolves via schema.find or schema.find_alias", name)
+	}
+
+	for name in duplicated {
+		testing.expectf(t, false, "validator %q appears in more than one table row; every validator gets exactly one disposition", name)
 	}
 
 	testing.expectf(t, row_count > 100, "disposition table must have more than 100 data rows, got %d", row_count)

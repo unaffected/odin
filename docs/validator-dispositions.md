@@ -158,7 +158,6 @@ group.
 | stringVal | alias | `text.is_text` |
 | subdivisionCode | composite | `text.subdivision_code` |
 | subset | kernel primitive | `list.contains_all` (superset roles documented) |
-| symbolicLink | rejected | filesystem checks live behind the Host boundary (see `symbolicLink` row above) |
 | time | alias | `text.time` |
 | tld | alias | `text.tld` |
 | trueVal | composite | `guard.equal(v, value.toggle(true))` |
@@ -175,9 +174,12 @@ group.
 
 ## Filesystem group, deduplicated
 
-The row for `symbolicLink` and the row for `size` above are each listed once; the earlier
-mentions in the alphabetical run (`directory` through `writable`) are the canonical rows for
-those exact validator names. No validator name repeats with two different dispositions.
+The filesystem-facing validator names (`directory` through `writable`, in the alphabetical
+run near the top of the table) are each listed exactly once, at their own alphabetical
+position — there is no separate "filesystem group" row and no second mention later in the
+table. `size (file)` (the filesystem check) and `size` (the later, distinct validator name
+referencing it in its reason text) are two different first-column values, not a repeat of
+the same name. No validator name repeats.
 
 ## Host-backed validators (Task 17)
 
