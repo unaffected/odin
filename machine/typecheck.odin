@@ -146,6 +146,17 @@ typecheck_string_operand_with_optional :: proc(node: Node, index: u32, types: []
 	return .None
 }
 
+// All three operand nodes must precede this one and output strings.
+typecheck_string_operand_trio :: proc(node: Node, index: u32, types: []Type) -> Load_Error {
+	if node.a >= index || node.b >= index || node.c >= index {
+		return .Invalid_Child
+	}
+	if !acceptable(types[node.a], .String) || !acceptable(types[node.b], .String) || !acceptable(types[node.c], .String) {
+		return .Type_Error
+	}
+	return .None
+}
+
 // A load-time operand check passes when the child's type matches or is
 // .Any — dynamic values are re-checked at run time by the resolve helpers.
 @(private)

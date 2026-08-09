@@ -40,6 +40,7 @@ import "guard"
 import "literal"
 import "logic"
 import run_context "context"
+import "text"
 
 @(init)
 register :: proc "contextless" () {
@@ -108,4 +109,5 @@ specification_catalog := [?]blueprint.Specification {
 	run_context.specification_context_set,
 	run_context.specification_context_exists,
 	run_context.specification_context_type,
+	text.specification_text_replace,
 }

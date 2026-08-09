@@ -222,3 +222,39 @@ get_accepts_segment_arrays_for_dotted_keys :: proc(test: ^testing.T) {
 	testing.expect_value(test, run_error, machine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 9)
 }
+
+// --- replace ---
+
+@(test)
+replace_first_occurrence_by_default :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "replace",
+		"text": {"type": "string", "value": "a-a-a"},
+		"match": {"type": "string", "value": "a"},
+		"replacement": {"type": "string", "value": "b"}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "b-a-a")
+}
+
+@(test)
+replace_every_occurrence_with_all :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "replace",
+		"text": {"type": "string", "value": "a-a-a"},
+		"match": {"type": "string", "value": "a"},
+		"replacement": {"type": "string", "value": "b"},
+		"all": true}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "b-b-b")
+}
+
+@(test)
+replace_builds_urls :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "replace",
+		"text": {"type": "string", "value": "https://api.github.com/users/{user}/events"},
+		"match": {"type": "string", "value": "{user}"},
+		"replacement": {"type": "string", "value": "cklmercer"}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "https://api.github.com/users/cklmercer/events")
+}
