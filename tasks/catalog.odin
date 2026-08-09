@@ -111,6 +111,9 @@ schema_catalog := [?]schema.Schema {
 	number.schema_number_integer,
 	number.schema_number_multiple_of,
 	number.schema_number_odd,
+	number.schema_number_finite,
+	number.schema_number_sign,
+	number.schema_number_leap_year,
 
 	// text — string guards and manipulation.
 	text.schema_text_contains,
@@ -121,6 +124,7 @@ schema_catalog := [?]schema.Schema {
 	text.schema_text_casing,
 	text.schema_text_charset,
 	text.schema_text_trimmed,
+	text.schema_text_parse_date,
 
 	// list — operations over the List value shape.
 	list.schema_list_reduce,
