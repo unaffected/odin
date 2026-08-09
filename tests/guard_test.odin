@@ -1,7 +1,7 @@
 package tests
 
 // The validation suite: the guard domain (predicates), collection/length
-// (the measuring component the size rules compose from), and flow/guard
+// (the measuring task the size rules compose from), and flow/guard
 // (enforcement). Every test runs the full production pipeline: compile
 // schema -> encode -> load binary -> run.
 
@@ -86,10 +86,10 @@ NUMBER_FIVE :: `{"type": "number", "value": 5}`
 // --- ordering and range guards ---
 
 @(private = "file")
-expect_ordering :: proc(test: ^testing.T, component: string, left, right: f64, expected: bool, location := #caller_location) {
+expect_ordering :: proc(test: ^testing.T, task: string, left, right: f64, expected: bool, location := #caller_location) {
 	source := fmt.tprintf(
 		`{{"type": %q, "left": {{"type": "number", "value": %v}}, "right": {{"type": "number", "value": %v}}}}`,
-		component,
+		task,
 		left,
 		right,
 	)

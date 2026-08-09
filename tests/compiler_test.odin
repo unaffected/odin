@@ -332,7 +332,7 @@ expect_value_result :: proc(test: ^testing.T, source: string, expected: engine.V
 }
 
 @(test)
-value_components_round_trip :: proc(test: ^testing.T) {
+value_tasks_round_trip :: proc(test: ^testing.T) {
 	expect_value_result(test, `{"type": "number", "value": 42.5}`, 42.5)
 	expect_value_result(test, `{"type": "text", "value": "hello"}`, "hello")
 	expect_value_result(test, `{"type": "toggle", "value": true}`, true)
@@ -374,7 +374,7 @@ sequence_produces_the_value_of_its_last_step :: proc(test: ^testing.T) {
 	expect_logs(test, recorder, {"Info:computing"})
 }
 
-// --- the JSON value components: array and object ---
+// --- the JSON value tasks: array and object ---
 
 @(test)
 array_of_literals_round_trips :: proc(test: ^testing.T) {
@@ -390,7 +390,7 @@ array_of_literals_round_trips :: proc(test: ^testing.T) {
 }
 
 @(test)
-array_items_are_components_resolved_in_order :: proc(test: ^testing.T) {
+array_items_are_tasks_resolved_in_order :: proc(test: ^testing.T) {
 	expect_value_result(test,
 		`{"type": "list", "items": [
 			{"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 3}},
@@ -457,14 +457,14 @@ reports_broken_array_item_with_path :: proc(test: ^testing.T) {
 			{"type": "number", "value": 1},
 			{"type": "frobnicate"}
 		]}`,
-		"$.items[1]", `Unknown component "frobnicate".`)
+		"$.items[1]", `Unknown task "frobnicate".`)
 }
 
 @(test)
 reports_broken_object_entry_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
 		`{"type": "dictionary", "entries": {"broken": {"type": "frobnicate"}}}`,
-		"$.entries.broken", `Unknown component "frobnicate".`)
+		"$.entries.broken", `Unknown task "frobnicate".`)
 }
 
 @(test)
@@ -511,8 +511,8 @@ division_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 // --- schema validation ---
 
 @(test)
-rejects_unknown_component_type :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "frobnicate"}`, "$", `Unknown component "frobnicate".`)
+rejects_unknown_task_type :: proc(test: ^testing.T) {
+	expect_single_problem(test, `{"type": "frobnicate"}`, "$", `Unknown task "frobnicate".`)
 }
 
 @(test)
@@ -597,7 +597,7 @@ collects_every_problem_in_one_pass :: proc(test: ^testing.T) {
 	testing.expect_value(test, report.problems[0].path, "$.steps[0]")
 	testing.expect_value(test, report.problems[0].message, `The "message" field of "log" is missing.`)
 	testing.expect_value(test, report.problems[1].path, "$.steps[1]")
-	testing.expect_value(test, report.problems[1].message, `Unknown component "frobnicate".`)
+	testing.expect_value(test, report.problems[1].message, `Unknown task "frobnicate".`)
 	testing.expect_value(test, report.problems[2].path, "$.steps[2]")
 	testing.expect_value(test, report.problems[2].message, `The "value" field of "number" must be a number.`)
 }
@@ -615,11 +615,11 @@ one_mistake_reads_as_one_problem :: proc(test: ^testing.T) {
 
 @(test)
 poisoned_operands_stay_silent_in_type_checks :: proc(test: ^testing.T) {
-	// An unknown component can't say what it produces; the parent's type
+	// An unknown task can't say what it produces; the parent's type
 	// check must stay quiet rather than guess.
 	expect_single_problem(test,
 		`{"type": "sum",
 			"left": {"type": "frobnicate"},
 			"right": {"type": "number", "value": 2}}`,
-		"$.left", `Unknown component "frobnicate".`)
+		"$.left", `Unknown task "frobnicate".`)
 }

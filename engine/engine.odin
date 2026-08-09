@@ -8,21 +8,21 @@ package engine
 //   program.odin    Program, Node, Kind — the compiled form
 //   type.odin       Type, Type_Kind, Property — structural output types
 //   value.odin      Value, Log_Level — what resolution produces
-//   host.odin       Host — the procs an app supplies for impure components
-//   catalog.odin    the runtime catalog, registered by the components package
+//   host.odin       Host — the procs an app supplies for impure tasks
+//   catalog.odin    the runtime catalog, registered by the tasks package
 //   typecheck.odin  load-time typecheck of structure and types
 //   resolve.odin    run-time resolution
-//   verify.odin     run-time verification of component outputs
+//   verify.odin     run-time verification of task outputs
 //   format.odin     the .rp binary format: encode and load
 //
-// The components themselves live in the components package — one file per
-// component, grouped by domain. Import it (the compiler does) to register
+// The tasks themselves live in the tasks package — one file per
+// task, grouped by domain. Import it (the compiler does) to register
 // them.
 
 Engine :: struct {
 	program:              ^Program,
 	host:                 Host,
-	run_context:          ^Context, // nil is allowed: context components then fail with .Missing_Context
+	run_context:          ^Context, // nil is allowed: context tasks then fail with .Missing_Context
 	frames:               [dynamic]Callback_Frame, // the $callback stack; reduce pushes and pops
 	// The message of the guard that failed the run, for hosts and the CLI to
 	// report. Empty unless run returned .Guard_Failed; points into the

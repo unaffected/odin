@@ -1,9 +1,9 @@
 package schema
 
 // Every sentence the compiler can say lives here, so the prose keeps one
-// voice. Component and validation code never formats a message — it calls a
+// voice. Task and validation code never formats a message — it calls a
 // constructor. Each message is a complete sentence naming the field and
-// component involved.
+// task involved.
 
 import "core:encoding/json"
 import "core:fmt"
@@ -15,58 +15,58 @@ report_invalid_json :: proc(report: ^Report, parse_error: json.Error) {
 	problem(report, "$", "The schema is not valid JSON: %v.", parse_error)
 }
 
-report_not_a_component :: proc(report: ^Report, path: string) {
-	problem(report, path, "Expected a component object here.")
+report_not_a_task :: proc(report: ^Report, path: string) {
+	problem(report, path, "Expected a task object here.")
 }
 
 report_missing_type :: proc(report: ^Report, path: string) {
-	problem(report, path, "This component is missing its \"type\" field.")
+	problem(report, path, "This task is missing its \"type\" field.")
 }
 
 report_type_not_text :: proc(report: ^Report, path: string) {
 	problem(report, path, "The \"type\" field must be text.")
 }
 
-report_unknown_component :: proc(report: ^Report, path: string, name: string) {
-	problem(report, path, "Unknown component %q.", name)
+report_unknown_task :: proc(report: ^Report, path: string, name: string) {
+	problem(report, path, "Unknown task %q.", name)
 }
 
-report_unknown_field :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "Unknown field %q on %q.", field, component)
+report_unknown_field :: proc(report: ^Report, path: string, task: string, field: string) {
+	problem(report, path, "Unknown field %q on %q.", field, task)
 }
 
-report_missing_field :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q is missing.", field, component)
+report_missing_field :: proc(report: ^Report, path: string, task: string, field: string) {
+	problem(report, path, "The %q field of %q is missing.", field, task)
 }
 
-report_field_not_toggle :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be true or false.", field, component)
+report_field_not_toggle :: proc(report: ^Report, path: string, task: string, field: string) {
+	problem(report, path, "The %q field of %q must be true or false.", field, task)
 }
 
-report_field_not_number :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be a number.", field, component)
+report_field_not_number :: proc(report: ^Report, path: string, task: string, field: string) {
+	problem(report, path, "The %q field of %q must be a number.", field, task)
 }
 
-report_field_not_text :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be text.", field, component)
+report_field_not_text :: proc(report: ^Report, path: string, task: string, field: string) {
+	problem(report, path, "The %q field of %q must be text.", field, task)
 }
 
-report_field_not_list :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be a list.", field, component)
+report_field_not_list :: proc(report: ^Report, path: string, task: string, field: string) {
+	problem(report, path, "The %q field of %q must be a list.", field, task)
 }
 
-report_field_not_dictionary :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be a dictionary.", field, component)
+report_field_not_dictionary :: proc(report: ^Report, path: string, task: string, field: string) {
+	problem(report, path, "The %q field of %q must be a dictionary.", field, task)
 }
 
-report_field_not_choice :: proc(report: ^Report, path: string, component: string, field: string, given: string, choices: []string) {
-	problem(report, path, "The %q field of %q must be one of %s, not %q.", field, component, quoted_choices(choices), given)
+report_field_not_choice :: proc(report: ^Report, path: string, task: string, field: string, given: string, choices: []string) {
+	problem(report, path, "The %q field of %q must be one of %s, not %q.", field, task, quoted_choices(choices), given)
 }
 
 report_must_produce :: proc(
 	report: ^Report,
 	path: string,
-	component: string,
+	task: string,
 	field: string,
 	expected: engine.Type,
 	child: string,
@@ -77,7 +77,7 @@ report_must_produce :: proc(
 		path,
 		"The %q field of %q must produce %s, but %q produces %s.",
 		field,
-		component,
+		task,
 		type_phrase(expected),
 		child,
 		produced_phrase(actual),
@@ -87,7 +87,7 @@ report_must_produce :: proc(
 report_element_must_produce :: proc(
 	report: ^Report,
 	path: string,
-	component: string,
+	task: string,
 	field: string,
 	expected: engine.Type,
 	child: string,
@@ -98,7 +98,7 @@ report_element_must_produce :: proc(
 		path,
 		"Every %q element of %q must produce %s, but this %q produces %s.",
 		field,
-		component,
+		task,
 		type_phrase(expected),
 		child,
 		produced_phrase(actual),
@@ -108,7 +108,7 @@ report_element_must_produce :: proc(
 report_entry_must_produce :: proc(
 	report: ^Report,
 	path: string,
-	component: string,
+	task: string,
 	field: string,
 	expected: engine.Type,
 	child: string,
@@ -119,27 +119,27 @@ report_entry_must_produce :: proc(
 		path,
 		"Every %q entry of %q must produce %s, but this %q produces %s.",
 		field,
-		component,
+		task,
 		type_phrase(expected),
 		child,
 		produced_phrase(actual),
 	)
 }
 
-report_invalid_pattern :: proc(report: ^Report, path: string, component: string, field: string, pattern: string) {
-	problem(report, path, "The %q field of %q is not a valid regular expression: %q.", field, component, pattern)
+report_invalid_pattern :: proc(report: ^Report, path: string, task: string, field: string, pattern: string) {
+	problem(report, path, "The %q field of %q is not a valid regular expression: %q.", field, task, pattern)
 }
 
-report_not_measurable :: proc(report: ^Report, path: string, component: string, field: string, actual: engine.Type) {
-	problem(report, path, "The %q field of %q must produce text, a list, or a dictionary, but this produces %s.", field, component, type_phrase(actual))
+report_not_measurable :: proc(report: ^Report, path: string, task: string, field: string, actual: engine.Type) {
+	problem(report, path, "The %q field of %q must produce text, a list, or a dictionary, but this produces %s.", field, task, type_phrase(actual))
 }
 
 report_collapse_failure :: proc(report: ^Report, error: engine.Run_Error) {
 	problem(report, "$", "A pure branch of this schema always fails when run (%v); a branch that deterministically fails should never ship.", error)
 }
 
-report_reserved_key :: proc(report: ^Report, path: string, component: string, key: string) {
-	problem(report, path, "The key %q of %q is reserved: keys beginning with \"$\" belong to the engine.", key, component)
+report_reserved_key :: proc(report: ^Report, path: string, task: string, key: string) {
+	problem(report, path, "The key %q of %q is reserved: keys beginning with \"$\" belong to the engine.", key, task)
 }
 
 // --- shared phrasing ---

@@ -7,11 +7,11 @@ package engine
 // impossible by construction, and a single forward pass can type-check an
 // entire program.
 
-// Every component kind the engine knows how to run. A component's Kind is its
+// Every task kind the engine knows how to run. A task's Kind is its
 // stable identifier — the Schema carries it as `id`, and it is what
 // the binary format stores for each node.
 //
-// To add a component, see catalog.odin.
+// To add a task, see catalog.odin.
 Kind :: enum u8 {
 	Invalid,
 	Noop,
@@ -70,9 +70,9 @@ Kind :: enum u8 {
 	Json_Print,
 }
 
-// One compiled component: 8 bytes. A node's operands are the contiguous
+// One compiled task: 8 bytes. A node's operands are the contiguous
 // pool slice operands[first : first + count]; what each position means is
-// the component's contract (see its typecheck proc). flags is reserved.
+// the task's contract (see its typecheck proc). flags is reserved.
 Node :: struct {
 	kind:  Kind,
 	flags: u8,

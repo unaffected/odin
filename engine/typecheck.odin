@@ -37,7 +37,7 @@ typecheck :: proc(program: Program) -> Load_Error {
 
 	// One forward pass. The generic structural invariants first — operand
 	// range in the pool, every tag's index in range, node refs strictly
-	// below their parent — then the component's own rule, which types the
+	// below their parent — then the task's own rule, which types the
 	// node. Postorder means children are already typed when their parent
 	// is reached.
 	types := make([]Type, node_count, context.temp_allocator)
@@ -70,7 +70,7 @@ typecheck :: proc(program: Program) -> Load_Error {
 		}
 		runtime_rules := catalog[node.kind]
 		if runtime_rules.typecheck == nil {
-			// .Invalid, or a kind no component has registered for.
+			// .Invalid, or a kind no task has registered for.
 			return .Invalid_Kind
 		}
 		runtime_rules.typecheck(program, node, u32(position), types) or_return
@@ -79,7 +79,7 @@ typecheck :: proc(program: Program) -> Load_Error {
 	return .None
 }
 
-// --- shared typing-rule helpers for component typecheck procs ---
+// --- shared typing-rule helpers for task typecheck procs ---
 //
 // The generic pass above has already bounds-checked every operand, so the
 // helpers only enforce each position's contract: how many operands, which
@@ -159,7 +159,7 @@ typecheck_number_operand_trio :: proc(program: Program, node: Node, index: u32, 
 }
 
 // Every operand must be a node ref outputting a toggle. Used by the
-// condition-list components (all, some, none).
+// condition-list tasks (all, some, none).
 typecheck_boolean_children :: proc(program: Program, node: Node, index: u32, types: []Type) -> Load_Error {
 	return typecheck_typed_refs(program, node, node.count, .Toggle, types)
 }
@@ -170,7 +170,7 @@ typecheck_string_operand :: proc(program: Program, node: Node, index: u32, types
 }
 
 // A text-producing node ref, then optionally one more node ref of any
-// output. Used by the key-plus-fallback components (context_get,
+// output. Used by the key-plus-fallback tasks (context_get,
 // json_parse) and context_set.
 typecheck_string_operand_with_optional :: proc(program: Program, node: Node, index: u32, types: []Type) -> Load_Error {
 	if node.count != 1 && node.count != 2 {

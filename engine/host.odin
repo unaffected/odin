@@ -1,8 +1,8 @@
 package engine
 
 // Host supplies every impure capability a program may touch. The engine
-// validates a component's inputs before calling into the host and verifies
-// the host's answer afterward. New impure components (http, db, ...) get a
+// validates a task's inputs before calling into the host and verifies
+// the host's answer afterward. New impure tasks (http, db, ...) get a
 // proc here rather than doing I/O themselves — which is also what makes them
 // trivially mockable in tests.
 

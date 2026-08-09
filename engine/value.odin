@@ -1,6 +1,6 @@
 package engine
 
-// What a component produces when the engine runs it. nil is the null value.
+// What a task produces when the engine runs it. nil is the null value.
 //
 // Strings point into the program's string table. Arrays and objects are
 // allocated in context.temp_allocator as they resolve — a caller that keeps

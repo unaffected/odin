@@ -1,6 +1,6 @@
 package engine
 
-// The static type of a component's output, established at author time by the
+// The static type of a task's output, established at author time by the
 // compiler and re-established at load time by typecheck. Types are structural:
 // an array knows what its elements are, an object knows the name and type of
 // each property. Nothing here is stored in the binary — both ends compute

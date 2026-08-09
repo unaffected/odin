@@ -3,7 +3,7 @@ package schema
 // Pass two of compilation. emit walks a schema that validation has already
 // cleared and builds the program — nodes, tagged operands, interned consts
 // and strings. There are no error paths here: on a clean report every
-// component is known, every field is present, and every shape is right.
+// task is known, every field is present, and every shape is right.
 
 import "core:encoding/json"
 import "core:slice"
@@ -17,7 +17,7 @@ emit :: proc(builder: ^Builder, value: json.Value) -> u32 {
 	return schema.compile(builder, object)
 }
 
-// --- field readers for component compile procs ---
+// --- field readers for task compile procs ---
 
 field :: proc(builder: ^Builder, object: json.Object, field: string) -> u32 {
 	return emit(builder, object[field])

@@ -2,7 +2,7 @@ package schema
 
 // Collapse: the pass between emit and encode that pre-calculates pure
 // branches — part of the reason the binary format exists. A node whose
-// component is pure (Schema.pure) and whose referenced children all
+// task is pure (Schema.pure) and whose referenced children all
 // fold is evaluated ONCE here, by its own resolve proc, and rebuilt as the
 // literal encoding of its value; a conditional whose condition folds picks
 // its branch at compile time; everything unreachable afterward vanishes
@@ -32,14 +32,14 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 		consts   = builder.consts[:],
 		strings  = builder.strings[:],
 	}
-	// Pure components touch neither host nor context, so a bare engine
+	// Pure tasks touch neither host nor context, so a bare engine
 	// over the original tables evaluates them.
 	evaluation := engine.Engine {
 		program = &view,
 	}
 
 	// Pass one, bottom-up (postorder puts children first): a node folds
-	// when its component is pure and every child it references folds.
+	// when its task is pure and every child it references folds.
 	foldable := make([]bool, node_count, context.temp_allocator)
 	for node, position in builder.nodes {
 		if !engine.catalog[node.kind].pure {

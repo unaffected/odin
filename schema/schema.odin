@@ -1,14 +1,14 @@
 package schema
 
-// The whole of a component, in one record, in the component's own file:
+// The whole of a task, in one record, in the task's own file:
 // what it is (id, name, description, input, output — shaped like an MCP
 // tool definition), its five lifecycle procs — validate (inputs, author
 // time), compile (author time), typecheck (load time), resolve (run time),
 // verify (outputs, run time) — and its engine facts (pure). The
-// components package derives every engine table from the one schema
-// list, so registering a component is exactly one line there.
+// tasks package derives every engine table from the one schema
+// list, so registering a task is exactly one line there.
 //
-// A composite component has no Kind and no runtime: it sets id = .Invalid,
+// A composite task has no Kind and no runtime: it sets id = .Invalid,
 // leaves typecheck/resolve/verify nil, and its compile proc emits an
 // expansion of primitive nodes instead of a node of its own.
 
@@ -19,7 +19,7 @@ import "../engine"
 Schema :: struct {
 	id:          engine.Kind, // the stable identifier; what compile emits and the binary stores (.Invalid for composites)
 	name:        string, // the schema "type" name
-	description: string, // one sentence: what the component does
+	description: string, // one sentence: what the task does
 	input:       []Field, // the input schema
 	output:      engine.Type, // the output schema; .Any only when genuinely unknowable
 	validate:    proc(report: ^Report, object: json.Object, path: string) -> Produced,
@@ -34,15 +34,15 @@ Field :: struct {
 	name:        string,
 	description: string, // one sentence: what the field means
 	shape:       Shape,
-	produces:    engine.Type, // Component/Component_List/Component_Map: what the child must output
+	produces:    engine.Type, // Task/Task_List/Task_Map: what the child must output
 	requirement: Requirement,
 	choices:     []string, // Choice: the allowed strings
 }
 
 Shape :: enum {
-	Component, // a nested component object
-	Component_List, // an array of nested components
-	Component_Map, // a JSON object of name -> nested component
+	Task, // a nested task object
+	Task_List, // an array of nested tasks
+	Task_Map, // a JSON object of name -> nested task
 	Toggle_Literal, // JSON true or false
 	Number_Literal, // a JSON number
 	Text_Literal, // a JSON string
@@ -54,8 +54,8 @@ Requirement :: enum {
 	Optional,
 }
 
-// What validation concluded a component outputs. poisoned marks a component
-// that already failed validation; type checks against a poisoned component
+// What validation concluded a task outputs. poisoned marks a task
+// that already failed validation; type checks against a poisoned task
 // stay silent, so one authoring mistake reads as one problem.
 Produced :: struct {
 	type:     engine.Type,
@@ -67,7 +67,7 @@ POISONED :: Produced {
 }
 
 // The schema catalog: schema "type" name → Schema. Populated
-// by the components package via its @(init) registration.
+// by the tasks package via its @(init) registration.
 schemas: []Schema
 
 find :: proc(name: string) -> (schema: Schema, known: bool) {

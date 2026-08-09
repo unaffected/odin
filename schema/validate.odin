@@ -1,10 +1,10 @@
 package schema
 
 // Pass one of compilation. validate walks the raw JSON tree, checking every
-// component's inputs against its Schema and collecting every problem
-// into the report — never just the first. It returns what the component
+// task's inputs against its Schema and collecting every problem
+// into the report — never just the first. It returns what the task
 // outputs so parents can type-check their children; poisoned means the
-// component already failed, which silences downstream checks (cascade
+// task already failed, which silences downstream checks (cascade
 // suppression).
 
 import "core:encoding/json"
@@ -15,7 +15,7 @@ import "../engine"
 validate :: proc(report: ^Report, value: json.Value, path: string) -> (produced: Produced, name: string) {
 	object, is_dictionary := value.(json.Object)
 	if !is_dictionary {
-		report_not_a_component(report, path)
+		report_not_a_task(report, path)
 		return POISONED, ""
 	}
 	type_value, has_type := object["type"]
@@ -28,22 +28,22 @@ validate :: proc(report: ^Report, value: json.Value, path: string) -> (produced:
 		report_type_not_text(report, path)
 		return POISONED, ""
 	}
-	component_name := string(type_text)
-	schema, known := find(component_name)
+	task_name := string(type_text)
+	schema, known := find(task_name)
 	if !known {
-		report_unknown_component(report, path, component_name)
+		report_unknown_task(report, path, task_name)
 		return POISONED, ""
 	}
-	return schema.validate(report, object, path), component_name
+	return schema.validate(report, object, path), task_name
 }
 
 // What validate_fields concluded about one field, in schema order.
-// Component validate procs read these to compute what they output.
+// Task validate procs read these to compute what they output.
 Checked_Field :: struct {
 	present:  bool,
-	produced: Produced, // Component fields (and poisoned on any failure)
-	elements: []Produced, // Component_List fields (temp allocator)
-	entries:  []Checked_Entry, // Component_Map fields (temp allocator)
+	produced: Produced, // Task fields (and poisoned on any failure)
+	elements: []Produced, // Task_List fields (temp allocator)
+	entries:  []Checked_Entry, // Task_Map fields (temp allocator)
 }
 
 Checked_Entry :: struct {
@@ -52,7 +52,7 @@ Checked_Entry :: struct {
 }
 
 // Validates every field on the object against the schema: unknown
-// fields, missing fields, field shapes, and — for component fields — what
+// fields, missing fields, field shapes, and — for task fields — what
 // each child outputs. Returns one Checked_Field per schema field.
 validate_fields :: proc(report: ^Report, object: json.Object, path: string, schema: Schema) -> []Checked_Field {
 	outer: for key in object {
@@ -85,7 +85,7 @@ validate_fields :: proc(report: ^Report, object: json.Object, path: string, sche
 @(private)
 validate_field :: proc(report: ^Report, value: json.Value, path: string, schema: Schema, field: Field) -> Checked_Field {
 	switch field.shape {
-	case .Component:
+	case .Task:
 		field_path := fmt.tprintf("%s.%s", path, field.name)
 		produced, child_name := validate(report, value, field_path)
 		if !produced.poisoned && !engine.assignable(field.produces, produced.type) {
@@ -93,7 +93,7 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, schema:
 		}
 		return {present = true, produced = produced}
 
-	case .Component_List:
+	case .Task_List:
 		array, is_list := value.(json.Array)
 		if !is_list {
 			report_field_not_list(report, path, schema.name, field.name)
@@ -110,7 +110,7 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, schema:
 		}
 		return {present = true, elements = elements}
 
-	case .Component_Map:
+	case .Task_Map:
 		entry_map, is_dictionary := value.(json.Object)
 		if !is_dictionary {
 			report_field_not_dictionary(report, path, schema.name, field.name)

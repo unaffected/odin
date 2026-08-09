@@ -1,7 +1,7 @@
 package tests
 
-// The workflow-component suite: dynamic .Any assignability, the context
-// components, get, replace, reduce, and the codec components. Every test
+// The workflow-task suite: dynamic .Any assignability, the context
+// tasks, get, replace, reduce, and the codec tasks. Every test
 // runs the full production pipeline: compile schema -> encode -> load
 // binary -> run.
 
@@ -106,7 +106,7 @@ any_actual_still_fails_at_run_time_when_wrong :: proc(test: ^testing.T) {
 	testing.expect_value(test, run_error, engine.Run_Error.Type_Mismatch)
 }
 
-// --- context components ---
+// --- context tasks ---
 
 @(test)
 context_set_then_get_round_trips :: proc(test: ^testing.T) {
