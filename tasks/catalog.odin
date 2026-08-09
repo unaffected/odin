@@ -253,4 +253,10 @@ schema_catalog := [?]schema.Schema {
 	validate.schema_validate_rule,
 	validate.schema_validate_field,
 	validate.schema_validate_record,
+
+	// validate — service-backed validators (Task 17): batched, host-backed,
+	// fail-closed.
+	validate.schema_validate_service,
+	validate.schema_validate_dns_resolves,
+	validate.schema_validate_reachable,
 }

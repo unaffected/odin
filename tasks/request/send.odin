@@ -87,10 +87,16 @@ resolve_request_send :: proc(running_engine: ^engine.Engine, node: engine.Node) 
 
 	host := running_engine.host
 	if host.request == nil {
-		return nil, .Effect_Failed
+		// A nil transport is a missing capability, not a failed effect — the
+		// host was never equipped to send requests at all (aligned with the
+		// service/dns_resolve/reachable contract in host.odin; this proc
+		// used to report .Effect_Failed here).
+		return nil, .Missing_Capability
 	}
 	status, response_headers, response_body, answered := host.request(host.user, method, url, headers, body)
 	if !answered {
+		// The host attempted the exchange and it failed — a real transport
+		// failure, distinct from the capability being absent.
 		return nil, .Effect_Failed
 	}
 

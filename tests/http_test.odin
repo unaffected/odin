@@ -104,7 +104,7 @@ request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
 @(test)
 request_send_without_a_capable_host_fails_cleanly :: proc(test: ^testing.T) {
 	_, run_error := run_with_host(test, `{"type": "request.send", "request": ` + REQUEST_OBJECT + `}`, engine.Host{})
-	testing.expect_value(test, run_error, engine.Run_Error.Effect_Failed)
+	testing.expect_value(test, run_error, engine.Run_Error.Missing_Capability)
 }
 
 @(test)

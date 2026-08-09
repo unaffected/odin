@@ -131,6 +131,9 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Contains_Any, engine.node_operand(pair), engine.node_operand(pair))
 	hand_push(hand, .In_Set, engine.node_operand(two), engine.node_operand(pair))
 	hand_push(hand, .Empty, engine.node_operand(two))
+	hand_push(hand, .Service_Check, engine.text_operand(key), engine.node_operand(record))
+	hand_push(hand, .Dns_Resolve, engine.node_operand(hi))
+	hand_push(hand, .Reachable, engine.node_operand(hi))
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {

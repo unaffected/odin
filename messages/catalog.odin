@@ -199,4 +199,27 @@ register_defaults :: proc "contextless" () {
 		message = "The {field} must not be blank.",
 		negated = "The {field} must be blank.",
 	}
+
+	// Task 17 — service-backed validators: batched record-service checks
+	// (validate.service's rule field) and the two host-backed predicates.
+	defaults["exists"] = {
+		message = "The {field} must reference an existing record.",
+		negated = "The {field} must not reference an existing record.",
+	}
+	defaults["unique"] = {
+		message = "The {field} must be unique.",
+		negated = "The {field} must not be unique.",
+	}
+	defaults["references"] = {
+		message = "The {field} must reference an existing record.",
+		negated = "The {field} must not reference an existing record.",
+	}
+	defaults["dns_resolves"] = {
+		message = "The {field} must resolve in DNS.",
+		negated = "The {field} must not resolve in DNS.",
+	}
+	defaults["reachable"] = {
+		message = "The {field} must be reachable.",
+		negated = "The {field} must not be reachable.",
+	}
 }

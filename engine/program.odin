@@ -79,6 +79,9 @@ Kind :: enum u8 {
 	Contains_Any,
 	In_Set,
 	Empty,
+	Service_Check,
+	Dns_Resolve,
+	Reachable,
 }
 
 // One compiled task: 8 bytes. A node's operands are the contiguous

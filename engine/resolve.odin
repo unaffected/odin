@@ -14,6 +14,7 @@ Run_Error :: enum {
 	Division_By_Zero,
 	Invalid_Range,
 	Effect_Failed,
+	Missing_Capability, // an impure task ran on a host with a nil proc (or ok = false) for the capability it needs
 	Guard_Failed,
 	Missing_Context, // a context task ran on an engine with no run context
 	Reserved_Key, // context_set on a "$"-prefixed key
