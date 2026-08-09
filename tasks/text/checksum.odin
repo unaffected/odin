@@ -24,6 +24,11 @@ package text
 // verhoeff: digits only. The standard d (10x10 multiplication), p (8x10
 // permutation), and inv (10-entry inverse) tables; valid when folding the
 // d/p tables over the digits from the right yields checksum 0.
+//
+// ean13: digits only, exactly 13 of them. From the left, weight the first
+// 12 digits 1,3,1,3,... ; valid when (sum of weighted digits + the 13th
+// digit) is a multiple of 10. This is the EAN-13 / ISBN-13 convention —
+// text.isbn's "13" edition rides on it.
 
 import "core:encoding/json"
 import "core:strings"
@@ -38,7 +43,21 @@ import "../../engine"
 // (input field "algorithm") must list these same names in this same
 // order — it cannot reference this global directly (see
 // tasks/value/is_type.odin for why). Keep both lists in sync by hand.
-CHECKSUM_CHOICES := []string{"luhn", "mod11", "mod97", "verhoeff"}
+CHECKSUM_CHOICES := []string{"luhn", "mod11", "mod97", "verhoeff", "ean13"}
+
+// The immediate operand for a named algorithm — shared by this task's own
+// compile and by any composite (credit_card, iban, isbn, imei, ...) that
+// emits a text.checksum node directly instead of authoring JSON for it.
+// 0 (luhn's own index) on an unknown name is never reached: every caller
+// passes one of CHECKSUM_CHOICES's own entries.
+checksum_choice_index :: proc(algorithm: string) -> u32 {
+	for choice, position in CHECKSUM_CHOICES {
+		if choice == algorithm {
+			return u32(position)
+		}
+	}
+	return 0
+}
 
 schema_text_checksum := schema.Schema {
 	id          = .Checksum,
@@ -53,7 +72,7 @@ schema_text_checksum := schema.Schema {
 			name = "algorithm",
 			description = "The checksum algorithm to check against.",
 			shape = .Choice,
-			choices = {"luhn", "mod11", "mod97", "verhoeff"},
+			choices = {"luhn", "mod11", "mod97", "verhoeff", "ean13"},
 		},
 	},
 	output      = {kind = .Toggle},
@@ -73,14 +92,7 @@ validate_text_checksum :: proc(report: ^schema.Report, object: json.Object, path
 compile_text_checksum :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
 	algorithm := schema.text_of(object, "algorithm")
-	choice_index := u32(0)
-	for choice, position in CHECKSUM_CHOICES {
-		if choice == algorithm {
-			choice_index = u32(position)
-			break
-		}
-	}
-	return schema.push(builder, schema_text_checksum.id, engine.node_operand(value), engine.immediate_operand(choice_index))
+	return schema.push(builder, schema_text_checksum.id, engine.node_operand(value), engine.immediate_operand(checksum_choice_index(algorithm)))
 }
 
 typecheck_text_checksum :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
@@ -124,6 +136,8 @@ resolve_text_checksum :: proc(running_engine: ^engine.Engine, node: engine.Node)
 		return mod97_valid(stripped), .None
 	case "verhoeff":
 		return verhoeff_valid(stripped), .None
+	case "ean13":
+		return ean13_valid(stripped), .None
 	}
 	return false, .None
 }
@@ -247,6 +261,28 @@ VERHOEFF_P := [8][10]int {
 
 @(private = "file")
 VERHOEFF_INV := [10]int{0, 4, 3, 2, 1, 5, 6, 7, 8, 9}
+
+// EAN-13 / ISBN-13: exactly 13 digits, weighted 1,3,1,3,... from the left
+// over the first 12; valid when the weighted sum plus the 13th digit is a
+// multiple of 10. Any non-digit character, or a length other than 13,
+// answers false.
+@(private = "file")
+ean13_valid :: proc(digits: string) -> bool {
+	if len(digits) != 13 {
+		return false
+	}
+	sum := 0
+	for i := 0; i < 13; i += 1 {
+		c := digits[i]
+		if c < '0' || c > '9' {
+			return false
+		}
+		digit := int(c - '0')
+		weight := i % 2 == 0 ? 1 : 3
+		sum += digit * weight
+	}
+	return sum % 10 == 0
+}
 
 // Folds the d/p tables over the digits from the right; valid when the
 // final checksum is 0. Any non-digit character answers false.

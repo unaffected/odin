@@ -34,4 +34,101 @@ register_defaults :: proc "contextless" () {
 		message = "The verification schema itself is not a valid schema.",
 		negated = "The verification schema itself is not a valid schema.",
 	}
+
+	// Task 15a — the validator catalog: aliases and composites over
+	// text.matches, text.checksum, and the other kernels. Rule id is the
+	// short validator name (the task name with its "text." prefix
+	// stripped).
+	defaults["uuid"] = {
+		message = "The {field} must be a valid UUID.",
+		negated = "The {field} must not be a UUID.",
+	}
+	defaults["slug"] = {
+		message = "The {field} must be a valid slug.",
+		negated = "The {field} must not be a slug.",
+	}
+	defaults["hex_color"] = {
+		message = "The {field} must be a valid hex color.",
+		negated = "The {field} must not be a hex color.",
+	}
+	defaults["semantic_version"] = {
+		message = "The {field} must be a valid semantic version.",
+		negated = "The {field} must not be a semantic version.",
+	}
+	defaults["mac_address"] = {
+		message = "The {field} must be a valid MAC address.",
+		negated = "The {field} must not be a MAC address.",
+	}
+	defaults["email"] = {
+		message = "The {field} must be a valid email address.",
+		negated = "The {field} must not be an email address.",
+	}
+	defaults["tld"] = {
+		message = "The {field} must be a valid top-level domain.",
+		negated = "The {field} must not be a top-level domain.",
+	}
+	defaults["ip_v4"] = {
+		message = "The {field} must be a valid IPv4 address.",
+		negated = "The {field} must not be an IPv4 address.",
+	}
+	defaults["ip_v6"] = {
+		message = "The {field} must be a valid IPv6 address.",
+		negated = "The {field} must not be an IPv6 address.",
+	}
+	defaults["ip"] = {
+		message = "The {field} must be a valid IP address.",
+		negated = "The {field} must not be an IP address.",
+	}
+	defaults["url"] = {
+		message = "The {field} must be a valid URL.",
+		negated = "The {field} must not be a URL.",
+	}
+	defaults["domain"] = {
+		message = "The {field} must be a valid domain name.",
+		negated = "The {field} must not be a domain name.",
+	}
+	defaults["credit_card"] = {
+		message = "The {field} must be a valid credit card number.",
+		negated = "The {field} must not be a credit card number.",
+	}
+	defaults["iban"] = {
+		message = "The {field} must be a valid IBAN.",
+		negated = "The {field} must not be an IBAN.",
+	}
+	defaults["isbn"] = {
+		message = "The {field} must be a valid ISBN.",
+		negated = "The {field} must not be an ISBN.",
+	}
+	defaults["imei"] = {
+		message = "The {field} must be a valid IMEI.",
+		negated = "The {field} must not be an IMEI.",
+	}
+	defaults["phone"] = {
+		message = "The {field} must be a valid phone number.",
+		negated = "The {field} must not be a phone number.",
+	}
+	defaults["postal_code"] = {
+		message = "The {field} must be a valid postal code.",
+		negated = "The {field} must not be a postal code.",
+	}
+	defaults["json"] = {
+		message = "The {field} must be valid JSON.",
+		negated = "The {field} must not be valid JSON.",
+	}
+	defaults["country_code"] = {
+		message = "The {field} must be a valid country code.",
+		negated = "The {field} must not be a country code.",
+	}
+	defaults["currency_code"] = {
+		message = "The {field} must be a valid currency code.",
+		negated = "The {field} must not be a currency code.",
+	}
+	defaults["language_code"] = {
+		message = "The {field} must be a valid language code.",
+		negated = "The {field} must not be a language code.",
+	}
+	defaults["subdivision_code"] = {
+		message = "The {field} must be a valid subdivision code.",
+		negated = "The {field} must not be a subdivision code.",
+	}
 }

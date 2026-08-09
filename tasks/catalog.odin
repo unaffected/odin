@@ -30,6 +30,7 @@ package tasks
 //      touching the outside world directly, and leave pure = false.
 
 import "base:runtime"
+import "core:text/regex"
 
 import "../schema"
 import "../engine"
@@ -73,6 +74,36 @@ register :: proc "contextless" () {
 	}
 	schema.aliases = flattened_aliases[:]
 	schema.resolve_aliases()
+	verify_bound_patterns()
+}
+
+// Registration-time verification for the validator-catalog aliases that
+// bind text.matches's "pattern" field to a literal regex (text.uuid,
+// text.email, ...): compile every bound pattern with text.matches's own
+// PATTERN_FLAGS and assert it succeeds. A bad bound pattern is a
+// programmer error caught at init, not something an author can ever
+// trigger — text.matches's own validate already re-checks any pattern an
+// author writes directly, but a bound one is never authored, so nothing
+// else exercises it before an alias node actually runs. Belt and
+// suspenders: the fixture tests exercise these same patterns at run time
+// too.
+@(private)
+verify_bound_patterns :: proc() {
+	for _, resolved in schema.resolved_aliases {
+		if resolved.concrete.id != .Matches {
+			continue
+		}
+		for binding in resolved.bindings {
+			if binding.field != "pattern" {
+				continue
+			}
+			pattern, is_text := binding.value.(string)
+			assert(is_text, "text.matches pattern binding must be text")
+			expression, compile_error := regex.create(pattern, text.PATTERN_FLAGS, context.temp_allocator, context.temp_allocator)
+			assert(compile_error == nil, "an alias bound an invalid regex pattern to text.matches")
+			regex.destroy(expression, context.temp_allocator)
+		}
+	}
 }
 
 // Partial-application aliases: a task declared as another task with inputs
@@ -82,6 +113,7 @@ alias_catalog_lists := [][]schema.Alias {
 	value.aliases_value,
 	number.aliases_number,
 	text.aliases_text,
+	text.aliases_validators,
 	list.aliases_list,
 	dictionary.aliases_dictionary,
 }
@@ -129,6 +161,23 @@ schema_catalog := [?]schema.Schema {
 	text.schema_text_trimmed,
 	text.schema_text_parse_date,
 	text.schema_text_checksum,
+
+	// text — validator catalog: breadth via composites over the kernels
+	// above (the pure-regex aliases register through aliases_validators,
+	// not here — a composite id == .Invalid, but an alias is data, not a
+	// Schema, so it never appears in this list at all).
+	text.schema_text_ip_v6,
+	text.schema_text_ip,
+	text.schema_text_domain,
+	text.schema_text_credit_card,
+	text.schema_text_iban,
+	text.schema_text_isbn,
+	text.schema_text_imei,
+	text.schema_text_postal_code,
+	text.schema_text_json,
+	text.schema_text_country_code,
+	text.schema_text_currency_code,
+	text.schema_text_language_code,
 
 	// list — operations over the List value shape.
 	list.schema_list_reduce,

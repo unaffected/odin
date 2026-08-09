@@ -57,7 +57,7 @@ compile_text_matches :: proc(builder: ^schema.Builder, object: json.Object) -> u
 typecheck_text_matches :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	operands := engine.expect_operands(program, node, 2) or_return
 	value := engine.node_ref(operands[0]) or_return
-	if types[value].kind != .Text {
+	if types[value].kind != .Text && types[value].kind != .Any {
 		return .Type_Error
 	}
 	pattern := engine.text_ref(operands[1]) or_return
