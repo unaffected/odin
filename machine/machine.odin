@@ -22,6 +22,8 @@ package machine
 Machine :: struct {
 	program:              ^Program,
 	host:                 Host,
+	run_context:          ^Context, // nil is allowed: context components then fail with .Missing_Context
+	frames:               [dynamic]Callback_Frame, // the $callback stack; reduce pushes and pops
 	// The message of the guard that failed the run, for hosts and the CLI to
 	// report. Empty unless run returned .Guard_Failed; points into the
 	// program's string table.
@@ -42,10 +44,17 @@ run_machine :: proc(machine: ^Machine) -> (result: Value, error: Run_Error) {
 	return resolve(machine, machine.program.root)
 }
 
+// run_program is the whole-lifecycle entry: a fresh context per run,
+// destroyed afterward. A middleware pipeline instead configures a Machine
+// with a shared context and calls run_machine per program.
 run_program :: proc(program: ^Program, host: Host) -> (result: Value, error: Run_Error) {
+	fresh := make_context()
+	defer destroy_context(&fresh)
 	machine := Machine {
-		program = program,
-		host    = host,
+		program     = program,
+		host        = host,
+		run_context = &fresh,
 	}
+	defer delete(machine.frames)
 	return run_machine(&machine)
 }

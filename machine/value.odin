@@ -65,6 +65,45 @@ equal_values :: proc(left, right: Value) -> bool {
 	return false
 }
 
+// Frees a value clone_value produced with the given allocator.
+destroy_value :: proc(value: Value, allocator := context.allocator) {
+	switch container in value {
+	case bool:
+	case f64:
+	case string:
+		delete(container, allocator)
+	case []Value:
+		for element in container {
+			destroy_value(element, allocator)
+		}
+		delete(container, allocator)
+	case map[string]Value:
+		for name, element in container {
+			delete(name, allocator)
+			destroy_value(element, allocator)
+		}
+		delete(container)
+	}
+}
+
+// The standard JSON name of a value's run-time type; context_type speaks
+// these, plus "missing" (spoken there, never here) for absent keys.
+type_name_of :: proc(value: Value) -> string {
+	switch _ in value {
+	case bool:
+		return "boolean"
+	case f64:
+		return "number"
+	case string:
+		return "string"
+	case []Value:
+		return "array"
+	case map[string]Value:
+		return "object"
+	}
+	return "null"
+}
+
 // Deep copy into the given allocator, strings included, so a result outlives
 // both the program it came from and the temp allocator it resolved in.
 clone_value :: proc(value: Value, allocator := context.allocator) -> Value {
