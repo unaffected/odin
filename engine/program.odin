@@ -70,6 +70,15 @@ Kind :: enum u8 {
 	Finite,
 	Parse_Date,
 	Checksum,
+	Map,
+	Filter,
+	Each,
+	Sorted,
+	Unique,
+	Contains_All,
+	Contains_Any,
+	In_Set,
+	Empty,
 }
 
 // One compiled task: 8 bytes. A node's operands are the contiguous

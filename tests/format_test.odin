@@ -122,6 +122,15 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Finite, engine.node_operand(two))
 	hand_push(hand, .Parse_Date, engine.node_operand(hi))
 	hand_push(hand, .Checksum, engine.node_operand(hi), engine.immediate_operand(0))
+	hand_push(hand, .Map, engine.node_operand(pair), engine.node_operand(two))
+	hand_push(hand, .Filter, engine.node_operand(pair), engine.node_operand(yes))
+	hand_push(hand, .Each, engine.node_operand(pair), engine.node_operand(yes))
+	hand_push(hand, .Sorted, engine.node_operand(pair), engine.immediate_operand(0))
+	hand_push(hand, .Unique, engine.node_operand(pair))
+	hand_push(hand, .Contains_All, engine.node_operand(pair), engine.node_operand(pair))
+	hand_push(hand, .Contains_Any, engine.node_operand(pair), engine.node_operand(pair))
+	hand_push(hand, .In_Set, engine.node_operand(two), engine.node_operand(pair))
+	hand_push(hand, .Empty, engine.node_operand(two))
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {

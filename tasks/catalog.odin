@@ -100,6 +100,9 @@ schema_catalog := [?]schema.Schema {
 	value.schema_value_length,
 	value.schema_value_get,
 	value.schema_value_verify,
+	value.schema_value_in_set,
+	value.schema_value_empty,
+	value.schema_value_not_empty,
 
 	// number — arithmetic and numeric guards.
 	number.schema_number_sum,
@@ -129,6 +132,13 @@ schema_catalog := [?]schema.Schema {
 
 	// list — operations over the List value shape.
 	list.schema_list_reduce,
+	list.schema_list_map,
+	list.schema_list_filter,
+	list.schema_list_each,
+	list.schema_list_sorted,
+	list.schema_list_unique,
+	list.schema_list_contains_all,
+	list.schema_list_contains_any,
 
 	// dictionary — reserved for the fixed module set (no tasks yet).
 

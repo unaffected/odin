@@ -1,0 +1,83 @@
+package list
+
+// filter — list: list task, callback: task — outputs a list: the elements
+// whose callback output is true, in order. The callback must produce a
+// toggle at run time — anything else is a Type_Mismatch. Frames are pushed
+// exactly like list.reduce (entries element and index — no accumulator).
+// node.a = list, node.b = callback.
+
+import "core:encoding/json"
+
+import "../../schema"
+import "../../engine"
+
+schema_list_filter := schema.Schema {
+	id          = .Filter,
+	name        = "list.filter",
+	description = "Keeps the elements of a list whose callback output is true.",
+	input       = {
+		{name = "list", description = "The list to filter.", shape = .Task, produces = {kind = .List}},
+		{name = "callback", description = "Resolved once per element; must output a toggle.", shape = .Task, produces = {kind = .Toggle}},
+	},
+	output      = {kind = .List},
+	validate    = validate_list_filter,
+	compile     = compile_list_filter,
+	typecheck   = typecheck_list_filter,
+	resolve     = resolve_list_filter,
+	verify      = verify_list_filter,
+	pure        = false, // the callback may touch context/effects — same reasoning as reduce
+}
+
+validate_list_filter :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_list_filter)
+	return {type = {kind = .List}}
+}
+
+compile_list_filter :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	list := schema.field(builder, object, "list")
+	callback := schema.field(builder, object, "callback")
+	return schema.push(builder, schema_list_filter.id, engine.node_operand(list), engine.node_operand(callback))
+}
+
+typecheck_list_filter :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	operands := engine.expect_operands(program, node, 2) or_return
+	list := engine.node_ref(operands[0]) or_return
+	callback := engine.node_ref(operands[1]) or_return
+	if types[list].kind != .List && types[list].kind != .Any {
+		return .Type_Error
+	}
+	if types[callback].kind != .Toggle && types[callback].kind != .Any {
+		return .Type_Error
+	}
+	types[index] = {kind = .List}
+	return .None
+}
+
+resolve_list_filter :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	operands := engine.operands(running_engine, node) or_return
+	list_value := engine.resolve_operand(running_engine, operands[0]) or_return
+	elements, list_is_list := list_value.([]engine.Value)
+	if !list_is_list {
+		return nil, .Type_Mismatch
+	}
+	kept := make([dynamic]engine.Value, 0, len(elements), context.temp_allocator)
+	for element, position in elements {
+		frame := make([]engine.Frame_Entry, 2, context.temp_allocator)
+		frame[0] = {name = "element", value = element}
+		frame[1] = {name = "index", value = f64(position)}
+		append(&running_engine.frames, frame)
+		passed, callback_error := engine.resolve_boolean_operand(running_engine, operands[1])
+		pop(&running_engine.frames)
+		if callback_error != .None {
+			return nil, callback_error
+		}
+		if passed {
+			append(&kept, element)
+		}
+	}
+	return kept[:], .None
+}
+
+verify_list_filter :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .List)
+}
