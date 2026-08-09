@@ -179,6 +179,15 @@ schema_catalog := [?]schema.Schema {
 	text.schema_text_currency_code,
 	text.schema_text_language_code,
 
+	// text — national document numbers (Task 15b): digit-shape composites
+	// over the checksum algorithms just above.
+	text.schema_text_cpf,
+	text.schema_text_cnpj,
+	text.schema_text_bsn,
+	text.schema_text_pesel,
+	text.schema_text_nip,
+	text.schema_text_nif,
+
 	// list — operations over the List value shape.
 	list.schema_list_reduce,
 	list.schema_list_map,

@@ -131,4 +131,32 @@ register_defaults :: proc "contextless" () {
 		message = "The {field} must be a valid subdivision code.",
 		negated = "The {field} must not be a subdivision code.",
 	}
+
+	// Task 15b — national document-number validators: digit-shape
+	// composites over text.checksum's cpf/cnpj/bsn/pesel/nip/nif
+	// algorithms.
+	defaults["cpf"] = {
+		message = "The {field} must be a valid CPF number.",
+		negated = "The {field} must not be a CPF number.",
+	}
+	defaults["cnpj"] = {
+		message = "The {field} must be a valid CNPJ number.",
+		negated = "The {field} must not be a CNPJ number.",
+	}
+	defaults["bsn"] = {
+		message = "The {field} must be a valid BSN.",
+		negated = "The {field} must not be a BSN.",
+	}
+	defaults["pesel"] = {
+		message = "The {field} must be a valid PESEL number.",
+		negated = "The {field} must not be a PESEL number.",
+	}
+	defaults["nip"] = {
+		message = "The {field} must be a valid NIP number.",
+		negated = "The {field} must not be a NIP number.",
+	}
+	defaults["nif"] = {
+		message = "The {field} must be a valid NIF number.",
+		negated = "The {field} must not be a NIF number.",
+	}
 }

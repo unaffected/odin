@@ -251,6 +251,42 @@ test_validator_catalog :: proc(t: ^testing.T) {
 			valid = {"US-CA", "DE-BE", "GB-ENG"},
 			invalid = {"us-ca", "USCA", "US-CALIFORNIA"},
 		},
+		{
+			task = "text.cpf",
+			rule = "cpf",
+			valid = {"104.332.181-00", "96001338914", "08386379499"},
+			invalid = {"10433218101", "11111111111", "not-a-cpf"},
+		},
+		{
+			task = "text.cnpj",
+			rule = "cnpj",
+			valid = {"02.654.235/1161-80", "55940781618408", "95931034131634"},
+			invalid = {"02654235116181", "11111111111111", "not-a-cnpj"},
+		},
+		{
+			task = "text.bsn",
+			rule = "bsn",
+			valid = {"475255343", "192832761", "483503058"},
+			invalid = {"475255344", "000000000", "abcdefghi"},
+		},
+		{
+			task = "text.pesel",
+			rule = "pesel",
+			valid = {"64139537673", "24238849691", "65328710127"},
+			invalid = {"64139537674", "1234567890", "not-a-pesel"},
+		},
+		{
+			task = "text.nip",
+			rule = "nip",
+			valid = {"269-166-97-86", "4801845140", "6270482816"},
+			invalid = {"2691669787", "123456789", "not-a-nip"},
+		},
+		{
+			task = "text.nif",
+			rule = "nif",
+			valid = {"489325289", "809570157", "430391170"},
+			invalid = {"489325280", "12345678", "not-a-nif"},
+		},
 	}
 
 	for fixture in fixtures {
