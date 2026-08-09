@@ -19,6 +19,8 @@ package engine
 // task, grouped by domain. Import it (the compiler does) to register
 // them.
 
+import "base:runtime"
+
 // Sentinel for Engine.failed_node meaning no node has failed yet.
 NO_FAILED_NODE :: max(u32)
 
@@ -39,6 +41,16 @@ Engine :: struct {
 	// finding.odin for the shape and append_finding/destroy_findings for
 	// the allocator contract.
 	findings:             [dynamic]Finding,
+	// The allocator findings.odin pins the bag's storage and clones to.
+	// run_engine sets this to context.allocator at the start of every run,
+	// after destroying whatever the previous run left behind (so the
+	// previous run's findings are freed with the allocator they were
+	// actually made with, not whatever context.allocator happens to be
+	// now). A bare Engine{} used without run_engine — as in tests — gets
+	// it lazily, the same way, on its first append_finding call. Either
+	// path pins one allocator for the bag's whole lifetime so append-time
+	// and destroy-time can never diverge on ambient context.
+	findings_allocator:   runtime.Allocator,
 }
 
 // run accepts either a configured Engine or a bare program with a host.
@@ -54,6 +66,7 @@ run_engine :: proc(engine: ^Engine) -> (result: Value, error: Run_Error) {
 	engine.failed_guard_message = ""
 	engine.failed_node = NO_FAILED_NODE
 	destroy_findings(engine)
+	engine.findings_allocator = context.allocator
 	return resolve(engine, engine.program.root)
 }
 

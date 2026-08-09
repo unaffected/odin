@@ -1,4 +1,3 @@
-#+feature dynamic-literals
 package schema
 
 // Every sentence the compiler can say lives here, so the prose keeps one
@@ -10,7 +9,9 @@ package schema
 // map[string]string of the interpolatable pieces (raw, not the whole
 // sentence) through to problem(), so a Problem carries both the rendered
 // sentence and the structured data a caller can act on without parsing
-// prose.
+// prose. Each constructor builds its parameters map on context.temp_allocator
+// — problem() only clones out of it, it never takes ownership (see its doc
+// comment) — so nothing here needs an explicit delete.
 
 import "core:encoding/json"
 import "core:fmt"
@@ -19,7 +20,9 @@ import "core:strings"
 import "../engine"
 
 report_invalid_json :: proc(report: ^Report, parse_error: json.Error) {
-	problem(report, "$", "invalid_json", {"error" = fmt.tprintf("%v", parse_error)}, "The schema is not valid JSON: %v.", parse_error)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["error"] = fmt.tprintf("%v", parse_error)
+	problem(report, "$", "invalid_json", parameters, "The schema is not valid JSON: %v.", parse_error)
 }
 
 report_not_a_task :: proc(report: ^Report, path: string) {
@@ -35,43 +38,71 @@ report_type_not_text :: proc(report: ^Report, path: string) {
 }
 
 report_unknown_task :: proc(report: ^Report, path: string, name: string) {
-	problem(report, path, "unknown_task", {"task" = name}, "Unknown task %q.", name)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = name
+	problem(report, path, "unknown_task", parameters, "Unknown task %q.", name)
 }
 
 report_unknown_field :: proc(report: ^Report, path: string, task: string, field: string) {
-	problem(report, path, "unknown_field", {"task" = task, "field" = field}, "Unknown field %q on %q.", field, task)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "unknown_field", parameters, "Unknown field %q on %q.", field, task)
 }
 
 report_missing_field :: proc(report: ^Report, path: string, task: string, field: string) {
-	problem(report, path, "missing_field", {"task" = task, "field" = field}, "The %q field of %q is missing.", field, task)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "missing_field", parameters, "The %q field of %q is missing.", field, task)
 }
 
 report_field_not_toggle :: proc(report: ^Report, path: string, task: string, field: string) {
-	problem(report, path, "field_not_toggle", {"task" = task, "field" = field}, "The %q field of %q must be true or false.", field, task)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "field_not_toggle", parameters, "The %q field of %q must be true or false.", field, task)
 }
 
 report_field_not_number :: proc(report: ^Report, path: string, task: string, field: string) {
-	problem(report, path, "field_not_number", {"task" = task, "field" = field}, "The %q field of %q must be a number.", field, task)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "field_not_number", parameters, "The %q field of %q must be a number.", field, task)
 }
 
 report_field_not_text :: proc(report: ^Report, path: string, task: string, field: string) {
-	problem(report, path, "field_not_text", {"task" = task, "field" = field}, "The %q field of %q must be text.", field, task)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "field_not_text", parameters, "The %q field of %q must be text.", field, task)
 }
 
 report_field_not_list :: proc(report: ^Report, path: string, task: string, field: string) {
-	problem(report, path, "field_not_list", {"task" = task, "field" = field}, "The %q field of %q must be a list.", field, task)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "field_not_list", parameters, "The %q field of %q must be a list.", field, task)
 }
 
 report_field_not_dictionary :: proc(report: ^Report, path: string, task: string, field: string) {
-	problem(report, path, "field_not_dictionary", {"task" = task, "field" = field}, "The %q field of %q must be a dictionary.", field, task)
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "field_not_dictionary", parameters, "The %q field of %q must be a dictionary.", field, task)
 }
 
 report_field_not_choice :: proc(report: ^Report, path: string, task: string, field: string, given: string, choices: []string) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	parameters["given"] = given
+	parameters["choices"] = quoted_choices(choices)
 	problem(
 		report,
 		path,
 		"field_not_choice",
-		{"task" = task, "field" = field, "given" = given, "choices" = quoted_choices(choices)},
+		parameters,
 		"The %q field of %q must be one of %s, not %q.",
 		field,
 		task,
@@ -89,11 +120,17 @@ report_must_produce :: proc(
 	child: string,
 	actual: Produced,
 ) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	parameters["expected"] = type_phrase(expected)
+	parameters["child"] = child
+	parameters["actual"] = produced_phrase(actual)
 	problem(
 		report,
 		path,
 		"must_produce",
-		{"task" = task, "field" = field, "expected" = type_phrase(expected), "child" = child, "actual" = produced_phrase(actual)},
+		parameters,
 		"The %q field of %q must produce %s, but %q produces %s.",
 		field,
 		task,
@@ -112,11 +149,17 @@ report_element_must_produce :: proc(
 	child: string,
 	actual: Produced,
 ) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	parameters["expected"] = type_phrase(expected)
+	parameters["child"] = child
+	parameters["actual"] = produced_phrase(actual)
 	problem(
 		report,
 		path,
 		"element_must_produce",
-		{"task" = task, "field" = field, "expected" = type_phrase(expected), "child" = child, "actual" = produced_phrase(actual)},
+		parameters,
 		"Every %q element of %q must produce %s, but this %q produces %s.",
 		field,
 		task,
@@ -135,11 +178,17 @@ report_entry_must_produce :: proc(
 	child: string,
 	actual: Produced,
 ) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	parameters["expected"] = type_phrase(expected)
+	parameters["child"] = child
+	parameters["actual"] = produced_phrase(actual)
 	problem(
 		report,
 		path,
 		"entry_must_produce",
-		{"task" = task, "field" = field, "expected" = type_phrase(expected), "child" = child, "actual" = produced_phrase(actual)},
+		parameters,
 		"Every %q entry of %q must produce %s, but this %q produces %s.",
 		field,
 		task,
@@ -150,11 +199,15 @@ report_entry_must_produce :: proc(
 }
 
 report_invalid_pattern :: proc(report: ^Report, path: string, task: string, field: string, pattern: string) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	parameters["pattern"] = pattern
 	problem(
 		report,
 		path,
 		"invalid_pattern",
-		{"task" = task, "field" = field, "pattern" = pattern},
+		parameters,
 		"The %q field of %q is not a valid regular expression: %q.",
 		field,
 		task,
@@ -163,11 +216,15 @@ report_invalid_pattern :: proc(report: ^Report, path: string, task: string, fiel
 }
 
 report_not_measurable :: proc(report: ^Report, path: string, task: string, field: string, actual: engine.Type) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	parameters["actual"] = type_phrase(actual)
 	problem(
 		report,
 		path,
 		"not_measurable",
-		{"task" = task, "field" = field, "actual" = type_phrase(actual)},
+		parameters,
 		"The %q field of %q must produce text, a list, or a dictionary, but this produces %s.",
 		field,
 		task,
@@ -176,22 +233,27 @@ report_not_measurable :: proc(report: ^Report, path: string, task: string, field
 }
 
 report_collapse_failure :: proc(report: ^Report, error: engine.Run_Error) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["error"] = fmt.tprintf("%v", error)
 	problem(
 		report,
 		"$",
 		"collapse_failure",
-		{"error" = fmt.tprintf("%v", error)},
+		parameters,
 		"A pure branch of this schema always fails when run (%v); a branch that deterministically fails should never ship.",
 		error,
 	)
 }
 
 report_reserved_key :: proc(report: ^Report, path: string, task: string, key: string) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["key"] = key
 	problem(
 		report,
 		path,
 		"reserved_key",
-		{"task" = task, "key" = key},
+		parameters,
 		"The key %q of %q is reserved: keys beginning with \"$\" belong to the engine.",
 		key,
 		task,
@@ -200,16 +262,16 @@ report_reserved_key :: proc(report: ^Report, path: string, task: string, key: st
 
 // --- shared phrasing ---
 
-// Takes ownership of parameters: it clones every entry into the report's
-// allocator and deletes the map the caller passed in, so a report_*
-// constructor building a one-off literal doesn't have to free it separately.
+// Does NOT take ownership of parameters: it only clones entries out of it
+// into report.allocator. The caller keeps the map — every report_*
+// constructor above builds its parameters on context.temp_allocator, so
+// none of them need an explicit delete either.
 @(private)
 problem :: proc(report: ^Report, path: string, rule: string, parameters: map[string]string, format: string, arguments: ..any) {
 	cloned_parameters := make(map[string]string, allocator = report.allocator)
 	for name, value in parameters {
 		cloned_parameters[strings.clone(name, report.allocator)] = strings.clone(value, report.allocator)
 	}
-	delete(parameters)
 	append(
 		&report.problems,
 		Problem{

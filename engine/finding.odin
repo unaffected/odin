@@ -15,36 +15,46 @@ Finding :: struct {
 	parameters: map[string]Value, // template parameters, e.g. {"min": 8}
 }
 
-// Appends a finding to the engine's bag, deep-cloning path and parameters so
-// they outlive the call that produced them (typically resolved values living
-// in context.temp_allocator). The clone — and the bag's own storage — uses
-// context.allocator as it stands at the moment of the call. Every append_finding
-// call for a given Engine is expected to run under the same allocator (an
-// Odin dynamic array already allocates lazily against context.allocator on
-// its first append, so this falls out of that default rather than requiring
-// a dedicated allocator field on Engine).
+// Appends a finding to the engine's bag, deep-cloning path, rule, and
+// parameters into engine.findings_allocator (see that field's doc comment
+// on Engine for how it gets pinned) so the finding outlives the call that
+// produced it — typically resolved values living in context.temp_allocator.
 //
-// Takes ownership of parameters: it clones every entry into the bag and
-// deletes the map the caller passed in, so a caller building a one-off
-// literal for this call (as tests do) doesn't have to free it separately.
+// Does NOT take ownership of parameters: it only clones entries out of it.
+// The caller keeps the map and is responsible for it — build it on
+// context.temp_allocator (or delete it yourself); this call never frees it.
 append_finding :: proc(engine: ^Engine, path: string, rule: string, negated: bool, parameters: map[string]Value) {
-	cloned_parameters := make(map[string]Value, len(parameters))
-	for name, value in parameters {
-		cloned_parameters[strings.clone(name)] = clone_value(value)
+	if engine.findings_allocator.procedure == nil {
+		engine.findings_allocator = context.allocator
 	}
-	delete(parameters)
-	append(&engine.findings, Finding{path = strings.clone(path), rule = strings.clone(rule), negated = negated, parameters = cloned_parameters})
+	if engine.findings == nil {
+		engine.findings = make([dynamic]Finding, 0, engine.findings_allocator)
+	}
+	cloned_parameters := make(map[string]Value, allocator = engine.findings_allocator)
+	for name, value in parameters {
+		cloned_parameters[strings.clone(name, engine.findings_allocator)] = clone_value(value, engine.findings_allocator)
+	}
+	append(
+		&engine.findings,
+		Finding{
+			path = strings.clone(path, engine.findings_allocator),
+			rule = strings.clone(rule, engine.findings_allocator),
+			negated = negated,
+			parameters = cloned_parameters,
+		},
+	)
 }
 
-// Frees every finding in the bag and empties it. Safe on an empty or
-// never-appended-to (nil) bag.
+// Frees every finding in the bag — using engine.findings_allocator, the
+// same pinned allocator append_finding cloned into — and empties it. Safe
+// on an empty or never-appended-to (nil) bag.
 destroy_findings :: proc(engine: ^Engine) {
 	for finding in engine.findings {
-		delete(finding.path)
-		delete(finding.rule)
+		delete(finding.path, engine.findings_allocator)
+		delete(finding.rule, engine.findings_allocator)
 		for name, value in finding.parameters {
-			delete(name)
-			destroy_value(value)
+			delete(name, engine.findings_allocator)
+			destroy_value(value, engine.findings_allocator)
 		}
 		delete(finding.parameters)
 	}
