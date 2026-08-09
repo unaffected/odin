@@ -17,7 +17,7 @@ package machine
 import "core:strings"
 
 MAGIC :: [4]u8{'R', 'T', 'H', 'L'}
-FORMAT_VERSION: u16 : 2
+FORMAT_VERSION: u16 : 3
 
 @(private)
 NODE_ENCODED_SIZE :: 21

@@ -327,3 +327,17 @@ a_failed_guard_records_its_message_on_the_machine :: proc(test: ^testing.T) {
 	testing.expect_value(test, run_error, machine.Run_Error.Guard_Failed)
 	testing.expect_value(test, running_machine.failed_guard_message, "health must stay positive")
 }
+
+@(test)
+format_version_is_three :: proc(test: ^testing.T) {
+	testing.expect_value(test, machine.FORMAT_VERSION, u16(3))
+}
+
+@(test)
+typecheck_rejects_unregistered_kind :: proc(test: ^testing.T) {
+	nodes := make([]machine.Node, 1)
+	nodes[0] = {kind = .Reduce} // no runtime registered yet
+	program := machine.Program{root = 0, nodes = nodes, children = make([]u32, 0), strings = make([]string, 0)}
+	defer machine.destroy(&program)
+	testing.expect_value(test, machine.typecheck(program), machine.Load_Error.Invalid_Kind)
+}

@@ -22,6 +22,9 @@ Component_Runtime :: struct {
 	// verify checks the value resolve actually produced against the output
 	// the component declares. The machine runs it after every resolution.
 	verify:    proc(machine: ^Machine, node: Node, result: Value) -> Run_Error,
+	// pure marks a component the collapse pass may pre-calculate at compile
+	// time: same inputs, same output, no host, no context.
+	pure:      bool,
 }
 
 catalog: [Kind]Component_Runtime

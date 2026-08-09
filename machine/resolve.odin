@@ -15,6 +15,9 @@ Run_Error :: enum {
 	Invalid_Range,
 	Effect_Failed,
 	Guard_Failed,
+	Missing_Context, // a context component ran on a machine with no run context
+	Reserved_Key, // context_set on a "$"-prefixed key
+	Parse_Failed, // json_parse on unparseable text, with no fallback
 }
 
 resolve :: proc(machine: ^Machine, index: u32) -> (result: Value, error: Run_Error) {

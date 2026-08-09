@@ -58,6 +58,18 @@ Kind :: enum u8 {
 	Matches,
 	Length,
 	Guard,
+	Context_Get,
+	Context_Set,
+	Context_Exists,
+	Context_Type,
+	Reduce,
+	Get,
+	Replace,
+	Request_Send,
+	Header_Get,
+	Header_Set,
+	Json_Parse,
+	Json_Print,
 }
 
 // One compiled component. The meaning of a/b/c depends on kind:
@@ -81,6 +93,17 @@ Kind :: enum u8 {
 //   Matches                          a = value node, b = pattern string index
 //   Length                           a = the measured node
 //   Guard                            a = condition node, b = message string index
+//   Context_Get                      a = key node, b = fallback node (NIL_INDEX if absent)
+//   Context_Set                      a = key node, b = value node
+//   Context_Exists/Context_Type      a = key node
+//   Reduce                           a = list node, b = initial node, c = callback node
+//   Get                              a = value node, b = path node, c = fallback node (NIL_INDEX if absent)
+//   Replace                          a = text, b = match, c = replacement (operand nodes); value = 1 replaces all
+//   Request_Send                     a = request node
+//   Header_Get                       a = message node, b = name node, c = fallback node (NIL_INDEX if absent)
+//   Header_Set                       a = message node, b = name node, c = value node
+//   Json_Parse                       a = text node, b = fallback node (NIL_INDEX if absent)
+//   Json_Print                       a = the printed node
 //   All/Some/None/Sequence           a = child pool offset, b = child count
 //   Log                              a = message string index, b = level
 //   Conditional                      a = condition, b = on_pass, c = on_fail (NIL_INDEX if absent)
@@ -89,6 +112,78 @@ Node :: struct {
 	kind:    Kind,
 	a, b, c: u32,
 	value:   f64,
+}
+
+// Which of a/b/c a node uses as child-node references, per kind — the
+// collapse pass and any future tooling walk programs through this table
+// instead of re-deriving the a/b/c comment above.
+Reference_Layout :: enum u8 {
+	Leaf, // no node references (literals; string/log/boolean use a/b as data)
+	One, // a = node (b/c data or unused)
+	Two, // a, b = nodes
+	Three, // a, b, c = nodes
+	One_Optional, // a = node, b = optional node (NIL_INDEX when absent)
+	Two_Optional, // a, b = nodes, c = optional node (NIL_INDEX when absent)
+	Pool, // a = child pool offset, b = count
+	Pair_Pool, // a = child pool offset, b = entry count (the pool holds 2*b indices)
+}
+
+reference_layouts := [Kind]Reference_Layout {
+	.Invalid          = .Leaf,
+	.Noop             = .Leaf,
+	.Null             = .Leaf,
+	.Boolean          = .Leaf,
+	.Number           = .Leaf,
+	.String           = .Leaf,
+	.Array            = .Pool,
+	.Object           = .Pair_Pool,
+	.Sum              = .Two,
+	.Product          = .Two,
+	.Quotient         = .Two,
+	.Remainder        = .Two,
+	.Equals           = .Two,
+	.Greater          = .Two,
+	.All              = .Pool,
+	.Some             = .Pool,
+	.None             = .Pool,
+	.Log              = .Leaf,
+	.Sequence         = .Pool,
+	.Conditional      = .Two_Optional,
+	.Random           = .Two,
+	.Greater_Or_Equal = .Two,
+	.Less             = .Two,
+	.Less_Or_Equal    = .Two,
+	.Between          = .Three,
+	.Between_Or_Equal = .Three,
+	.Is_Null          = .One,
+	.Is_Boolean       = .One,
+	.Is_Number        = .One,
+	.Is_String        = .One,
+	.Is_Array         = .One,
+	.Is_Object        = .One,
+	.Is_Any           = .One,
+	.Positive         = .One,
+	.Negative         = .One,
+	.Integer          = .One,
+	.Divisible        = .Two,
+	.Contains         = .Two,
+	.Starts_With      = .Two,
+	.Ends_With        = .Two,
+	.Matches          = .One, // b = pattern string index (data)
+	.Length           = .One,
+	.Guard            = .One, // b = message string index (data)
+	.Context_Get      = .One_Optional,
+	.Context_Set      = .Two,
+	.Context_Exists   = .One,
+	.Context_Type     = .One,
+	.Reduce           = .Three,
+	.Get              = .Two_Optional,
+	.Replace          = .Three,
+	.Request_Send     = .One,
+	.Header_Get       = .Two_Optional,
+	.Header_Set       = .Three,
+	.Json_Parse       = .One_Optional,
+	.Json_Print       = .One,
 }
 
 Program :: struct {
