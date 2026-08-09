@@ -7,11 +7,11 @@ package tests
 import "core:mem"
 import "core:testing"
 
-import "../components"
+import "../tasks"
 import "../engine"
 
-// Importing components registers the catalogs; nothing here calls it.
-_ :: components
+// Importing tasks registers the catalogs; nothing here calls it.
+_ :: tasks
 
 @(test)
 context_stores_deep_copies :: proc(test: ^testing.T) {

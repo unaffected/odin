@@ -2,7 +2,7 @@ package engine
 
 // The run Context: shared, mutable, string-keyed state a program — or a
 // middleware pipeline of programs — reads and writes through the context
-// components. run_program gives every run a fresh context and destroys it
+// tasks. run_program gives every run a fresh context and destroys it
 // afterward; a pipeline owner instead creates one Context, seeds it, runs
 // several programs against it, and destroys it once at the end.
 //
@@ -47,11 +47,11 @@ store :: proc(run_context: ^Context, key: string, value: Value) {
 	run_context.entries[strings.clone(key, run_context.allocator)] = clone_value(value, run_context.allocator)
 }
 
-// One callback invocation's named parameters. The component that pushes a
+// One callback invocation's named parameters. The task that pushes a
 // frame decides what it contains — reduce names accumulator/element/index;
 // a future map or filter names whatever it needs — and the engine never
 // knows any name but "parent", which hops one frame outward. Entries are
-// temp-allocated by the pushing component and popped on the way out, so
+// temp-allocated by the pushing task and popped on the way out, so
 // nesting stacks and no path leaks a frame.
 Frame_Entry :: struct {
 	name:  string,

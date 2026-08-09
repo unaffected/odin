@@ -1,9 +1,9 @@
 package engine
 
 // Resolution. The engine walks a typechecked program by node index and
-// resolves it to a Value, then verifies each component's output before
+// resolves it to a Value, then verifies each task's output before
 // handing it to the parent. No proc here panics: every failure path returns
-// a Run_Error, and every impure component goes through the Host so effects
+// a Run_Error, and every impure task goes through the Host so effects
 // stay auditable and mockable.
 
 Run_Error :: enum {
@@ -14,10 +14,12 @@ Run_Error :: enum {
 	Division_By_Zero,
 	Invalid_Range,
 	Effect_Failed,
+	Missing_Capability, // an impure task ran on a host with a nil proc (or ok = false) for the capability it needs
 	Guard_Failed,
-	Missing_Context, // a context component ran on an engine with no run context
+	Missing_Context, // a context task ran on an engine with no run context
 	Reserved_Key, // context_set on a "$"-prefixed key
 	Parse_Failed, // json_parse on unparseable text, with no fallback
+	Verification_Failed, // value.verify: the value did not match its schema (see the findings)
 }
 
 resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error) {
@@ -30,15 +32,27 @@ resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error
 	}
 	runtime_rules := catalog[node.kind]
 	if runtime_rules.resolve == nil || runtime_rules.verify == nil {
-		// .Invalid, or a kind no component has registered for.
+		// .Invalid, or a kind no task has registered for.
 		return nil, .Invalid_Node
 	}
-	result = runtime_rules.resolve(engine, node) or_return
-	runtime_rules.verify(engine, node, result) or_return
+	result, error = runtime_rules.resolve(engine, node)
+	if error != .None {
+		if engine.failed_node == NO_FAILED_NODE {
+			engine.failed_node = index
+		}
+		return nil, error
+	}
+	verify_error := runtime_rules.verify(engine, node, result)
+	if verify_error != .None {
+		if engine.failed_node == NO_FAILED_NODE {
+			engine.failed_node = index
+		}
+		return nil, verify_error
+	}
 	return result, .None
 }
 
-// --- shared helpers for component resolve procs ---
+// --- shared helpers for task resolve procs ---
 
 // The node's operand slice, bounds-checked against the pool.
 operands :: proc(engine: ^Engine, node: Node) -> (pool_slice: []u32, error: Run_Error) {

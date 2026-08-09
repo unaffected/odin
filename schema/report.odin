@@ -8,8 +8,10 @@ package schema
 import "base:runtime"
 
 Problem :: struct {
-	path:    string, // `$.steps[1].condition`
-	message: string, // one complete sentence, written in messages.odin
+	path:       string,            // `$.steps[1].condition`
+	rule:       string,            // rule id, machine-readable ("unknown_field", "missing_field", ...)
+	parameters: map[string]string, // author-time parameters are all text
+	message:    string,            // one complete sentence, written in messages.odin
 }
 
 Report :: struct {
@@ -28,6 +30,12 @@ is_clean :: proc(report: Report) -> bool {
 destroy_report :: proc(report: ^Report) {
 	for problem in report.problems {
 		delete(problem.path, report.allocator)
+		delete(problem.rule, report.allocator)
+		for name, value in problem.parameters {
+			delete(name, report.allocator)
+			delete(value, report.allocator)
+		}
+		delete(problem.parameters)
 		delete(problem.message, report.allocator)
 	}
 	delete(report.problems)

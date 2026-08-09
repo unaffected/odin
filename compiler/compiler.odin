@@ -2,7 +2,7 @@ package compiler
 
 // The compiler turns schemas (authored JSON) into programs (the binary
 // artifact the engine runs) in three passes. Pass one — validate — checks
-// the whole tree against each component's Schema and collects every
+// the whole tree against each task's Schema and collects every
 // problem into a Report, never just the first. Pass two — emit — runs only
 // on a clean report, building nodes from JSON that is known to be valid, so
 // it cannot fail. Pass three — collapse — pre-calculates pure branches into
@@ -13,25 +13,27 @@ package compiler
 // encodes the builder's pools and loads the result, so what tests run is
 // byte-for-byte what ships, and destroy works the same on every program.
 //
-// Importing the components package here is what registers every component's
+// Importing the tasks package here is what registers every task's
 // catalogs before main runs — so the CLI and tests are covered transitively.
 
 import "core:encoding/json"
+import "core:strings"
 
-import "../components"
 import "../engine"
 import "../schema"
+import "../tasks"
 
-// Force the components package to link even though nothing here calls it
+// Force the tasks package to link even though nothing here calls it
 // directly: its @(init) registration is the point.
-_ :: components
+_ :: tasks
 
 Report :: schema.Report
 Problem :: schema.Problem
+Provenance :: schema.Provenance
 is_clean :: schema.is_clean
 destroy_report :: schema.destroy_report
 
-compile :: proc(source: []byte, allocator := context.allocator) -> (program: engine.Program, report: Report, ok: bool) {
+compile :: proc(source: []byte, allocator := context.allocator, provenance: ^[dynamic]schema.Provenance = nil) -> (program: engine.Program, report: Report, ok: bool) {
 	report = schema.make_report(allocator)
 
 	document, parse_error := json.parse(source, json.DEFAULT_SPECIFICATION, false, context.temp_allocator)
@@ -47,6 +49,10 @@ compile :: proc(source: []byte, allocator := context.allocator) -> (program: eng
 
 	builder := schema.make_builder(allocator)
 	defer schema.destroy_builder(&builder)
+	builder.record = provenance != nil
+	if builder.record {
+		builder.provenance = make([dynamic]schema.Provenance, allocator)
+	}
 	root := schema.emit(&builder, document)
 	root = schema.collapse(&builder, root, &report)
 
@@ -73,6 +79,15 @@ compile :: proc(source: []byte, allocator := context.allocator) -> (program: eng
 	load_error: engine.Load_Error
 	program, load_error = engine.load(binary, allocator)
 	assert(load_error == .None, "compiler encoded an unloadable program")
+
+	if provenance != nil {
+		for entry in builder.provenance {
+			append(provenance, schema.Provenance{
+				task = strings.clone(entry.task, allocator),
+				path = strings.clone(entry.path, allocator),
+			})
+		}
+	}
 
 	return program, report, true
 }

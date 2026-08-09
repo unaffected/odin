@@ -1,7 +1,7 @@
 package tests
 
-// The workflow-component suite: dynamic .Any assignability, the context
-// components, get, replace, reduce, and the codec components. Every test
+// The workflow-task suite: dynamic .Any assignability, the context
+// tasks, get, replace, reduce, and the codec tasks. Every test
 // runs the full production pipeline: compile schema -> encode -> load
 // binary -> run.
 
@@ -80,12 +80,12 @@ any_actual_feeds_typed_input :: proc(test: ^testing.T) {
 	// A conditional whose branches disagree outputs .Any; sum must accept it
 	// at author time and load time, and the value re-checks at run time.
 	value, run_error := run_source(test, `{
-		"type": "sum",
-		"left": {"type": "conditional",
-			"condition": {"type": "toggle", "value": true},
-			"on_pass": {"type": "number", "value": 2},
-			"on_fail": {"type": "text", "value": "x"}},
-		"right": {"type": "number", "value": 3}
+		"type": "number.sum",
+		"left": {"type": "flow.conditional",
+			"condition": {"type": "value.toggle", "value": true},
+			"on_pass": {"type": "value.number", "value": 2},
+			"on_fail": {"type": "value.text", "value": "x"}},
+		"right": {"type": "value.number", "value": 3}
 	}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 5)
@@ -97,25 +97,25 @@ any_actual_still_fails_at_run_time_when_wrong :: proc(test: ^testing.T) {
 	// and then the run-time operand check catches it. (A static wrong value
 	// is caught earlier, by the collapse pass.)
 	_, run_error := run_source(test, `{
-		"type": "sum",
-		"left": {"type": "context_get",
-			"key": {"type": "text", "value": "missing"},
-			"fallback": {"type": "text", "value": "x"}},
-		"right": {"type": "number", "value": 3}
+		"type": "number.sum",
+		"left": {"type": "context.get",
+			"key": {"type": "value.text", "value": "missing"},
+			"fallback": {"type": "value.text", "value": "x"}},
+		"right": {"type": "value.number", "value": 3}
 	}`)
 	testing.expect_value(test, run_error, engine.Run_Error.Type_Mismatch)
 }
 
-// --- context components ---
+// --- context tasks ---
 
 @(test)
 context_set_then_get_round_trips :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "sequence", "steps": [
-			{"type": "context_set",
-				"key": {"type": "text", "value": "greeting"},
-				"value": {"type": "text", "value": "hello"}},
-			{"type": "context_get", "key": {"type": "text", "value": "greeting"}}
+		"type": "flow.sequence", "steps": [
+			{"type": "context.set",
+				"key": {"type": "value.text", "value": "greeting"},
+				"value": {"type": "value.text", "value": "hello"}},
+			{"type": "context.get", "key": {"type": "value.text", "value": "greeting"}}
 		]}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "hello")
@@ -124,14 +124,14 @@ context_set_then_get_round_trips :: proc(test: ^testing.T) {
 @(test)
 context_get_missing_key_resolves_fallback_then_null :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "context_get",
-		"key": {"type": "text", "value": "absent"},
-		"fallback": {"type": "number", "value": 7}}`)
+		"type": "context.get",
+		"key": {"type": "value.text", "value": "absent"},
+		"fallback": {"type": "value.number", "value": 7}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 7)
 
 	bare, bare_error := run_source(test, `{
-		"type": "context_get", "key": {"type": "text", "value": "absent"}}`)
+		"type": "context.get", "key": {"type": "value.text", "value": "absent"}}`)
 	testing.expect_value(test, bare_error, engine.Run_Error.None)
 	testing.expect(test, bare == nil, "a missing key without fallback is null")
 }
@@ -139,9 +139,9 @@ context_get_missing_key_resolves_fallback_then_null :: proc(test: ^testing.T) {
 @(test)
 context_set_rejects_static_reserved_key :: proc(test: ^testing.T) {
 	expect_problem(test, `{
-		"type": "context_set",
-		"key": {"type": "text", "value": "$callback.element"},
-		"value": {"type": "number", "value": 1}}`, "reserved")
+		"type": "context.set",
+		"key": {"type": "value.text", "value": "$callback.element"},
+		"value": {"type": "value.number", "value": 1}}`, "reserved")
 }
 
 @(test)
@@ -149,34 +149,34 @@ context_set_rejects_computed_reserved_key_at_run_time :: proc(test: ^testing.T) 
 	// The key is computed (a conditional), so validation cannot see it;
 	// the engine catches it while running.
 	_, run_error := run_source(test, `{
-		"type": "context_set",
-		"key": {"type": "conditional",
-			"condition": {"type": "toggle", "value": true},
-			"on_pass": {"type": "text", "value": "$sneaky"},
-			"on_fail": {"type": "text", "value": "fine"}},
-		"value": {"type": "number", "value": 1}}`)
+		"type": "context.set",
+		"key": {"type": "flow.conditional",
+			"condition": {"type": "value.toggle", "value": true},
+			"on_pass": {"type": "value.text", "value": "$sneaky"},
+			"on_fail": {"type": "value.text", "value": "fine"}},
+		"value": {"type": "value.number", "value": 1}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.Reserved_Key)
 }
 
 @(test)
 context_exists_and_type_answer :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "sequence", "steps": [
-			{"type": "context_set",
-				"key": {"type": "text", "value": "count"},
-				"value": {"type": "number", "value": 3}},
-			{"type": "context_type", "key": {"type": "text", "value": "count"}}
+		"type": "flow.sequence", "steps": [
+			{"type": "context.set",
+				"key": {"type": "value.text", "value": "count"},
+				"value": {"type": "value.number", "value": 3}},
+			{"type": "context.type", "key": {"type": "value.text", "value": "count"}}
 		]}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "number")
 
 	missing, missing_error := run_source(test, `{
-		"type": "context_type", "key": {"type": "text", "value": "absent"}}`)
+		"type": "context.type", "key": {"type": "value.text", "value": "absent"}}`)
 	testing.expect_value(test, missing_error, engine.Run_Error.None)
 	testing.expect_value(test, missing.(string), "missing")
 
 	absent, absent_error := run_source(test, `{
-		"type": "context_exists", "key": {"type": "text", "value": "absent"}}`)
+		"type": "context.exists", "key": {"type": "value.text", "value": "absent"}}`)
 	testing.expect_value(test, absent_error, engine.Run_Error.None)
 	testing.expect_value(test, absent.(bool), false)
 }
@@ -186,13 +186,13 @@ context_exists_and_type_answer :: proc(test: ^testing.T) {
 @(test)
 get_walks_objects_and_arrays :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "get",
-		"value": {"type": "dictionary", "entries": {
-			"items": {"type": "list", "items": [
-				{"type": "number", "value": 10},
-				{"type": "dictionary", "entries": {"name": {"type": "text", "value": "found"}}}
+		"type": "value.get",
+		"value": {"type": "value.dictionary", "entries": {
+			"items": {"type": "value.list", "items": [
+				{"type": "value.number", "value": 10},
+				{"type": "value.dictionary", "entries": {"name": {"type": "value.text", "value": "found"}}}
 			]}}},
-		"path": {"type": "text", "value": "items.1.name"}}`)
+		"path": {"type": "value.text", "value": "items.1.name"}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "found")
 }
@@ -200,17 +200,17 @@ get_walks_objects_and_arrays :: proc(test: ^testing.T) {
 @(test)
 get_misses_resolve_fallback_then_null :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "get",
-		"value": {"type": "dictionary", "entries": {"present": {"type": "number", "value": 1}}},
-		"path": {"type": "text", "value": "absent.deeper"},
-		"fallback": {"type": "text", "value": "safe"}}`)
+		"type": "value.get",
+		"value": {"type": "value.dictionary", "entries": {"present": {"type": "value.number", "value": 1}}},
+		"path": {"type": "value.text", "value": "absent.deeper"},
+		"fallback": {"type": "value.text", "value": "safe"}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "safe")
 
 	bare, bare_error := run_source(test, `{
-		"type": "get",
-		"value": {"type": "number", "value": 5},
-		"path": {"type": "text", "value": "anything"}}`)
+		"type": "value.get",
+		"value": {"type": "value.number", "value": 5},
+		"path": {"type": "value.text", "value": "anything"}}`)
 	testing.expect_value(test, bare_error, engine.Run_Error.None)
 	testing.expect(test, bare == nil, "a miss without fallback is null")
 }
@@ -218,9 +218,9 @@ get_misses_resolve_fallback_then_null :: proc(test: ^testing.T) {
 @(test)
 get_accepts_segment_arrays_for_dotted_keys :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "get",
-		"value": {"type": "dictionary", "entries": {"weird.key": {"type": "number", "value": 9}}},
-		"path": {"type": "list", "items": [{"type": "text", "value": "weird.key"}]}}`)
+		"type": "value.get",
+		"value": {"type": "value.dictionary", "entries": {"weird.key": {"type": "value.number", "value": 9}}},
+		"path": {"type": "value.list", "items": [{"type": "value.text", "value": "weird.key"}]}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 9)
 }
@@ -230,10 +230,10 @@ get_accepts_segment_arrays_for_dotted_keys :: proc(test: ^testing.T) {
 @(test)
 replace_first_occurrence_by_default :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "replace",
-		"text": {"type": "text", "value": "a-a-a"},
-		"match": {"type": "text", "value": "a"},
-		"replacement": {"type": "text", "value": "b"}}`)
+		"type": "text.replace",
+		"text": {"type": "value.text", "value": "a-a-a"},
+		"match": {"type": "value.text", "value": "a"},
+		"replacement": {"type": "value.text", "value": "b"}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "b-a-a")
 }
@@ -241,10 +241,10 @@ replace_first_occurrence_by_default :: proc(test: ^testing.T) {
 @(test)
 replace_every_occurrence_with_all :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "replace",
-		"text": {"type": "text", "value": "a-a-a"},
-		"match": {"type": "text", "value": "a"},
-		"replacement": {"type": "text", "value": "b"},
+		"type": "text.replace",
+		"text": {"type": "value.text", "value": "a-a-a"},
+		"match": {"type": "value.text", "value": "a"},
+		"replacement": {"type": "value.text", "value": "b"},
 		"all": true}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "b-b-b")
@@ -253,10 +253,10 @@ replace_every_occurrence_with_all :: proc(test: ^testing.T) {
 @(test)
 replace_builds_urls :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "replace",
-		"text": {"type": "text", "value": "https://api.github.com/users/{user}/events"},
-		"match": {"type": "text", "value": "{user}"},
-		"replacement": {"type": "text", "value": "cklmercer"}}`)
+		"type": "text.replace",
+		"text": {"type": "value.text", "value": "https://api.github.com/users/{user}/events"},
+		"match": {"type": "value.text", "value": "{user}"},
+		"replacement": {"type": "value.text", "value": "cklmercer"}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "https://api.github.com/users/cklmercer/events")
 }
@@ -266,15 +266,15 @@ replace_builds_urls :: proc(test: ^testing.T) {
 @(test)
 reduce_sums_a_list :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "reduce",
-		"list": {"type": "list", "items": [
-			{"type": "number", "value": 1},
-			{"type": "number", "value": 2},
-			{"type": "number", "value": 3}]},
-		"initial": {"type": "number", "value": 0},
-		"callback": {"type": "sum",
-			"left": {"type": "context_get", "key": {"type": "text", "value": "$callback.accumulator"}},
-			"right": {"type": "context_get", "key": {"type": "text", "value": "$callback.element"}}}}`)
+		"type": "list.reduce",
+		"list": {"type": "value.list", "items": [
+			{"type": "value.number", "value": 1},
+			{"type": "value.number", "value": 2},
+			{"type": "value.number", "value": 3}]},
+		"initial": {"type": "value.number", "value": 0},
+		"callback": {"type": "number.sum",
+			"left": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.accumulator"}},
+			"right": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.element"}}}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 6)
 }
@@ -284,21 +284,21 @@ reduce_nested_callbacks_reach_parents_without_polluting :: proc(test: ^testing.T
 	// Outer elements 10 and 20; inner elements 1 and 2. Every inner step adds
 	// parent.element + element, so: (10+1) + (10+2) + (20+1) + (20+2) = 66.
 	value, run_error := run_source(test, `{
-		"type": "reduce",
-		"list": {"type": "list", "items": [
-			{"type": "number", "value": 10},
-			{"type": "number", "value": 20}]},
-		"initial": {"type": "number", "value": 0},
-		"callback": {"type": "reduce",
-			"list": {"type": "list", "items": [
-				{"type": "number", "value": 1},
-				{"type": "number", "value": 2}]},
-			"initial": {"type": "context_get", "key": {"type": "text", "value": "$callback.accumulator"}},
-			"callback": {"type": "sum",
-				"left": {"type": "context_get", "key": {"type": "text", "value": "$callback.accumulator"}},
-				"right": {"type": "sum",
-					"left": {"type": "context_get", "key": {"type": "text", "value": "$callback.parent.element"}},
-					"right": {"type": "context_get", "key": {"type": "text", "value": "$callback.element"}}}}}}`)
+		"type": "list.reduce",
+		"list": {"type": "value.list", "items": [
+			{"type": "value.number", "value": 10},
+			{"type": "value.number", "value": 20}]},
+		"initial": {"type": "value.number", "value": 0},
+		"callback": {"type": "list.reduce",
+			"list": {"type": "value.list", "items": [
+				{"type": "value.number", "value": 1},
+				{"type": "value.number", "value": 2}]},
+			"initial": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.accumulator"}},
+			"callback": {"type": "number.sum",
+				"left": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.accumulator"}},
+				"right": {"type": "number.sum",
+					"left": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.parent.element"}},
+					"right": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.element"}}}}}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 66)
 }
@@ -307,15 +307,15 @@ reduce_nested_callbacks_reach_parents_without_polluting :: proc(test: ^testing.T
 reduce_exposes_index :: proc(test: ^testing.T) {
 	// Sum of indices over three elements: 0 + 1 + 2 = 3.
 	value, run_error := run_source(test, `{
-		"type": "reduce",
-		"list": {"type": "list", "items": [
-			{"type": "text", "value": "a"},
-			{"type": "text", "value": "b"},
-			{"type": "text", "value": "c"}]},
-		"initial": {"type": "number", "value": 0},
-		"callback": {"type": "sum",
-			"left": {"type": "context_get", "key": {"type": "text", "value": "$callback.accumulator"}},
-			"right": {"type": "context_get", "key": {"type": "text", "value": "$callback.index"}}}}`)
+		"type": "list.reduce",
+		"list": {"type": "value.list", "items": [
+			{"type": "value.text", "value": "a"},
+			{"type": "value.text", "value": "b"},
+			{"type": "value.text", "value": "c"}]},
+		"initial": {"type": "value.number", "value": 0},
+		"callback": {"type": "number.sum",
+			"left": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.accumulator"}},
+			"right": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.index"}}}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 3)
 }
@@ -323,10 +323,10 @@ reduce_exposes_index :: proc(test: ^testing.T) {
 @(test)
 reduce_rejects_a_non_array_list :: proc(test: ^testing.T) {
 	_, run_error := run_source(test, `{
-		"type": "reduce",
-		"list": {"type": "context_get", "key": {"type": "text", "value": "absent"}},
-		"initial": {"type": "number", "value": 0},
-		"callback": {"type": "context_get", "key": {"type": "text", "value": "$callback.accumulator"}}}`)
+		"type": "list.reduce",
+		"list": {"type": "context.get", "key": {"type": "value.text", "value": "absent"}},
+		"initial": {"type": "value.number", "value": 0},
+		"callback": {"type": "context.get", "key": {"type": "value.text", "value": "$callback.accumulator"}}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.Type_Mismatch)
 }
 
@@ -335,10 +335,10 @@ reduce_rejects_a_non_array_list :: proc(test: ^testing.T) {
 @(test)
 json_parse_reads_structured_text :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "get",
-		"value": {"type": "json_parse",
-			"text": {"type": "text", "value": "{\"items\": [{\"kind\": \"PushEvent\"}]}"}},
-		"path": {"type": "text", "value": "items.0.kind"}}`)
+		"type": "value.get",
+		"value": {"type": "codec.json_parse",
+			"text": {"type": "value.text", "value": "{\"items\": [{\"kind\": \"PushEvent\"}]}"}},
+		"path": {"type": "value.text", "value": "items.0.kind"}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "PushEvent")
 }
@@ -347,18 +347,18 @@ json_parse_reads_structured_text :: proc(test: ^testing.T) {
 json_parse_failure_resolves_fallback_then_errors :: proc(test: ^testing.T) {
 	// The broken text arrives dynamically — a static one is caught at
 	// compile time by the collapse pass.
-	BROKEN_TEXT :: `{"type": "context_get",
-		"key": {"type": "text", "value": "missing"},
-		"fallback": {"type": "text", "value": "not json at all {"}}`
+	BROKEN_TEXT :: `{"type": "context.get",
+		"key": {"type": "value.text", "value": "missing"},
+		"fallback": {"type": "value.text", "value": "not json at all {"}}`
 	value, run_error := run_source(test, `{
-		"type": "json_parse",
+		"type": "codec.json_parse",
 		"text": ` + BROKEN_TEXT + `,
-		"fallback": {"type": "text", "value": "safe"}}`)
+		"fallback": {"type": "value.text", "value": "safe"}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "safe")
 
 	_, bare_error := run_source(test, `{
-		"type": "json_parse",
+		"type": "codec.json_parse",
 		"text": ` + BROKEN_TEXT + `}`)
 	testing.expect_value(test, bare_error, engine.Run_Error.Parse_Failed)
 }
@@ -366,13 +366,13 @@ json_parse_failure_resolves_fallback_then_errors :: proc(test: ^testing.T) {
 @(test)
 json_print_is_deterministic :: proc(test: ^testing.T) {
 	value, run_error := run_source(test, `{
-		"type": "json_print",
-		"value": {"type": "dictionary", "entries": {
-			"zebra": {"type": "number", "value": 1},
-			"apple": {"type": "text", "value": "a\"b"},
-			"flag": {"type": "toggle", "value": true},
-			"nothing": {"type": "null"},
-			"items": {"type": "list", "items": [{"type": "number", "value": 2}]}}}}`)
+		"type": "codec.json_print",
+		"value": {"type": "value.dictionary", "entries": {
+			"zebra": {"type": "value.number", "value": 1},
+			"apple": {"type": "value.text", "value": "a\"b"},
+			"flag": {"type": "value.toggle", "value": true},
+			"nothing": {"type": "value.null"},
+			"items": {"type": "value.list", "items": [{"type": "value.number", "value": 2}]}}}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), `{"apple":"a\"b","flag":true,"items":[2],"nothing":null,"zebra":1}`)
 }

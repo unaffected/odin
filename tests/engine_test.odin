@@ -3,16 +3,16 @@ package tests
 // Typecheck and runtime tests: the engine must reject corrupted, truncated,
 // or ill-typed programs at load time, and fail with errors — never crash —
 // at run time. These live outside the engine package because typecheck
-// needs the component catalog, which the components package registers.
+// needs the task catalog, which the tasks package registers.
 
 import "core:slice"
 import "core:testing"
 
-import "../components"
+import "../tasks"
 import "../engine"
 
-// Importing components registers the catalogs; nothing here calls it.
-_ :: components
+// Importing tasks registers the catalogs; nothing here calls it.
+_ :: tasks
 
 // A hand-built program view over temp-allocated pools; encode turns it
 // into real bytes. Building by hand (not through the compiler) lets these
@@ -480,6 +480,6 @@ a_failed_guard_records_its_message_on_the_engine :: proc(test: ^testing.T) {
 }
 
 @(test)
-format_version_is_four :: proc(test: ^testing.T) {
-	testing.expect_value(test, engine.FORMAT_VERSION, u16(4))
+format_version_is_five :: proc(test: ^testing.T) {
+	testing.expect_value(test, engine.FORMAT_VERSION, u16(5))
 }

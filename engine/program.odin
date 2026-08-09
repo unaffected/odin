@@ -7,11 +7,11 @@ package engine
 // impossible by construction, and a single forward pass can type-check an
 // entire program.
 
-// Every component kind the engine knows how to run. A component's Kind is its
+// Every task kind the engine knows how to run. A task's Kind is its
 // stable identifier — the Schema carries it as `id`, and it is what
 // the binary format stores for each node.
 //
-// To add a component, see catalog.odin.
+// To add a task, see catalog.odin.
 Kind :: enum u8 {
 	Invalid,
 	Noop,
@@ -25,7 +25,7 @@ Kind :: enum u8 {
 	Product,
 	Quotient,
 	Remainder,
-	Equals,
+	Equal,
 	Greater,
 	All,
 	Some,
@@ -39,17 +39,11 @@ Kind :: enum u8 {
 	Less_Or_Equal,
 	Between,
 	Between_Or_Equal,
-	Is_Null,
-	Is_Toggle,
-	Is_Number,
-	Is_Text,
-	Is_List,
-	Is_Dictionary,
-	Is_Any,
+	Is_Type,
 	Positive,
 	Negative,
 	Integer,
-	Divisible,
+	Multiple_Of,
 	Contains,
 	Starts_With,
 	Ends_With,
@@ -68,11 +62,34 @@ Kind :: enum u8 {
 	Header_Set,
 	Json_Parse,
 	Json_Print,
+	Rule,
+	Verify,
+	Casing,
+	Charset,
+	Trimmed,
+	Finite,
+	Parse_Date,
+	Checksum,
+	Map,
+	Filter,
+	Each,
+	Sorted,
+	Unique,
+	Contains_All,
+	Contains_Any,
+	In_Set,
+	Empty,
+	Service_Check,
+	Dns_Resolve,
+	Reachable,
 }
 
-// One compiled component: 8 bytes. A node's operands are the contiguous
+// One compiled task: 8 bytes. A node's operands are the contiguous
 // pool slice operands[first : first + count]; what each position means is
-// the component's contract (see its typecheck proc). flags is reserved.
+// the task's contract (see its typecheck proc). flags selects between a
+// task's node forms — the only user today is Verify, whose flags say
+// whether the schema is a flat spec in the operand words or a node ref
+// (see spec.odin); every other task leaves it 0.
 Node :: struct {
 	kind:  Kind,
 	flags: u8,

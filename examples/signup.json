@@ -1,25 +1,25 @@
 {
-	"type": "sequence",
+	"type": "flow.sequence",
 	"steps": [
 		{
-			"type": "guard",
+			"type": "flow.guard",
 			"condition": {
-				"type": "matches",
-				"value": {"type": "text", "value": "cody@unaffectedstudios.com"},
+				"type": "text.matches",
+				"value": {"type": "value.text", "value": "cody@unaffectedstudios.com"},
 				"pattern": "^[^@]+@[^@]+\\.[a-z]+$"
 			},
 			"message": "the email address is malformed"
 		},
 		{
-			"type": "guard",
+			"type": "flow.guard",
 			"condition": {
-				"type": "between_or_equal",
-				"value": {"type": "length", "value": {"type": "text", "value": "ruthless"}},
-				"minimum": {"type": "number", "value": 3},
-				"maximum": {"type": "number", "value": 20}
+				"type": "guard.between_or_equal",
+				"value": {"type": "value.length", "value": {"type": "value.text", "value": "ruthless"}},
+				"minimum": {"type": "value.number", "value": 3},
+				"maximum": {"type": "value.number", "value": 20}
 			},
 			"message": "the username must be 3 to 20 characters"
 		},
-		{"type": "log", "message": "signup accepted"}
+		{"type": "effect.log", "message": "signup accepted"}
 	]
 }

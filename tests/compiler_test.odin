@@ -118,17 +118,17 @@ runs_a_sequence_gated_by_a_compound_condition :: proc(test: ^testing.T) {
 	defer destroy_recorder(&recorder)
 
 	_, run_error := pipeline(test, `{
-		"type": "conditional",
-		"condition": {"type": "all", "conditions": [
-			{"type": "greater", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 5}},
-			{"type": "equals",
-				"left": {"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 3}},
-				"right": {"type": "number", "value": 5}}
+		"type": "flow.conditional",
+		"condition": {"type": "logic.all", "conditions": [
+			{"type": "guard.greater", "left": {"type": "value.number", "value": 10}, "right": {"type": "value.number", "value": 5}},
+			{"type": "guard.equal",
+				"left": {"type": "number.sum", "left": {"type": "value.number", "value": 2}, "right": {"type": "value.number", "value": 3}},
+				"right": {"type": "value.number", "value": 5}}
 		]},
-		"on_pass": {"type": "sequence", "steps": [
-			{"type": "log", "message": "setup"},
-			{"type": "log", "message": "process"},
-			{"type": "log", "message": "teardown"}
+		"on_pass": {"type": "flow.sequence", "steps": [
+			{"type": "effect.log", "message": "setup"},
+			{"type": "effect.log", "message": "process"},
+			{"type": "effect.log", "message": "teardown"}
 		]}
 	}`, &recorder)
 
@@ -142,13 +142,13 @@ takes_the_fail_branch_when_any_condition_fails_in_all :: proc(test: ^testing.T) 
 	defer destroy_recorder(&recorder)
 
 	_, run_error := pipeline(test, `{
-		"type": "conditional",
-		"condition": {"type": "all", "conditions": [
-			{"type": "greater", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 5}},
-			{"type": "equals", "left": {"type": "number", "value": 1}, "right": {"type": "number", "value": 2}}
+		"type": "flow.conditional",
+		"condition": {"type": "logic.all", "conditions": [
+			{"type": "guard.greater", "left": {"type": "value.number", "value": 10}, "right": {"type": "value.number", "value": 5}},
+			{"type": "guard.equal", "left": {"type": "value.number", "value": 1}, "right": {"type": "value.number", "value": 2}}
 		]},
-		"on_pass": {"type": "log", "message": "passed"},
-		"on_fail": {"type": "log", "message": "failed"}
+		"on_pass": {"type": "effect.log", "message": "passed"},
+		"on_fail": {"type": "effect.log", "message": "failed"}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.None)
@@ -161,14 +161,14 @@ nests_conditionals_inside_a_sequence :: proc(test: ^testing.T) {
 	defer destroy_recorder(&recorder)
 
 	_, run_error := pipeline(test, `{
-		"type": "sequence",
+		"type": "flow.sequence",
 		"steps": [
-			{"type": "log", "message": "A"},
-			{"type": "conditional",
-				"condition": {"type": "greater", "left": {"type": "number", "value": 1}, "right": {"type": "number", "value": 100}},
-				"on_pass": {"type": "log", "message": "B"},
-				"on_fail": {"type": "log", "message": "C"}},
-			{"type": "log", "message": "D"}
+			{"type": "effect.log", "message": "A"},
+			{"type": "flow.conditional",
+				"condition": {"type": "guard.greater", "left": {"type": "value.number", "value": 1}, "right": {"type": "value.number", "value": 100}},
+				"on_pass": {"type": "effect.log", "message": "B"},
+				"on_fail": {"type": "effect.log", "message": "C"}},
+			{"type": "effect.log", "message": "D"}
 		]
 	}`, &recorder)
 
@@ -182,18 +182,18 @@ nests_conditionals_inside_conditionals :: proc(test: ^testing.T) {
 	defer destroy_recorder(&recorder)
 
 	_, run_error := pipeline(test, `{
-		"type": "conditional",
-		"condition": {"type": "greater", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 1}},
-		"on_pass": {"type": "conditional",
-			"condition": {"type": "equals",
-				"left": {"type": "product", "left": {"type": "number", "value": 3}, "right": {"type": "number", "value": 4}},
-				"right": {"type": "number", "value": 12}},
-			"on_pass": {"type": "sequence", "steps": [
-				{"type": "log", "message": "outer"},
-				{"type": "log", "message": "inner"}
+		"type": "flow.conditional",
+		"condition": {"type": "guard.greater", "left": {"type": "value.number", "value": 10}, "right": {"type": "value.number", "value": 1}},
+		"on_pass": {"type": "flow.conditional",
+			"condition": {"type": "guard.equal",
+				"left": {"type": "number.product", "left": {"type": "value.number", "value": 3}, "right": {"type": "value.number", "value": 4}},
+				"right": {"type": "value.number", "value": 12}},
+			"on_pass": {"type": "flow.sequence", "steps": [
+				{"type": "effect.log", "message": "outer"},
+				{"type": "effect.log", "message": "inner"}
 			]},
-			"on_fail": {"type": "log", "message": "fallback"}},
-		"on_fail": {"type": "log", "message": "fallback"}
+			"on_fail": {"type": "effect.log", "message": "fallback"}},
+		"on_fail": {"type": "effect.log", "message": "fallback"}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.None)
@@ -206,13 +206,13 @@ some_gates_execution_when_at_least_one_condition_matches :: proc(test: ^testing.
 	defer destroy_recorder(&recorder)
 
 	_, run_error := pipeline(test, `{
-		"type": "conditional",
-		"condition": {"type": "some", "conditions": [
-			{"type": "equals", "left": {"type": "number", "value": 1}, "right": {"type": "number", "value": 99}},
-			{"type": "greater", "left": {"type": "number", "value": 50}, "right": {"type": "number", "value": 25}},
-			{"type": "equals", "left": {"type": "number", "value": 7}, "right": {"type": "number", "value": 8}}
+		"type": "flow.conditional",
+		"condition": {"type": "logic.some", "conditions": [
+			{"type": "guard.equal", "left": {"type": "value.number", "value": 1}, "right": {"type": "value.number", "value": 99}},
+			{"type": "guard.greater", "left": {"type": "value.number", "value": 50}, "right": {"type": "value.number", "value": 25}},
+			{"type": "guard.equal", "left": {"type": "value.number", "value": 7}, "right": {"type": "value.number", "value": 8}}
 		]},
-		"on_pass": {"type": "log", "message": "executed"}
+		"on_pass": {"type": "effect.log", "message": "executed"}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.None)
@@ -225,13 +225,13 @@ none_gates_execution_when_no_condition_matches :: proc(test: ^testing.T) {
 	defer destroy_recorder(&recorder)
 
 	_, run_error := pipeline(test, `{
-		"type": "conditional",
-		"condition": {"type": "none", "conditions": [
-			{"type": "greater", "left": {"type": "number", "value": 1}, "right": {"type": "number", "value": 100}},
-			{"type": "equals", "left": {"type": "number", "value": 3}, "right": {"type": "number", "value": 7}}
+		"type": "flow.conditional",
+		"condition": {"type": "logic.none", "conditions": [
+			{"type": "guard.greater", "left": {"type": "value.number", "value": 1}, "right": {"type": "value.number", "value": 100}},
+			{"type": "guard.equal", "left": {"type": "value.number", "value": 3}, "right": {"type": "value.number", "value": 7}}
 		]},
-		"on_pass": {"type": "log", "message": "safe"},
-		"on_fail": {"type": "log", "message": "danger"}
+		"on_pass": {"type": "effect.log", "message": "safe"},
+		"on_fail": {"type": "effect.log", "message": "danger"}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.None)
@@ -244,30 +244,30 @@ multi_branch_workflow_with_computed_expressions :: proc(test: ^testing.T) {
 	defer destroy_recorder(&recorder)
 
 	// value = 10 + 3*5 = 25
-	value_json :: `{"type": "sum",
-		"left": {"type": "number", "value": 10},
-		"right": {"type": "product", "left": {"type": "number", "value": 3}, "right": {"type": "number", "value": 5}}}`
+	value_json :: `{"type": "number.sum",
+		"left": {"type": "value.number", "value": 10},
+		"right": {"type": "number.product", "left": {"type": "value.number", "value": 3}, "right": {"type": "value.number", "value": 5}}}`
 
 	_, run_error := pipeline(test, `{
-		"type": "sequence",
+		"type": "flow.sequence",
 		"steps": [
-			{"type": "conditional",
-				"condition": {"type": "greater", "left": `+value_json+`, "right": {"type": "number", "value": 50}},
-				"on_pass": {"type": "log", "message": "large"},
-				"on_fail": {"type": "noop"}},
-			{"type": "conditional",
-				"condition": {"type": "all", "conditions": [
-					{"type": "greater", "left": `+value_json+`, "right": {"type": "number", "value": 10}},
-					{"type": "none", "conditions": [
-						{"type": "greater", "left": `+value_json+`, "right": {"type": "number", "value": 50}}
+			{"type": "flow.conditional",
+				"condition": {"type": "guard.greater", "left": `+value_json+`, "right": {"type": "value.number", "value": 50}},
+				"on_pass": {"type": "effect.log", "message": "large"},
+				"on_fail": {"type": "value.noop"}},
+			{"type": "flow.conditional",
+				"condition": {"type": "logic.all", "conditions": [
+					{"type": "guard.greater", "left": `+value_json+`, "right": {"type": "value.number", "value": 10}},
+					{"type": "logic.none", "conditions": [
+						{"type": "guard.greater", "left": `+value_json+`, "right": {"type": "value.number", "value": 50}}
 					]}
 				]},
-				"on_pass": {"type": "log", "message": "medium"},
-				"on_fail": {"type": "noop"}},
-			{"type": "conditional",
-				"condition": {"type": "equals", "left": `+value_json+`, "right": {"type": "number", "value": 25}},
-				"on_pass": {"type": "log", "message": "small"},
-				"on_fail": {"type": "noop"}}
+				"on_pass": {"type": "effect.log", "message": "medium"},
+				"on_fail": {"type": "value.noop"}},
+			{"type": "flow.conditional",
+				"condition": {"type": "guard.equal", "left": `+value_json+`, "right": {"type": "value.number", "value": 25}},
+				"on_pass": {"type": "effect.log", "message": "small"},
+				"on_fail": {"type": "value.noop"}}
 		]
 	}`, &recorder)
 
@@ -281,27 +281,27 @@ handles_a_deeply_nested_tree :: proc(test: ^testing.T) {
 	defer destroy_recorder(&recorder)
 
 	_, run_error := pipeline(test, `{
-		"type": "sequence",
+		"type": "flow.sequence",
 		"steps": [
-			{"type": "log", "message": "1"},
-			{"type": "sequence", "steps": [
-				{"type": "conditional",
-					"condition": {"type": "all", "conditions": [
-						{"type": "greater", "left": {"type": "number", "value": 5}, "right": {"type": "number", "value": 1}},
-						{"type": "some", "conditions": [
-							{"type": "equals", "left": {"type": "number", "value": 0}, "right": {"type": "number", "value": 1}},
-							{"type": "equals",
-								"left": {"type": "sum", "left": {"type": "number", "value": 1}, "right": {"type": "number", "value": 1}},
-								"right": {"type": "number", "value": 2}}
+			{"type": "effect.log", "message": "1"},
+			{"type": "flow.sequence", "steps": [
+				{"type": "flow.conditional",
+					"condition": {"type": "logic.all", "conditions": [
+						{"type": "guard.greater", "left": {"type": "value.number", "value": 5}, "right": {"type": "value.number", "value": 1}},
+						{"type": "logic.some", "conditions": [
+							{"type": "guard.equal", "left": {"type": "value.number", "value": 0}, "right": {"type": "value.number", "value": 1}},
+							{"type": "guard.equal",
+								"left": {"type": "number.sum", "left": {"type": "value.number", "value": 1}, "right": {"type": "value.number", "value": 1}},
+								"right": {"type": "value.number", "value": 2}}
 						]}
 					]},
-					"on_pass": {"type": "sequence", "steps": [
-						{"type": "log", "message": "2"},
-						{"type": "log", "message": "3"}
+					"on_pass": {"type": "flow.sequence", "steps": [
+						{"type": "effect.log", "message": "2"},
+						{"type": "effect.log", "message": "3"}
 					]},
-					"on_fail": {"type": "noop"}}
+					"on_fail": {"type": "value.noop"}}
 			]},
-			{"type": "log", "message": "4"}
+			{"type": "effect.log", "message": "4"}
 		]
 	}`, &recorder)
 
@@ -314,7 +314,7 @@ log_supports_levels :: proc(test: ^testing.T) {
 	recorder: Recorder
 	defer destroy_recorder(&recorder)
 
-	_, run_error := pipeline(test, `{"type": "log", "message": "hello", "level": "error"}`, &recorder)
+	_, run_error := pipeline(test, `{"type": "effect.log", "message": "hello", "level": "error"}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Error:hello"})
@@ -332,25 +332,25 @@ expect_value_result :: proc(test: ^testing.T, source: string, expected: engine.V
 }
 
 @(test)
-value_components_round_trip :: proc(test: ^testing.T) {
-	expect_value_result(test, `{"type": "number", "value": 42.5}`, 42.5)
-	expect_value_result(test, `{"type": "text", "value": "hello"}`, "hello")
-	expect_value_result(test, `{"type": "toggle", "value": true}`, true)
-	expect_value_result(test, `{"type": "toggle", "value": false}`, false)
-	expect_value_result(test, `{"type": "null"}`, nil)
-	expect_value_result(test, `{"type": "noop"}`, nil)
+value_tasks_round_trip :: proc(test: ^testing.T) {
+	expect_value_result(test, `{"type": "value.number", "value": 42.5}`, 42.5)
+	expect_value_result(test, `{"type": "value.text", "value": "hello"}`, "hello")
+	expect_value_result(test, `{"type": "value.toggle", "value": true}`, true)
+	expect_value_result(test, `{"type": "value.toggle", "value": false}`, false)
+	expect_value_result(test, `{"type": "value.null"}`, nil)
+	expect_value_result(test, `{"type": "value.noop"}`, nil)
 	expect_value_result(test,
-		`{"type": "sum", "left": {"type": "number", "value": 3}, "right": {"type": "number", "value": 7}}`, 10.0)
+		`{"type": "number.sum", "left": {"type": "value.number", "value": 3}, "right": {"type": "value.number", "value": 7}}`, 10.0)
 	expect_value_result(test,
-		`{"type": "product", "left": {"type": "number", "value": 4}, "right": {"type": "number", "value": 5}}`, 20.0)
+		`{"type": "number.product", "left": {"type": "value.number", "value": 4}, "right": {"type": "value.number", "value": 5}}`, 20.0)
 	expect_value_result(test,
-		`{"type": "quotient", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 4}}`, 2.5)
+		`{"type": "number.quotient", "left": {"type": "value.number", "value": 10}, "right": {"type": "value.number", "value": 4}}`, 2.5)
 	expect_value_result(test,
-		`{"type": "remainder", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 3}}`, 1.0)
+		`{"type": "number.remainder", "left": {"type": "value.number", "value": 10}, "right": {"type": "value.number", "value": 3}}`, 1.0)
 	expect_value_result(test,
-		`{"type": "equals", "left": {"type": "number", "value": 5}, "right": {"type": "number", "value": 5}}`, true)
+		`{"type": "guard.equal", "left": {"type": "value.number", "value": 5}, "right": {"type": "value.number", "value": 5}}`, true)
 	expect_value_result(test,
-		`{"type": "greater", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 3}}`, true)
+		`{"type": "guard.greater", "left": {"type": "value.number", "value": 10}, "right": {"type": "value.number", "value": 3}}`, true)
 }
 
 @(test)
@@ -361,12 +361,12 @@ sequence_produces_the_value_of_its_last_step :: proc(test: ^testing.T) {
 	defer destroy_recorder(&recorder)
 
 	value, run_error := pipeline(test, `{
-		"type": "sum",
-		"left": {"type": "sequence", "steps": [
-			{"type": "log", "message": "computing"},
-			{"type": "number", "value": 4}
+		"type": "number.sum",
+		"left": {"type": "flow.sequence", "steps": [
+			{"type": "effect.log", "message": "computing"},
+			{"type": "value.number", "value": 4}
 		]},
-		"right": {"type": "number", "value": 6}
+		"right": {"type": "value.number", "value": 6}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.None)
@@ -374,27 +374,27 @@ sequence_produces_the_value_of_its_last_step :: proc(test: ^testing.T) {
 	expect_logs(test, recorder, {"Info:computing"})
 }
 
-// --- the JSON value components: array and object ---
+// --- the JSON value tasks: array and object ---
 
 @(test)
 array_of_literals_round_trips :: proc(test: ^testing.T) {
 	expect_value_result(test,
-		`{"type": "list", "items": [
-			{"type": "number", "value": 42},
-			{"type": "text", "value": "hello"},
-			{"type": "toggle", "value": true},
-			{"type": "null"}
+		`{"type": "value.list", "items": [
+			{"type": "value.number", "value": 42},
+			{"type": "value.text", "value": "hello"},
+			{"type": "value.toggle", "value": true},
+			{"type": "value.null"}
 		]}`,
 		[]engine.Value{42.0, "hello", true, nil})
-	expect_value_result(test, `{"type": "list", "items": []}`, []engine.Value{})
+	expect_value_result(test, `{"type": "value.list", "items": []}`, []engine.Value{})
 }
 
 @(test)
-array_items_are_components_resolved_in_order :: proc(test: ^testing.T) {
+array_items_are_tasks_resolved_in_order :: proc(test: ^testing.T) {
 	expect_value_result(test,
-		`{"type": "list", "items": [
-			{"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 3}},
-			{"type": "greater", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 3}}
+		`{"type": "value.list", "items": [
+			{"type": "number.sum", "left": {"type": "value.number", "value": 2}, "right": {"type": "value.number", "value": 3}},
+			{"type": "guard.greater", "left": {"type": "value.number", "value": 10}, "right": {"type": "value.number", "value": 3}}
 		]}`,
 		[]engine.Value{5.0, true})
 }
@@ -409,11 +409,11 @@ object_of_literals_round_trips :: proc(test: ^testing.T) {
 	}
 	defer delete(expected)
 	expect_value_result(test,
-		`{"type": "dictionary", "entries": {
-			"name": {"type": "text", "value": "ruthless"},
-			"count": {"type": "number", "value": 3},
-			"active": {"type": "toggle", "value": true},
-			"extra": {"type": "null"}
+		`{"type": "value.dictionary", "entries": {
+			"name": {"type": "value.text", "value": "ruthless"},
+			"count": {"type": "value.number", "value": 3},
+			"active": {"type": "value.toggle", "value": true},
+			"extra": {"type": "value.null"}
 		}}`,
 		expected)
 }
@@ -425,46 +425,46 @@ composites_nest :: proc(test: ^testing.T) {
 	}
 	defer delete(inner)
 	expect_value_result(test,
-		`{"type": "list", "items": [
-			{"type": "list", "items": [{"type": "number", "value": 1}]},
-			{"type": "dictionary", "entries": {"threshold": {"type": "number", "value": 5}}}
+		`{"type": "value.list", "items": [
+			{"type": "value.list", "items": [{"type": "value.number", "value": 1}]},
+			{"type": "value.dictionary", "entries": {"threshold": {"type": "value.number", "value": 5}}}
 		]}`,
 		[]engine.Value{[]engine.Value{1.0}, inner})
 }
 
 @(test)
 rejects_array_items_that_are_not_an_array :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "list", "items": 5}`,
-		"$", `The "items" field of "list" must be a list.`)
+	expect_single_problem(test, `{"type": "value.list", "items": 5}`,
+		"$", `The "items" field of "value.list" must be a list.`)
 }
 
 @(test)
 rejects_object_entries_that_are_not_an_object :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "dictionary", "entries": []}`,
-		"$", `The "entries" field of "dictionary" must be a dictionary.`)
+	expect_single_problem(test, `{"type": "value.dictionary", "entries": []}`,
+		"$", `The "entries" field of "value.dictionary" must be a dictionary.`)
 }
 
 @(test)
 rejects_non_boolean_boolean_value :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "toggle", "value": 1}`,
-		"$", `The "value" field of "toggle" must be true or false.`)
+	expect_single_problem(test, `{"type": "value.toggle", "value": 1}`,
+		"$", `The "value" field of "value.toggle" must be true or false.`)
 }
 
 @(test)
 reports_broken_array_item_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "list", "items": [
-			{"type": "number", "value": 1},
+		`{"type": "value.list", "items": [
+			{"type": "value.number", "value": 1},
 			{"type": "frobnicate"}
 		]}`,
-		"$.items[1]", `Unknown component "frobnicate".`)
+		"$.items[1]", `Unknown task "frobnicate".`)
 }
 
 @(test)
 reports_broken_object_entry_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "dictionary", "entries": {"broken": {"type": "frobnicate"}}}`,
-		"$.entries.broken", `Unknown component "frobnicate".`)
+		`{"type": "value.dictionary", "entries": {"broken": {"type": "frobnicate"}}}`,
+		"$.entries.broken", `Unknown task "frobnicate".`)
 }
 
 @(test)
@@ -474,9 +474,9 @@ random_draws_from_a_computed_range :: proc(test: ^testing.T) {
 
 	// min = 1, max = 2 + 4 = 6; the test host always answers the midpoint.
 	value, run_error := pipeline(test, `{
-		"type": "random",
-		"min": {"type": "number", "value": 1},
-		"max": {"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 4}}
+		"type": "effect.random",
+		"min": {"type": "value.number", "value": 1},
+		"max": {"type": "number.sum", "left": {"type": "value.number", "value": 2}, "right": {"type": "value.number", "value": 4}}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.None)
@@ -486,8 +486,8 @@ random_draws_from_a_computed_range :: proc(test: ^testing.T) {
 @(test)
 rejects_random_with_missing_bound :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "random", "min": {"type": "number", "value": 1}}`,
-		"$", `The "max" field of "random" is missing.`)
+		`{"type": "effect.random", "min": {"type": "value.number", "value": 1}}`,
+		"$", `The "max" field of "effect.random" is missing.`)
 }
 
 @(test)
@@ -498,11 +498,11 @@ division_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 	// The zero arrives dynamically — a literal zero is caught at compile
 	// time by the collapse pass (see the collapse suite).
 	_, run_error := pipeline(test, `{
-		"type": "quotient",
-		"left": {"type": "number", "value": 1},
-		"right": {"type": "context_get",
-			"key": {"type": "text", "value": "missing"},
-			"fallback": {"type": "number", "value": 0}}
+		"type": "number.quotient",
+		"left": {"type": "value.number", "value": 1},
+		"right": {"type": "context.get",
+			"key": {"type": "value.text", "value": "missing"},
+			"fallback": {"type": "value.number", "value": 0}}
 	}`, &recorder)
 
 	testing.expect_value(test, run_error, engine.Run_Error.Division_By_Zero)
@@ -511,8 +511,8 @@ division_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 // --- schema validation ---
 
 @(test)
-rejects_unknown_component_type :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "frobnicate"}`, "$", `Unknown component "frobnicate".`)
+rejects_unknown_task_type :: proc(test: ^testing.T) {
+	expect_single_problem(test, `{"type": "frobnicate"}`, "$", `Unknown task "frobnicate".`)
 }
 
 @(test)
@@ -523,51 +523,51 @@ rejects_invalid_json :: proc(test: ^testing.T) {
 @(test)
 rejects_missing_field :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "sum", "left": {"type": "number", "value": 1}}`,
-		"$", `The "right" field of "sum" is missing.`)
+		`{"type": "number.sum", "left": {"type": "value.number", "value": 1}}`,
+		"$", `The "right" field of "number.sum" is missing.`)
 }
 
 @(test)
 rejects_unknown_field :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "noop", "extra": 1}`, "$", `Unknown field "extra" on "noop".`)
+	expect_single_problem(test, `{"type": "value.noop", "extra": 1}`, "$", `Unknown field "extra" on "value.noop".`)
 }
 
 @(test)
 rejects_wrong_field_type :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "number", "value": "ten"}`,
-		"$", `The "value" field of "number" must be a number.`)
+	expect_single_problem(test, `{"type": "value.number", "value": "ten"}`,
+		"$", `The "value" field of "value.number" must be a number.`)
 }
 
 @(test)
 rejects_ill_typed_operand_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "sum", "left": {"type": "log", "message": "hi"}, "right": {"type": "number", "value": 1}}`,
-		"$.left", `The "left" field of "sum" must produce a number, but "log" produces null.`)
+		`{"type": "number.sum", "left": {"type": "effect.log", "message": "hi"}, "right": {"type": "value.number", "value": 1}}`,
+		"$.left", `The "left" field of "number.sum" must produce a number, but "effect.log" produces null.`)
 }
 
 @(test)
 rejects_non_boolean_condition_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "conditional",
-			"condition": {"type": "number", "value": 1},
-			"on_pass": {"type": "noop"}}`,
-		"$.condition", `The "condition" field of "conditional" must produce a toggle, but "number" produces a number.`)
+		`{"type": "flow.conditional",
+			"condition": {"type": "value.number", "value": 1},
+			"on_pass": {"type": "value.noop"}}`,
+		"$.condition", `The "condition" field of "flow.conditional" must produce a toggle, but "value.number" produces a number.`)
 }
 
 @(test)
 rejects_ill_typed_list_element_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "all", "conditions": [
-			{"type": "equals", "left": {"type": "number", "value": 1}, "right": {"type": "number", "value": 1}},
-			{"type": "number", "value": 3}
+		`{"type": "logic.all", "conditions": [
+			{"type": "guard.equal", "left": {"type": "value.number", "value": 1}, "right": {"type": "value.number", "value": 1}},
+			{"type": "value.number", "value": 3}
 		]}`,
-		"$.conditions[1]", `Every "conditions" element of "all" must produce a toggle, but this "number" produces a number.`)
+		"$.conditions[1]", `Every "conditions" element of "logic.all" must produce a toggle, but this "value.number" produces a number.`)
 }
 
 @(test)
 rejects_unknown_log_level :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "log", "message": "hi", "level": "loud"}`,
-		"$", `The "level" field of "log" must be one of "debug", "info", "warning" or "error", not "loud".`)
+	expect_single_problem(test, `{"type": "effect.log", "message": "hi", "level": "loud"}`,
+		"$", `The "level" field of "effect.log" must be one of "debug", "info", "warning" or "error", not "loud".`)
 }
 
 @(test)
@@ -575,11 +575,11 @@ collects_every_problem_in_one_pass :: proc(test: ^testing.T) {
 	// Three independent mistakes: the report must carry all three, in
 	// document order — not just the first.
 	source: string = `{
-		"type": "sequence",
+		"type": "flow.sequence",
 		"steps": [
-			{"type": "log"},
+			{"type": "effect.log"},
 			{"type": "frobnicate"},
-			{"type": "number", "value": "ten"}
+			{"type": "value.number", "value": "ten"}
 		]
 	}`
 	program, report, ok := compiler.compile(transmute([]byte)source)
@@ -595,11 +595,11 @@ collects_every_problem_in_one_pass :: proc(test: ^testing.T) {
 		return
 	}
 	testing.expect_value(test, report.problems[0].path, "$.steps[0]")
-	testing.expect_value(test, report.problems[0].message, `The "message" field of "log" is missing.`)
+	testing.expect_value(test, report.problems[0].message, `The "message" field of "effect.log" is missing.`)
 	testing.expect_value(test, report.problems[1].path, "$.steps[1]")
-	testing.expect_value(test, report.problems[1].message, `Unknown component "frobnicate".`)
+	testing.expect_value(test, report.problems[1].message, `Unknown task "frobnicate".`)
 	testing.expect_value(test, report.problems[2].path, "$.steps[2]")
-	testing.expect_value(test, report.problems[2].message, `The "value" field of "number" must be a number.`)
+	testing.expect_value(test, report.problems[2].message, `The "value" field of "value.number" must be a number.`)
 }
 
 @(test)
@@ -607,19 +607,19 @@ one_mistake_reads_as_one_problem :: proc(test: ^testing.T) {
 	// The inner sum is broken, so its parent must not pile on with a second
 	// complaint about what the inner sum produces.
 	expect_single_problem(test,
-		`{"type": "sum",
-			"left": {"type": "sum", "left": {"type": "number", "value": 1}},
-			"right": {"type": "number", "value": 2}}`,
-		"$.left", `The "right" field of "sum" is missing.`)
+		`{"type": "number.sum",
+			"left": {"type": "number.sum", "left": {"type": "value.number", "value": 1}},
+			"right": {"type": "value.number", "value": 2}}`,
+		"$.left", `The "right" field of "number.sum" is missing.`)
 }
 
 @(test)
 poisoned_operands_stay_silent_in_type_checks :: proc(test: ^testing.T) {
-	// An unknown component can't say what it produces; the parent's type
+	// An unknown task can't say what it produces; the parent's type
 	// check must stay quiet rather than guess.
 	expect_single_problem(test,
-		`{"type": "sum",
+		`{"type": "number.sum",
 			"left": {"type": "frobnicate"},
-			"right": {"type": "number", "value": 2}}`,
-		"$.left", `Unknown component "frobnicate".`)
+			"right": {"type": "value.number", "value": 2}}`,
+		"$.left", `Unknown task "frobnicate".`)
 }

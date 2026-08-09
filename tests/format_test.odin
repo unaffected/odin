@@ -1,6 +1,6 @@
 package tests
 
-// Format v4 coverage: a synthetic program carrying every Kind round-trips
+// Format v5 coverage: a synthetic program carrying every Kind round-trips
 // byte-for-byte, and the builder's const pool deduplicates.
 
 import "core:slice"
@@ -73,7 +73,7 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Product, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Quotient, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Remainder, engine.node_operand(two), engine.node_operand(half))
-	hand_push(hand, .Equals, engine.node_operand(two), engine.node_operand(half))
+	hand_push(hand, .Equal, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Greater, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .All, engine.node_operand(yes))
 	hand_push(hand, .Some, engine.node_operand(yes))
@@ -87,17 +87,11 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Less_Or_Equal, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Between, engine.node_operand(two), engine.node_operand(half), engine.node_operand(half))
 	hand_push(hand, .Between_Or_Equal, engine.node_operand(two), engine.node_operand(half), engine.node_operand(half))
-	hand_push(hand, .Is_Null, engine.node_operand(null))
-	hand_push(hand, .Is_Toggle, engine.node_operand(yes))
-	hand_push(hand, .Is_Number, engine.node_operand(two))
-	hand_push(hand, .Is_Text, engine.node_operand(hi))
-	hand_push(hand, .Is_List, engine.node_operand(pair))
-	hand_push(hand, .Is_Dictionary, engine.node_operand(record))
-	hand_push(hand, .Is_Any, engine.node_operand(noop))
+	hand_push(hand, .Is_Type, engine.node_operand(two), engine.immediate_operand(2))
 	hand_push(hand, .Positive, engine.node_operand(two))
 	hand_push(hand, .Negative, engine.node_operand(two))
 	hand_push(hand, .Integer, engine.node_operand(two))
-	hand_push(hand, .Divisible, engine.node_operand(two), engine.node_operand(half))
+	hand_push(hand, .Multiple_Of, engine.node_operand(two), engine.node_operand(half))
 	hand_push(hand, .Contains, engine.node_operand(hi), engine.node_operand(hi))
 	hand_push(hand, .Starts_With, engine.node_operand(hi), engine.node_operand(hi))
 	hand_push(hand, .Ends_With, engine.node_operand(hi), engine.node_operand(hi))
@@ -116,6 +110,30 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Header_Set, engine.node_operand(record), engine.node_operand(hi), engine.node_operand(hi))
 	hand_push(hand, .Json_Parse, engine.node_operand(hi))
 	hand_push(hand, .Json_Print, engine.node_operand(two))
+	hand_push(hand, .Rule, engine.node_operand(yes), engine.node_operand(hi), engine.text_operand(message), engine.immediate_operand(0), engine.node_operand(record))
+	// Verify in its dynamic form, whose node.flags is 1: the only node in
+	// the table with a non-zero flags byte, so this program also proves
+	// flags survive encode/load byte for byte.
+	verify := hand_push(hand, .Verify, engine.node_operand(record), engine.node_operand(record))
+	hand.nodes[verify].flags = engine.VERIFY_DYNAMIC_SCHEMA
+	hand_push(hand, .Casing, engine.node_operand(hi), engine.immediate_operand(0))
+	hand_push(hand, .Charset, engine.node_operand(hi), engine.immediate_operand(0))
+	hand_push(hand, .Trimmed, engine.node_operand(hi))
+	hand_push(hand, .Finite, engine.node_operand(two))
+	hand_push(hand, .Parse_Date, engine.node_operand(hi))
+	hand_push(hand, .Checksum, engine.node_operand(hi), engine.immediate_operand(0))
+	hand_push(hand, .Map, engine.node_operand(pair), engine.node_operand(two))
+	hand_push(hand, .Filter, engine.node_operand(pair), engine.node_operand(yes))
+	hand_push(hand, .Each, engine.node_operand(pair), engine.node_operand(yes))
+	hand_push(hand, .Sorted, engine.node_operand(pair), engine.immediate_operand(0))
+	hand_push(hand, .Unique, engine.node_operand(pair))
+	hand_push(hand, .Contains_All, engine.node_operand(pair), engine.node_operand(pair))
+	hand_push(hand, .Contains_Any, engine.node_operand(pair), engine.node_operand(pair))
+	hand_push(hand, .In_Set, engine.node_operand(two), engine.node_operand(pair))
+	hand_push(hand, .Empty, engine.node_operand(two))
+	hand_push(hand, .Service_Check, engine.text_operand(key), engine.node_operand(record))
+	hand_push(hand, .Dns_Resolve, engine.node_operand(hi))
+	hand_push(hand, .Reachable, engine.node_operand(hi))
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {

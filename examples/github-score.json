@@ -1,64 +1,64 @@
 {
-  "type": "sequence",
+  "type": "flow.sequence",
   "steps": [
     {
-      "type": "context_set",
-      "key": { "type": "text", "value": "scores" },
+      "type": "context.set",
+      "key": { "type": "value.text", "value": "scores" },
       "value": {
-        "type": "dictionary",
+        "type": "value.dictionary",
         "entries": {
-          "PushEvent": { "type": "number", "value": 1 },
-          "StarEvent": { "type": "number", "value": 1 },
-          "WatchEvent": { "type": "number", "value": 1 },
-          "CommitCommentEvent": { "type": "number", "value": 1 },
-          "ForkEvent": { "type": "number", "value": 2 },
-          "PullRequestReviewEvent": { "type": "number", "value": 3 },
-          "PullRequestEvent": { "type": "number", "value": 5 }
+          "PushEvent": { "type": "value.number", "value": 1 },
+          "StarEvent": { "type": "value.number", "value": 1 },
+          "WatchEvent": { "type": "value.number", "value": 1 },
+          "CommitCommentEvent": { "type": "value.number", "value": 1 },
+          "ForkEvent": { "type": "value.number", "value": 2 },
+          "PullRequestReviewEvent": { "type": "value.number", "value": 3 },
+          "PullRequestEvent": { "type": "value.number", "value": 5 }
         }
       }
     },
     {
-      "type": "context_set",
-      "key": { "type": "text", "value": "username" },
-      "value": { "type": "text", "value": "cklmercer" }
+      "type": "context.set",
+      "key": { "type": "value.text", "value": "username" },
+      "value": { "type": "value.text", "value": "cklmercer" }
     },
     {
-      "type": "context_set",
-      "key": { "type": "text", "value": "requestUrl" },
+      "type": "context.set",
+      "key": { "type": "value.text", "value": "requestUrl" },
       "value": {
-        "type": "replace",
-        "text": { "type": "text", "value": "https://api.github.com/users/{user}/events" },
-        "match": { "type": "text", "value": "{user}" },
-        "replacement": { "type": "context_get", "key": { "type": "text", "value": "username" } }
+        "type": "text.replace",
+        "text": { "type": "value.text", "value": "https://api.github.com/users/{user}/events" },
+        "match": { "type": "value.text", "value": "{user}" },
+        "replacement": { "type": "context.get", "key": { "type": "value.text", "value": "username" } }
       }
     },
     {
-      "type": "reduce",
+      "type": "list.reduce",
       "list": {
-        "type": "json_parse",
+        "type": "codec.json_parse",
         "text": {
-          "type": "get",
+          "type": "value.get",
           "value": {
-            "type": "request_get",
-            "url": { "type": "context_get", "key": { "type": "text", "value": "requestUrl" } }
+            "type": "request.get",
+            "url": { "type": "context.get", "key": { "type": "value.text", "value": "requestUrl" } }
           },
-          "path": { "type": "text", "value": "body" }
+          "path": { "type": "value.text", "value": "body" }
         },
-        "fallback": { "type": "list", "items": [] }
+        "fallback": { "type": "value.list", "items": [] }
       },
-      "initial": { "type": "number", "value": 0 },
+      "initial": { "type": "value.number", "value": 0 },
       "callback": {
-        "type": "sum",
-        "left": { "type": "context_get", "key": { "type": "text", "value": "$callback.accumulator" } },
+        "type": "number.sum",
+        "left": { "type": "context.get", "key": { "type": "value.text", "value": "$callback.accumulator" } },
         "right": {
-          "type": "get",
-          "value": { "type": "context_get", "key": { "type": "text", "value": "scores" } },
+          "type": "value.get",
+          "value": { "type": "context.get", "key": { "type": "value.text", "value": "scores" } },
           "path": {
-            "type": "get",
-            "value": { "type": "context_get", "key": { "type": "text", "value": "$callback.element" } },
-            "path": { "type": "text", "value": "type" }
+            "type": "value.get",
+            "value": { "type": "context.get", "key": { "type": "value.text", "value": "$callback.element" } },
+            "path": { "type": "value.text", "value": "type" }
           },
-          "fallback": { "type": "number", "value": 0 }
+          "fallback": { "type": "value.number", "value": 0 }
         }
       }
     }

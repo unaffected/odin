@@ -1,34 +1,34 @@
 {
-  "type": "sequence",
+  "type": "flow.sequence",
   "steps": [
     {
-      "type": "conditional",
+      "type": "flow.conditional",
       "condition": {
-        "type": "all",
+        "type": "logic.all",
         "conditions": [
           {
-            "type": "equals",
+            "type": "guard.equal",
             "left": {
-              "type": "remainder",
-              "left": { "type": "number", "value": 15 },
-              "right": { "type": "number", "value": 3 }
+              "type": "number.remainder",
+              "left": { "type": "value.number", "value": 15 },
+              "right": { "type": "value.number", "value": 3 }
             },
-            "right": { "type": "number", "value": 0 }
+            "right": { "type": "value.number", "value": 0 }
           },
           {
-            "type": "equals",
+            "type": "guard.equal",
             "left": {
-              "type": "remainder",
-              "left": { "type": "number", "value": 15 },
-              "right": { "type": "number", "value": 5 }
+              "type": "number.remainder",
+              "left": { "type": "value.number", "value": 15 },
+              "right": { "type": "value.number", "value": 5 }
             },
-            "right": { "type": "number", "value": 0 }
+            "right": { "type": "value.number", "value": 0 }
           }
         ]
       },
-      "on_pass": { "type": "log", "message": "fizzbuzz" },
-      "on_fail": { "type": "log", "message": "just a number", "level": "debug" }
+      "on_pass": { "type": "effect.log", "message": "fizzbuzz" },
+      "on_fail": { "type": "effect.log", "message": "just a number", "level": "debug" }
     },
-    { "type": "number", "value": 15 }
+    { "type": "value.number", "value": 15 }
   ]
 }

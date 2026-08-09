@@ -44,11 +44,11 @@ literal_text :: proc(program: engine.Program, node: engine.Node) -> string {
 @(test)
 collapse_folds_pure_arithmetic_to_one_literal :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
-		"type": "sum",
-		"left": {"type": "product",
-			"left": {"type": "number", "value": 3},
-			"right": {"type": "number", "value": 4}},
-		"right": {"type": "number", "value": 5}}`)
+		"type": "number.sum",
+		"left": {"type": "number.product",
+			"left": {"type": "value.number", "value": 3},
+			"right": {"type": "value.number", "value": 4}},
+		"right": {"type": "value.number", "value": 5}}`)
 	if !ok {
 		return
 	}
@@ -62,13 +62,13 @@ collapse_folds_pure_arithmetic_to_one_literal :: proc(test: ^testing.T) {
 @(test)
 collapse_keeps_impure_nodes_and_folds_their_operands :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
-		"type": "product",
-		"left": {"type": "random",
-			"min": {"type": "number", "value": 1},
-			"max": {"type": "sum",
-				"left": {"type": "number", "value": 10},
-				"right": {"type": "number", "value": 10}}},
-		"right": {"type": "number", "value": 2}}`)
+		"type": "number.product",
+		"left": {"type": "effect.random",
+			"min": {"type": "value.number", "value": 1},
+			"max": {"type": "number.sum",
+				"left": {"type": "value.number", "value": 10},
+				"right": {"type": "value.number", "value": 10}}},
+		"right": {"type": "value.number", "value": 2}}`)
 	if !ok {
 		return
 	}
@@ -92,12 +92,12 @@ collapse_keeps_impure_nodes_and_folds_their_operands :: proc(test: ^testing.T) {
 @(test)
 collapse_picks_static_conditional_branches :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
-		"type": "conditional",
-		"condition": {"type": "greater",
-			"left": {"type": "number", "value": 10},
-			"right": {"type": "number", "value": 5}},
-		"on_pass": {"type": "log", "message": "always"},
-		"on_fail": {"type": "log", "message": "never"}}`)
+		"type": "flow.conditional",
+		"condition": {"type": "guard.greater",
+			"left": {"type": "value.number", "value": 10},
+			"right": {"type": "value.number", "value": 5}},
+		"on_pass": {"type": "effect.log", "message": "always"},
+		"on_fail": {"type": "effect.log", "message": "never"}}`)
 	if !ok {
 		return
 	}
@@ -113,13 +113,13 @@ collapse_picks_static_conditional_branches :: proc(test: ^testing.T) {
 @(test)
 collapse_folds_arrays_and_objects :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
-		"type": "get",
-		"value": {"type": "dictionary", "entries": {
-			"scores": {"type": "list", "items": [
-				{"type": "sum",
-					"left": {"type": "number", "value": 1},
-					"right": {"type": "number", "value": 2}}]}}},
-		"path": {"type": "text", "value": "scores.0"}}`)
+		"type": "value.get",
+		"value": {"type": "value.dictionary", "entries": {
+			"scores": {"type": "value.list", "items": [
+				{"type": "number.sum",
+					"left": {"type": "value.number", "value": 1},
+					"right": {"type": "value.number", "value": 2}}]}}},
+		"path": {"type": "value.text", "value": "scores.0"}}`)
 	if !ok {
 		return
 	}
@@ -134,10 +134,10 @@ collapse_folds_arrays_and_objects :: proc(test: ^testing.T) {
 @(test)
 collapse_reports_a_guard_that_always_fails :: proc(test: ^testing.T) {
 	source := `{
-		"type": "guard",
-		"condition": {"type": "greater",
-			"left": {"type": "number", "value": 1},
-			"right": {"type": "number", "value": 2}},
+		"type": "flow.guard",
+		"condition": {"type": "guard.greater",
+			"left": {"type": "value.number", "value": 1},
+			"right": {"type": "value.number", "value": 2}},
 		"message": "one is never greater than two"}`
 	_, report, ok := compiler.compile(transmute([]byte)source)
 	defer compiler.destroy_report(&report)
@@ -154,11 +154,11 @@ collapse_reports_a_guard_that_always_fails :: proc(test: ^testing.T) {
 @(test)
 collapse_reports_division_by_folded_zero :: proc(test: ^testing.T) {
 	source := `{
-		"type": "quotient",
-		"left": {"type": "number", "value": 1},
-		"right": {"type": "sum",
-			"left": {"type": "number", "value": 2},
-			"right": {"type": "number", "value": -2}}}`
+		"type": "number.quotient",
+		"left": {"type": "value.number", "value": 1},
+		"right": {"type": "number.sum",
+			"left": {"type": "value.number", "value": 2},
+			"right": {"type": "value.number", "value": -2}}}`
 	_, report, ok := compiler.compile(transmute([]byte)source)
 	defer compiler.destroy_report(&report)
 	testing.expect(test, !ok, "a division by a folded zero must not compile")
@@ -167,13 +167,13 @@ collapse_reports_division_by_folded_zero :: proc(test: ^testing.T) {
 @(test)
 collapsed_programs_round_trip_and_run_identically :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
-		"type": "sequence", "steps": [
-			{"type": "context_set",
-				"key": {"type": "text", "value": "score"},
-				"value": {"type": "sum",
-					"left": {"type": "number", "value": 40},
-					"right": {"type": "number", "value": 2}}},
-			{"type": "context_get", "key": {"type": "text", "value": "score"}}
+		"type": "flow.sequence", "steps": [
+			{"type": "context.set",
+				"key": {"type": "value.text", "value": "score"},
+				"value": {"type": "number.sum",
+					"left": {"type": "value.number", "value": 40},
+					"right": {"type": "value.number", "value": 2}}},
+			{"type": "context.get", "key": {"type": "value.text", "value": "score"}}
 		]}`)
 	if !ok {
 		return
