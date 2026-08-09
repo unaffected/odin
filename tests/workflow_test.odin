@@ -11,13 +11,13 @@ import "core:testing"
 import "../compiler"
 import "../engine"
 
-// Full pipeline against the given host. Returned values are deep-cloned
+// Full pipeline against the given app. Returned values are deep-cloned
 // into the temp allocator so the caller never dangles.
 @(private = "file")
-run_with_host :: proc(
+run_with_app :: proc(
 	test: ^testing.T,
 	source: string,
-	host: engine.Host,
+	app: engine.App,
 	location := #caller_location,
 ) -> (value: engine.Value, run_error: engine.Run_Error) {
 	program, report, ok := compiler.compile(transmute([]byte)source)
@@ -39,7 +39,7 @@ run_with_host :: proc(
 	}
 	defer engine.destroy(&loaded)
 
-	value, run_error = engine.run(&loaded, host)
+	value, run_error = engine.run(&loaded, app)
 	value = engine.clone_value(value, context.temp_allocator)
 	return
 }
@@ -50,7 +50,7 @@ run_source :: proc(
 	source: string,
 	location := #caller_location,
 ) -> (value: engine.Value, run_error: engine.Run_Error) {
-	return run_with_host(test, source, engine.Host{}, location)
+	return run_with_app(test, source, engine.App{}, location)
 }
 
 // The schema must fail compilation with a problem mentioning fragment.

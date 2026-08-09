@@ -34,7 +34,7 @@ run_toggle :: proc(t: ^testing.T, source: string, location := #caller_location) 
 	defer engine.destroy_context(&run_context)
 	running_engine := engine.Engine {
 		program     = &loaded,
-		host        = engine.default_host(),
+		app        = engine.default_app(),
 		run_context = &run_context,
 	}
 	defer delete(running_engine.frames)

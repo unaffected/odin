@@ -23,7 +23,7 @@ Runtime :: struct {
 	// the task declares. The engine runs it after every resolution.
 	verify:    proc(engine: ^Engine, node: Node, result: Value) -> Run_Error,
 	// pure marks a task the collapse pass may pre-calculate at compile
-	// time: same inputs, same output, no host, no context.
+	// time: same inputs, same output, no app, no context.
 	pure:      bool,
 }
 

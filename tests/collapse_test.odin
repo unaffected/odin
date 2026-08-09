@@ -186,7 +186,7 @@ collapsed_programs_round_trip_and_run_identically :: proc(test: ^testing.T) {
 	testing.expect_value(test, load_error, engine.Load_Error.None)
 	defer engine.destroy(&loaded)
 
-	value, run_error := engine.run(&loaded, engine.Host{})
+	value, run_error := engine.run(&loaded, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 42)
 

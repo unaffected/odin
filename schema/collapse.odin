@@ -32,7 +32,7 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 		consts   = builder.consts[:],
 		strings  = builder.strings[:],
 	}
-	// Pure tasks touch neither host nor context, so a bare engine
+	// Pure tasks touch neither app nor context, so a bare engine
 	// over the original tables evaluates them.
 	evaluation := engine.Engine {
 		program = &view,

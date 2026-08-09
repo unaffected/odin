@@ -1,7 +1,7 @@
 package request
 
 // request_send — request: a Request-shaped dictionary task — performs the
-// exchange through the host and outputs a Response-shaped dictionary:
+// exchange through the app and outputs a Response-shaped dictionary:
 // {"status": number, "headers": dictionary, "body": text}. Transport failure
 // is a run error; a non-2xx status is data the author guards. The body
 // stays a raw string — json_parse is explicit. node.a = request.
@@ -20,7 +20,7 @@ import "../../engine"
 schema_request_send := schema.Schema {
 	id          = .Request_Send,
 	name        = "request.send",
-	description = "Sends an HTTP request value through the host and outputs the response value.",
+	description = "Sends an HTTP request value through the app and outputs the response value.",
 	input       = {{name = "request", description = "The request dictionary: method, url, headers, body.", shape = .Task, produces = {kind = .Any}}},
 	output      = {kind = .Any},
 	validate    = validate_request_send,
@@ -85,17 +85,17 @@ resolve_request_send :: proc(running_engine: ^engine.Engine, node: engine.Node) 
 		body = text
 	}
 
-	host := running_engine.host
-	if host.request == nil {
+	app := running_engine.app
+	if app.request == nil {
 		// A nil transport is a missing capability, not a failed effect — the
-		// host was never equipped to send requests at all (aligned with the
-		// service/dns_resolve/reachable contract in host.odin; this proc
+		// app was never equipped to send requests at all (aligned with the
+		// service/dns_resolve/reachable contract in app.odin; this proc
 		// used to report .Effect_Failed here).
 		return nil, .Missing_Capability
 	}
-	status, response_headers, response_body, answered := host.request(host.user, method, url, headers, body)
+	status, response_headers, response_body, answered := app.request(app.user, method, url, headers, body)
 	if !answered {
-		// The host attempted the exchange and it failed — a real transport
+		// The app attempted the exchange and it failed — a real transport
 		// failure, distinct from the capability being absent.
 		return nil, .Effect_Failed
 	}

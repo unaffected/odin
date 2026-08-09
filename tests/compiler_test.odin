@@ -12,7 +12,7 @@ import "core:testing"
 import "../compiler"
 import "../engine"
 
-// --- test host: records log effects instead of performing them ---
+// --- test app: records log effects instead of performing them ---
 
 @(private = "file")
 Recorder :: struct {
@@ -51,7 +51,7 @@ expect_logs :: proc(test: ^testing.T, recorder: Recorder, expected: []string, lo
 	}
 }
 
-// Full pipeline: compile -> encode -> load -> run against a recording host.
+// Full pipeline: compile -> encode -> load -> run against a recording app.
 // Returned values are deep-cloned so the caller never dangles.
 @(private = "file")
 pipeline :: proc(
@@ -79,12 +79,12 @@ pipeline :: proc(
 	}
 	defer engine.destroy(&loaded)
 
-	host := engine.Host {
+	app := engine.App {
 		user   = recorder,
 		log    = record_log,
 		random = midpoint_random,
 	}
-	value, run_error = engine.run(&loaded, host)
+	value, run_error = engine.run(&loaded, app)
 	value = engine.clone_value(value, context.temp_allocator)
 	return
 }
@@ -472,7 +472,7 @@ random_draws_from_a_computed_range :: proc(test: ^testing.T) {
 	recorder: Recorder
 	defer destroy_recorder(&recorder)
 
-	// min = 1, max = 2 + 4 = 6; the test host always answers the midpoint.
+	// min = 1, max = 2 + 4 = 6; the test app always answers the midpoint.
 	value, run_error := pipeline(test, `{
 		"type": "effect.random",
 		"min": {"type": "value.number", "value": 1},

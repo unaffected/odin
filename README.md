@@ -13,7 +13,7 @@ loop or an API worker.
 | **Report** | Every problem a document has, collected in one pass, each with its JSON path. |
 | **Program** | The compiled binary artifact (`.rp`): flat node table + string table. |
 | **Engine** | Runs a program and produces a **Value** (null, toggle, number, text, list, or dictionary). |
-| **Host** | The procs an app supplies for impure tasks (log, http, record-service checks, DNS/reachability). |
+| **App** | The procs the application supplies for impure tasks (log, http, record-service checks, DNS/reachability). |
 | **Finding** | One structured validation result — `path`, `rule`, `negated`, `parameters`. Locale-free data; the `messages` package renders it into a sentence. |
 | **Alias** | A task declared as another task with inputs pre-bound (`number.is_number` = `value.is_type` + `kind: "number"`). Compiles away completely — byte-identical to the primitive. |
 | **Provenance** | The authored task id and document path per emitted node. A side artifact of the authoring build; absent from serving binaries. |
@@ -23,7 +23,7 @@ loop or an API worker.
 Every task implements the same five stages, and each stage is one proc.
 Validation guards a task's **inputs**; verification guards its
 **outputs** — which matters most where the output can be unexpected, i.e.
-every answer a host gives an impure task:
+every answer a app gives an impure task:
 
 | Stage | Proc | When | Question it answers |
 |-------|------|------|---------------------|
@@ -151,25 +151,25 @@ time, outputs at run time:
    `(Value, Run_Error)` — no panics. After every resolution the engine runs
    the task's `verify` proc, checking the value actually produced
    against the output schema. Division/modulo by zero is an error, and every
-   impure task calls through the `Host`, whose answer is checked before
-   resolution continues — a host that says it drew random(1, 6) and answers
+   impure task calls through the `App`, whose answer is checked before
+   resolution continues — a app that says it drew random(1, 6) and answers
    999 is a failed effect, not a value.
 
 ## Impure tasks
 
 The engine itself does no I/O or nondeterminism. Impure tasks (`effect.log`,
 `effect.random`, `request.send`, `validate.service`,
-`validate.dns_resolves`, `validate.reachable`) call a proc on `engine.Host`
+`validate.dns_resolves`, `validate.reachable`) call a proc on `engine.App`
 that the app provides:
 
 ```odin
-value, error := engine.run(&program, engine.Host{user = &my_state, log = my_log_proc})
+value, error := engine.run(&program, engine.App{user = &my_state, log = my_log_proc})
 ```
 
-The engine validates the task's inputs before calling the host and
-verifies the host's answer after. Future impure tasks (`request.send`
+The engine validates the task's inputs before calling the app and
+verifies the app's answer after. Future impure tasks (`request.send`
 already does; `db`, ...) each get a proc here — which is also what makes
-them mockable: the test suite runs workflows against a recording host and
+them mockable: the test suite runs workflows against a recording app and
 asserts on the calls, the same way the PHP prototype used Mockery.
 
 ## Task catalog
@@ -218,18 +218,18 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | flow | `flow.conditional` | `condition` (toggle), `on_pass`, `on_fail?` | branch value |
 | flow | `flow.guard` | `condition` (toggle), `message` (literal text) | null on pass; fails the run with the message otherwise |
 | context | `context.get`, `context.set`, `context.exists`, `context.type` | `key` (text task), ... | reads/writes the run context |
-| request | `request.send` | `request` (a Request-shaped dictionary task) | the response value (impure: host performs it) |
+| request | `request.send` | `request` (a Request-shaped dictionary task) | the response value (impure: app performs it) |
 | request | `request.header_get`, `request.header_set` | `message`, `name`, ... | header read/write, case-insensitive |
 | request | `request.create`, `request.get`, `request.post`, `request.put`, `request.patch`, `request.delete` | `method`/`url`/`headers?`/`body?` | Request-shaped dictionary (composites) |
 | codec | `codec.json_parse` | `text`, `fallback?` (resolved when the text is not valid JSON) | the parsed value |
 | codec | `codec.json_print` | `value` | JSON text |
-| effect | `effect.random` | `min`, `max` (number tasks) | number (impure: host draws it) |
-| effect | `effect.log` | `message`, `level?` (`debug`/`info`/`warning`/`error`) | null (impure: host logs it) |
+| effect | `effect.random` | `min`, `max` (number tasks) | number (impure: app draws it) |
+| effect | `effect.log` | `message`, `level?` (`debug`/`info`/`warning`/`error`) | null (impure: app logs it) |
 | validate | `validate.rule` | `check` (toggle), `path` (text task), `rule` (literal), `negated?`, `parameters?` | toggle; appends a Finding when it fails |
 | validate | `validate.field` | `checks` (toggle tasks) | toggle; bail-per-field — stops at the first failure |
 | validate | `validate.record` | `fields` (toggle tasks) | toggle; collects across fields without bailing |
-| validate | `validate.service` | `resource` (literal), `checks` (dictionary tasks) | toggle (impure: one batched host call per resource) |
-| validate | `validate.dns_resolves`, `validate.reachable` | `value` (text task) | toggle (impure: host answers; fails closed) |
+| validate | `validate.service` | `resource` (literal), `checks` (dictionary tasks) | toggle (impure: one batched app call per resource) |
+| validate | `validate.dns_resolves`, `validate.reachable` | `value` (text task) | toggle (impure: app answers; fails closed) |
 
 `text.charset`'s hexadecimal class is spelled `hex`, not `hexadecimal` —
 `"class": "hexadecimal"` is refused at author time. The *alias* is named
@@ -244,7 +244,7 @@ toggles and compose through `logic` — `logic.all` is allOf, `logic.some` is
 anyOf, `logic.none` is noneOf, exactly the Respect Validation composition
 model. Enforcement is `flow.guard`: true passes and outputs null, false
 stops the run with `Run_Error.Guard_Failed` and records the message on
-`Engine.failed_guard_message` for the host or CLI to report. Size rules are
+`Engine.failed_guard_message` for the app or CLI to report. Size rules are
 composed, not enumerated: `value.length` turns text, a list, or a
 dictionary into a number, and the number guards do the rest —
 `guard.between` over `value.length` instead of a family of
@@ -265,7 +265,7 @@ Stopping the run is only one of the two answers. The other is **collecting**:
 problems come back in one pass; `validate.field` bails after a field's first
 failure, `validate.record` does not bail between fields, and
 `validate.service` batches every storage-backed check for a resource into a
-single host call. Findings are locale-free data — the `messages` package
+single app call. Findings are locale-free data — the `messages` package
 renders them, resolving each template through field override → application
 override → locale catalog → rule default → fallback.
 
@@ -313,7 +313,7 @@ mechanical — one file and two registration lines:
 3. Register it in both tables in `tasks/catalog.odin`. The runtime
    catalog is an exhaustive enumerated array, so a missing registration is a
    compile error.
-4. Impure? Give it a proc on `Host` (`engine/host.odin`) instead of doing
+4. Impure? Give it a proc on `App` (`engine/app.odin`) instead of doing
    I/O directly.
 
 A future value type (a date, a vector, an ObjectId, ...) is the same recipe

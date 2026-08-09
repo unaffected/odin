@@ -35,7 +35,7 @@ run_with_context :: proc(t: ^testing.T, source: string, seed: map[string]engine.
 
 	running = engine.Engine {
 		program     = &program,
-		host        = engine.default_host(),
+		app        = engine.default_app(),
 		run_context = new_clone(run_context),
 	}
 	result, error = engine.run(&running)

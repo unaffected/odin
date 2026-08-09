@@ -1,30 +1,30 @@
 package validate
 
 // service — resource: literal text, checks: [Task -> Dictionary] — the
-// batched, host-backed record-service check. One node = one resource = one
-// host call: the rules->program compiler groups every service rule for a
-// target resource into a single validate.service node so the host never
+// batched, app-backed record-service check. One node = one resource = one
+// app call: the rules->program compiler groups every service rule for a
+// target resource into a single validate.service node so the app never
 // takes more than one storage round trip per resource per run. Each check
 // is a dictionary built with value.dictionary: {rule: text, field: text,
 // path: text, value: any, parameters?: dictionary}. Impure — it always
-// calls the host and, on a per-check failure, appends a Finding — so this
+// calls the app and, on a per-check failure, appends a Finding — so this
 // node is never folded.
 //
 // node operands: [0] resource (text ref), [1..] one node ref per check,
 // each resolving to a Dictionary. node.count is 1 + len(checks).
 //
 // resolve: resolves every check dictionary, marshals them into
-// []engine.Service_Check (temp allocator), makes exactly one host.service
-// call, then for each check the host marked failed, appends a finding at
+// []engine.Service_Check (temp allocator), makes exactly one app.service
+// call, then for each check the app marked failed, appends a finding at
 // that check's path with that check's rule and parameters. Output: whether
 // every check passed.
 //
 // This validator fails closed on three branches, never open:
-//   1. a nil host.service proc         -> .Missing_Capability
-//   2. ok = false from host.service    -> .Missing_Capability
+//   1. a nil app.service proc         -> .Missing_Capability
+//   2. ok = false from app.service    -> .Missing_Capability
 //   3. len(passed) != len(checks)      -> .Effect_Failed
-// The third is the host answering a batch of a different length from the
-// one it was handed. That is a broken host contract, not a validation
+// The third is the app answering a batch of a different length from the
+// one it was handed. That is a broken app contract, not a validation
 // outcome: the answers cannot be matched to the checks that produced
 // them, so the run is refused rather than an alignment guessed and
 // checks nobody actually ran reported as passing.
@@ -37,7 +37,7 @@ import "../../engine"
 schema_validate_service := schema.Schema {
 	id          = .Service_Check,
 	name        = "validate.service",
-	description = "Runs a batch of record-service checks against one resource through the host, in a single round trip.",
+	description = "Runs a batch of record-service checks against one resource through the app, in a single round trip.",
 	input       = {
 		{name = "resource", description = "The target resource name.", shape = .Text_Literal},
 		{
@@ -129,16 +129,16 @@ resolve_validate_service :: proc(running_engine: ^engine.Engine, node: engine.No
 		paths[position] = path
 	}
 
-	host := running_engine.host
-	if host.service == nil {
+	app := running_engine.app
+	if app.service == nil {
 		return nil, .Missing_Capability
 	}
-	passed, ok := host.service(host.user, resource, checks)
+	passed, ok := app.service(app.user, resource, checks)
 	if !ok {
 		return nil, .Missing_Capability
 	}
 	if len(passed) != check_count {
-		// The host answered a batch shaped differently from the checks it
+		// The app answered a batch shaped differently from the checks it
 		// was given — a contract violation, not a validation outcome.
 		return nil, .Effect_Failed
 	}

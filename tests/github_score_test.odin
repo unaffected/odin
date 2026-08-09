@@ -68,11 +68,11 @@ github_event_score_workflow_end_to_end :: proc(test: ^testing.T) {
 	defer engine.destroy(&loaded)
 
 	server: Fixture_Server
-	host := engine.Host {
+	app := engine.App {
 		user    = &server,
 		request = serve_fixture_events,
 	}
-	value, run_error := engine.run(&loaded, host)
+	value, run_error := engine.run(&loaded, app)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 9)
 	testing.expect_value(test, server.requested_url, "https://api.github.com/users/cklmercer/events")

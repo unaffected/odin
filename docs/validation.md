@@ -173,7 +173,7 @@ a single render pass.
 ## Verification: `value.verify`
 
 `value.verify(value, schema)` is the opt-in gate on untrusted values — a
-host response, a parsed payload, anything from outside. It hands the value
+app response, a parsed payload, anything from outside. It hands the value
 through unchanged on a match; on a mismatch it appends one finding per
 problem (rules `type`, `required`, `schema_invalid`, paths like
 `$.items.1.quantity`) and fails the run with `.Verification_Failed`.
@@ -219,7 +219,7 @@ author hears about it at author time, not in production.
 ## Service-backed rules
 
 `exists`, `unique` and `references` need storage, so they go through the
-host — batched:
+app — batched:
 
 ```json
 {"type": "validate.service",
@@ -233,13 +233,13 @@ host — batched:
  ]}
 ```
 
-One node, one resource, one host call, however many checks:
+One node, one resource, one app call, however many checks:
 
 ```odin
 service :: proc(user: rawptr, resource: string, checks: []engine.Service_Check) -> (passed: []bool, ok: bool)
 ```
 
-The host answers one toggle per check, in order. Each false answer becomes a
+The app answers one toggle per check, in order. Each false answer becomes a
 finding at that check's `path`, with that check's `rule` and `parameters`.
 
 **Fail-closed.** A nil `service` proc, `ok = false`, or an answer whose
@@ -247,7 +247,7 @@ length does not match the batch fails the run (`.Missing_Capability`,
 `.Effect_Failed`). A validator that cannot be run never reports success.
 
 `validate.dns_resolves` and `validate.reachable` are the same bargain for
-network checks: host procs, fail-closed, one call each.
+network checks: app procs, fail-closed, one call each.
 
 ## The validator catalog
 

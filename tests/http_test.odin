@@ -1,6 +1,6 @@
 package tests
 
-// The HTTP primitives against a recording mock host. Same full-pipeline
+// The HTTP primitives against a recording mock app. Same full-pipeline
 // discipline as the other suites: compile -> encode -> load -> run.
 
 import "core:strings"
@@ -46,10 +46,10 @@ record_request :: proc(
 }
 
 @(private = "file")
-run_with_host :: proc(
+run_with_app :: proc(
 	test: ^testing.T,
 	source: string,
-	host: engine.Host,
+	app: engine.App,
 	location := #caller_location,
 ) -> (value: engine.Value, run_error: engine.Run_Error) {
 	program, report, ok := compiler.compile(transmute([]byte)source)
@@ -71,7 +71,7 @@ run_with_host :: proc(
 	}
 	defer engine.destroy(&loaded)
 
-	value, run_error = engine.run(&loaded, host)
+	value, run_error = engine.run(&loaded, app)
 	value = engine.clone_value(value, context.temp_allocator)
 	return
 }
@@ -84,13 +84,13 @@ REQUEST_OBJECT :: `{"type": "value.dictionary", "entries": {
 	"body": {"type": "value.null"}}}`
 
 @(test)
-request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
+request_send_calls_the_app_and_shapes_the_response :: proc(test: ^testing.T) {
 	recording: Recorded_Request
-	host := engine.Host {
+	app := engine.App {
 		user    = &recording,
 		request = record_request,
 	}
-	value, run_error := run_with_host(test, `{"type": "request.send", "request": ` + REQUEST_OBJECT + `}`, host)
+	value, run_error := run_with_app(test, `{"type": "request.send", "request": ` + REQUEST_OBJECT + `}`, app)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 
 	response := value.(map[string]engine.Value)
@@ -102,35 +102,35 @@ request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
 }
 
 @(test)
-request_send_without_a_capable_host_fails_cleanly :: proc(test: ^testing.T) {
-	_, run_error := run_with_host(test, `{"type": "request.send", "request": ` + REQUEST_OBJECT + `}`, engine.Host{})
+request_send_without_a_capable_app_fails_cleanly :: proc(test: ^testing.T) {
+	_, run_error := run_with_app(test, `{"type": "request.send", "request": ` + REQUEST_OBJECT + `}`, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.Missing_Capability)
 }
 
 @(test)
 header_get_matches_case_insensitively :: proc(test: ^testing.T) {
 	recording: Recorded_Request
-	host := engine.Host {
+	app := engine.App {
 		user    = &recording,
 		request = record_request,
 	}
-	value, run_error := run_with_host(test, `{
+	value, run_error := run_with_app(test, `{
 		"type": "request.header_get",
 		"message": {"type": "request.send", "request": ` + REQUEST_OBJECT + `},
-		"name": {"type": "value.text", "value": "content-type"}}`, host)
+		"name": {"type": "value.text", "value": "content-type"}}`, app)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "application/json")
 }
 
 @(test)
 header_set_normalizes_and_replaces :: proc(test: ^testing.T) {
-	value, run_error := run_with_host(test, `{
+	value, run_error := run_with_app(test, `{
 		"type": "request.header_get",
 		"message": {"type": "request.header_set",
 			"message": ` + REQUEST_OBJECT + `,
 			"name": {"type": "value.text", "value": "Accept"},
 			"value": {"type": "value.text", "value": "text/html"}},
-		"name": {"type": "value.text", "value": "ACCEPT"}}`, engine.Host{})
+		"name": {"type": "value.text", "value": "ACCEPT"}}`, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "text/html")
 }
@@ -163,14 +163,14 @@ request_get_compiles_to_request_send_over_an_object :: proc(test: ^testing.T) {
 @(test)
 request_post_sends_method_and_body :: proc(test: ^testing.T) {
 	recording: Recorded_Request
-	host := engine.Host {
+	app := engine.App {
 		user    = &recording,
 		request = record_request,
 	}
-	_, run_error := run_with_host(test, `{
+	_, run_error := run_with_app(test, `{
 		"type": "request.post",
 		"url": {"type": "value.text", "value": "https://example.test/items"},
-		"body": {"type": "codec.json_print", "value": {"type": "value.dictionary", "entries": {"name": {"type": "value.text", "value": "odin"}}}}}`, host)
+		"body": {"type": "codec.json_print", "value": {"type": "value.dictionary", "entries": {"name": {"type": "value.text", "value": "odin"}}}}}`, app)
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, recording.method, "POST")
 	testing.expect_value(test, recording.body, `{"name":"odin"}`)
@@ -180,7 +180,7 @@ request_post_sends_method_and_body :: proc(test: ^testing.T) {
 // request_send(request_create(METHOD, ...)) shape request.get and
 // request.post already prove; what these assert is that each one names its
 // own method — a copy-paste slip in emit_request_method would otherwise go
-// unnoticed until a host saw the wrong verb.
+// unnoticed until a app saw the wrong verb.
 @(test)
 request_put_patch_and_delete_send_their_own_methods :: proc(test: ^testing.T) {
 	Method_Case :: struct {
@@ -195,7 +195,7 @@ request_put_patch_and_delete_send_their_own_methods :: proc(test: ^testing.T) {
 	}
 	for method_case in cases {
 		recording: Recorded_Request
-		host := engine.Host {
+		app := engine.App {
 			user    = &recording,
 			request = record_request,
 		}
@@ -209,7 +209,7 @@ request_put_patch_and_delete_send_their_own_methods :: proc(test: ^testing.T) {
 			},
 			context.temp_allocator,
 		)
-		_, run_error := run_with_host(test, source, host)
+		_, run_error := run_with_app(test, source, app)
 		testing.expect_value(test, run_error, engine.Run_Error.None)
 		testing.expect_value(test, recording.method, method_case.method)
 		testing.expect_value(test, recording.url, "https://example.test/items/1")
@@ -218,12 +218,12 @@ request_put_patch_and_delete_send_their_own_methods :: proc(test: ^testing.T) {
 
 @(test)
 request_create_builds_without_sending :: proc(test: ^testing.T) {
-	value, run_error := run_with_host(test, `{
+	value, run_error := run_with_app(test, `{
 		"type": "value.get",
 		"value": {"type": "request.create",
 			"method": "PUT",
 			"url": {"type": "value.text", "value": "https://example.test/items/1"}},
-		"path": {"type": "value.text", "value": "method"}}`, engine.Host{})
+		"path": {"type": "value.text", "value": "method"}}`, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "PUT")
 }

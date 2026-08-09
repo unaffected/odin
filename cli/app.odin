@@ -1,6 +1,6 @@
 package main
 
-// The CLI's host: everything default_host offers, plus real HTTP through
+// The CLI's app: everything default_app offers, plus real HTTP through
 // curl — Odin core has no TLS, and curl is everywhere the CLI is. curl -s
 // -i -L captures every header block and the body; on redirects the LAST
 // header block describes the body, so parsing keeps the final one.
@@ -12,10 +12,10 @@ import "core:strings"
 
 import "../engine"
 
-cli_host :: proc() -> engine.Host {
-	host := engine.default_host()
-	host.request = curl_request
-	return host
+cli_app :: proc() -> engine.App {
+	app := engine.default_app()
+	app.request = curl_request
+	return app
 }
 
 curl_request :: proc(

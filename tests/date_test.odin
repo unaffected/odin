@@ -44,7 +44,7 @@ run_source :: proc(test: ^testing.T, source: string, location := #caller_locatio
 	}
 	defer engine.destroy(&loaded)
 
-	value, run_error = engine.run(&loaded, engine.Host{})
+	value, run_error = engine.run(&loaded, engine.App{})
 	value = engine.clone_value(value, context.temp_allocator)
 	return
 }

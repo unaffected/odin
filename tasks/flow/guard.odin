@@ -3,7 +3,7 @@ package flow
 // guard — condition: toggle task, message: literal string — enforces
 // a condition. True passes and outputs null, so a guard sits naturally as a
 // sequence step; false fails the run with Guard_Failed, and the engine
-// records the message for the host or CLI to report. This is the
+// records the message for the app or CLI to report. This is the
 // enforcement half of validation: predicates from the guard domain say
 // whether, this task says or else. node.a is the condition node,
 // node.b is the message string index.

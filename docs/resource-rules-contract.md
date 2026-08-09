@@ -30,8 +30,8 @@ data-platform plan changes its answers to the "where" and "when" questions.
    bag. Findings are locale-free data; no prose is produced at run time.
 4. **Service checks batch per resource.** Every rule that needs storage
    (`exists`, `unique`, `references`) for one resource compiles into a
-   single `validate.service` node, so the host is asked once per resource
-   per run, no matter how many such rules the author wrote. The host
+   single `validate.service` node, so the app is asked once per resource
+   per run, no matter how many such rules the author wrote. The app
    contract is fail-closed on three branches, never a silent pass: no
    `service` proc is `.Missing_Capability`, `ok = false` is
    `.Missing_Capability`, and an answer batch whose length differs from the
@@ -170,7 +170,7 @@ the serving binary zero bytes.
 
 ### 3. The finding bag for a failing write
 
-Write `{"email": "nope", "age": 16}` against a host whose `unique` check
+Write `{"email": "nope", "age": 16}` against a app whose `unique` check
 answers false. The run completes cleanly (`Run_Error.None`) and outputs
 `false`, with three findings in this order:
 
@@ -178,7 +178,7 @@ answers false. The run completes cleanly (`Run_Error.None`) and outputs
 |---|------|------|------------|-------------|
 | 0 | `email` | `email` | — | node 11 (`required` passed; `email` failed, and bail stops the field there) |
 | 1 | `age` | `min` | `{min: 18}` | node 26 (`number` passed first) |
-| 2 | `email` | `unique` | — | node 35, in the single host call |
+| 2 | `email` | `unique` | — | node 35, in the single app call |
 
 The order is fixed: document order across fields, rule order within a field,
 service findings in the order the checks were authored on the node. The same
@@ -225,7 +225,7 @@ program, the rules, or the findings changing at all.
 - Where rule declarations live, and what authoring surface produces them.
 - When programs are (re)compiled and when they run.
 - Whether service checks are gated behind pure-rule success.
-- What the host does for `unique` / `exists` / `references` — only that it
+- What the app does for `unique` / `exists` / `references` — only that it
   is asked once per resource per run, and that refusing to answer fails the
   run rather than passing it.
 

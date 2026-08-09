@@ -20,7 +20,7 @@ package tests
 //   composite         a schema.find hit whose id IS .Invalid (it compiles
 //                     away; no run-time existence)
 //   alias             a schema.find_alias hit
-//   host-backed       a schema.find hit (validate.service and the two
+//   app-backed       a schema.find hit (validate.service and the two
 //                     predicate tasks are all shipped and impure)
 //   composite (recipe documented; not shipped as a named task)
 //                     deliberately NOT resolved: "not shipped as a named
@@ -53,7 +53,7 @@ Resolution :: enum {
 	Kernel_Primitive, // schema.find, id != .Invalid
 	Composite, // schema.find, id == .Invalid
 	Alias, // schema.find_alias
-	Registered, // schema.find, either id — host-backed
+	Registered, // schema.find, either id — app-backed
 }
 
 Allowed_Disposition :: struct {
@@ -68,7 +68,7 @@ ALLOWED_DISPOSITIONS := []Allowed_Disposition {
 	{prefix = "kernel primitive", resolution = .Kernel_Primitive},
 	{prefix = "alias", resolution = .Alias},
 	{prefix = "composite", resolution = .Composite},
-	{prefix = "host-backed", resolution = .Registered},
+	{prefix = "app-backed", resolution = .Registered},
 	{prefix = "rejected", resolution = .None},
 }
 

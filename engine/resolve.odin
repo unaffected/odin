@@ -3,7 +3,7 @@ package engine
 // Resolution. The engine walks a typechecked program by node index and
 // resolves it to a Value, then verifies each task's output before
 // handing it to the parent. No proc here panics: every failure path returns
-// a Run_Error, and every impure task goes through the Host so effects
+// a Run_Error, and every impure task goes through the App so effects
 // stay auditable and mockable.
 
 Run_Error :: enum {
@@ -14,7 +14,7 @@ Run_Error :: enum {
 	Division_By_Zero,
 	Invalid_Range,
 	Effect_Failed,
-	Missing_Capability, // an impure task ran on a host with a nil proc (or ok = false) for the capability it needs
+	Missing_Capability, // an impure task ran on a app with a nil proc (or ok = false) for the capability it needs
 	Guard_Failed,
 	Missing_Context, // a context task ran on an engine with no run context
 	Reserved_Key, // context_set on a "$"-prefixed key

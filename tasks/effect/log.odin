@@ -1,7 +1,7 @@
 package effect
 
 // log — message: string, level?: "debug"|"info"|"warning"|"error" —
-// outputs null. Impure: the host performs the logging. node.a is the
+// outputs null. Impure: the app performs the logging. node.a is the
 // message string index, node.b is the Log_Level.
 
 import "core:encoding/json"
@@ -12,7 +12,7 @@ import "../../engine"
 schema_effect_log := schema.Schema {
 	id          = .Log,
 	name        = "effect.log",
-	description = "Asks the host to log a message; outputs null.",
+	description = "Asks the app to log a message; outputs null.",
 	input       = {
 		{name = "message", description = "The message to log.", shape = .Text_Literal},
 		{name = "level", description = "The severity to log at; info when absent.", shape = .Choice, requirement = .Optional, choices = {"debug", "info", "warning", "error"}},
@@ -61,18 +61,18 @@ typecheck_effect_log :: proc(program: engine.Program, node: engine.Node, index: 
 }
 
 resolve_effect_log :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
-	// Validate the inputs before asking the host for the effect.
+	// Validate the inputs before asking the app for the effect.
 	operands := engine.operands(running_engine, node) or_return
 	message := engine.operand_text(running_engine, operands[0]) or_return
 	level := engine.operand_payload(operands[1])
 	if level > u32(max(engine.Log_Level)) {
 		return nil, .Invalid_Node
 	}
-	host := running_engine.host
-	if host.log == nil {
+	app := running_engine.app
+	if app.log == nil {
 		return nil, .Effect_Failed
 	}
-	if !host.log(host.user, engine.Log_Level(level), message) {
+	if !app.log(app.user, engine.Log_Level(level), message) {
 		return nil, .Effect_Failed
 	}
 	return nil, .None

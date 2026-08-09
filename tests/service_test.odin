@@ -1,9 +1,9 @@
 package tests
 
 // The service-backed validators: validate.service — one node, one
-// resource, one host call, batched across every check the author grouped
-// onto it — and the two host-backed predicates, validate.dns_resolves and
-// validate.reachable. All three fail closed: a nil host proc, or ok = false
+// resource, one app call, batched across every check the author grouped
+// onto it — and the two app-backed predicates, validate.dns_resolves and
+// validate.reachable. All three fail closed: a nil app proc, or ok = false
 // from one that exists, is .Missing_Capability, never a silent pass.
 
 import "core:testing"
@@ -32,12 +32,12 @@ record_service :: proc(user: rawptr, resource: string, checks: []engine.Service_
 	return answers, true
 }
 
-// run_with_host_and_context is run_with_context (validate_test.odin) with
-// the host made explicit, so these tests can hand it a recording mock or a
-// deliberately incapable default_host() and still get the engine back to
+// run_with_app_and_context is run_with_context (validate_test.odin) with
+// the app made explicit, so these tests can hand it a recording mock or a
+// deliberately incapable default_app() and still get the engine back to
 // inspect its findings bag.
 @(private = "file")
-run_with_host_and_context :: proc(t: ^testing.T, source: string, host: engine.Host, location := #caller_location) -> (running: engine.Engine, program: engine.Program, result: engine.Value, error: engine.Run_Error) {
+run_with_app_and_context :: proc(t: ^testing.T, source: string, app: engine.App, location := #caller_location) -> (running: engine.Engine, program: engine.Program, result: engine.Value, error: engine.Run_Error) {
 	compiled, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expectf(t, ok, "compile failed: %v", report.problems, loc = location)
 	compiler.destroy_report(&report)
@@ -49,7 +49,7 @@ run_with_host_and_context :: proc(t: ^testing.T, source: string, host: engine.Ho
 	run_context := engine.make_context()
 	running = engine.Engine {
 		program     = &program,
-		host        = host,
+		app        = app,
 		run_context = new_clone(run_context),
 	}
 	result, error = engine.run(&running)
@@ -89,11 +89,11 @@ SERVICE_SOURCE :: `{
 @(test)
 test_service_batches_one_call_per_resource :: proc(t: ^testing.T) {
 	recording: Service_Recording
-	host := engine.Host {
+	app := engine.App {
 		user    = &recording,
 		service = record_service,
 	}
-	running, program, result, error := run_with_host_and_context(t, SERVICE_SOURCE, host)
+	running, program, result, error := run_with_app_and_context(t, SERVICE_SOURCE, app)
 	defer destroy_run(&running, &program)
 
 	testing.expect_value(t, error, engine.Run_Error.None)
@@ -105,7 +105,7 @@ test_service_batches_one_call_per_resource :: proc(t: ^testing.T) {
 	testing.expect_value(t, running.findings[0].rule, "exists")
 }
 
-// A host that answers a batch of the wrong length: three checks in, two
+// A app that answers a batch of the wrong length: three checks in, two
 // answers out. The engine cannot tell which answer belongs to which check,
 // so the run is refused.
 @(private = "file")
@@ -120,13 +120,13 @@ answer_short_batch :: proc(user: rawptr, resource: string, checks: []engine.Serv
 @(test)
 test_service_fails_closed_on_a_mismatched_batch_length :: proc(t: ^testing.T) {
 	// The third fail-closed branch (see tasks/validate/service.odin's
-	// header and docs/resource-rules-contract.md): a broken host contract
+	// header and docs/resource-rules-contract.md): a broken app contract
 	// is .Effect_Failed, and no finding is invented from the answers that
 	// did arrive.
-	host := engine.Host {
+	app := engine.App {
 		service = answer_short_batch,
 	}
-	running, program, _, error := run_with_host_and_context(t, SERVICE_SOURCE, host)
+	running, program, _, error := run_with_app_and_context(t, SERVICE_SOURCE, app)
 	defer destroy_run(&running, &program)
 
 	testing.expect_value(t, error, engine.Run_Error.Effect_Failed)
@@ -135,7 +135,7 @@ test_service_fails_closed_on_a_mismatched_batch_length :: proc(t: ^testing.T) {
 
 @(test)
 test_service_fails_closed_without_capability :: proc(t: ^testing.T) {
-	running, program, _, error := run_with_host_and_context(t, SERVICE_SOURCE, engine.default_host())
+	running, program, _, error := run_with_app_and_context(t, SERVICE_SOURCE, engine.default_app())
 	defer destroy_run(&running, &program)
 
 	testing.expect_value(t, error, engine.Run_Error.Missing_Capability)
@@ -165,43 +165,43 @@ record_reachable :: proc(user: rawptr, url: string) -> (answered: bool, ok: bool
 @(test)
 test_dns_and_reachable_predicates :: proc(t: ^testing.T) {
 	recording: Predicate_Recording
-	host := engine.Host {
+	app := engine.App {
 		user        = &recording,
 		dns_resolve = record_dns_resolve,
 		reachable   = record_reachable,
 	}
 
 	resolves_source := `{"type": "validate.dns_resolves", "value": {"type": "value.text", "value": "example.com"}}`
-	resolves_running, resolves_program, resolves_result, resolves_error := run_with_host_and_context(t, resolves_source, host)
+	resolves_running, resolves_program, resolves_result, resolves_error := run_with_app_and_context(t, resolves_source, app)
 	defer destroy_run(&resolves_running, &resolves_program)
 	testing.expect_value(t, resolves_error, engine.Run_Error.None)
 	testing.expect_value(t, resolves_result.(bool), true)
 	testing.expect_value(t, recording.dns_calls, 1)
 
 	unresolved_source := `{"type": "validate.dns_resolves", "value": {"type": "value.text", "value": "missing.invalid"}}`
-	unresolved_running, unresolved_program, unresolved_result, unresolved_error := run_with_host_and_context(t, unresolved_source, host)
+	unresolved_running, unresolved_program, unresolved_result, unresolved_error := run_with_app_and_context(t, unresolved_source, app)
 	defer destroy_run(&unresolved_running, &unresolved_program)
 	testing.expect_value(t, unresolved_error, engine.Run_Error.None)
 	testing.expect_value(t, unresolved_result.(bool), false)
 
 	reachable_source := `{"type": "validate.reachable", "value": {"type": "value.text", "value": "https://example.test/"}}`
-	reachable_running, reachable_program, reachable_result, reachable_error := run_with_host_and_context(t, reachable_source, host)
+	reachable_running, reachable_program, reachable_result, reachable_error := run_with_app_and_context(t, reachable_source, app)
 	defer destroy_run(&reachable_running, &reachable_program)
 	testing.expect_value(t, reachable_error, engine.Run_Error.None)
 	testing.expect_value(t, reachable_result.(bool), true)
 	testing.expect_value(t, recording.reachable_calls, 1)
 
 	unreachable_source := `{"type": "validate.reachable", "value": {"type": "value.text", "value": "https://example.test/gone"}}`
-	unreachable_running, unreachable_program, unreachable_result, unreachable_error := run_with_host_and_context(t, unreachable_source, host)
+	unreachable_running, unreachable_program, unreachable_result, unreachable_error := run_with_app_and_context(t, unreachable_source, app)
 	defer destroy_run(&unreachable_running, &unreachable_program)
 	testing.expect_value(t, unreachable_error, engine.Run_Error.None)
 	testing.expect_value(t, unreachable_result.(bool), false)
 
-	dns_no_capability_running, dns_no_capability_program, _, dns_no_capability_error := run_with_host_and_context(t, resolves_source, engine.default_host())
+	dns_no_capability_running, dns_no_capability_program, _, dns_no_capability_error := run_with_app_and_context(t, resolves_source, engine.default_app())
 	defer destroy_run(&dns_no_capability_running, &dns_no_capability_program)
 	testing.expect_value(t, dns_no_capability_error, engine.Run_Error.Missing_Capability)
 
-	reachable_no_capability_running, reachable_no_capability_program, _, reachable_no_capability_error := run_with_host_and_context(t, reachable_source, engine.default_host())
+	reachable_no_capability_running, reachable_no_capability_program, _, reachable_no_capability_error := run_with_app_and_context(t, reachable_source, engine.default_app())
 	defer destroy_run(&reachable_no_capability_running, &reachable_no_capability_program)
 	testing.expect_value(t, reachable_no_capability_error, engine.Run_Error.Missing_Capability)
 }

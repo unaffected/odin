@@ -8,7 +8,7 @@ package engine
 //   program.odin    Program, Node, Kind — the compiled form
 //   type.odin       Type, Type_Kind, Property — structural output types
 //   value.odin      Value, Log_Level — what resolution produces
-//   host.odin       Host — the procs an app supplies for impure tasks
+//   app.odin       App — the procs an app supplies for impure tasks
 //   catalog.odin    the runtime catalog, registered by the tasks package
 //   typecheck.odin  load-time typecheck of structure and types
 //   resolve.odin    run-time resolution
@@ -28,15 +28,15 @@ NO_FAILED_NODE :: max(u32)
 
 Engine :: struct {
 	program:              ^Program,
-	host:                 Host,
+	app:                 App,
 	run_context:          ^Context, // nil is allowed: context tasks then fail with .Missing_Context
 	frames:               [dynamic]Callback_Frame, // the $callback stack; reduce pushes and pops
-	// The message of the guard that failed the run, for hosts and the CLI to
+	// The message of the guard that failed the run, for apps and the CLI to
 	// report. Empty unless run returned .Guard_Failed; points into the
 	// program's string table.
 	failed_guard_message: string,
 	// The node whose resolve or verify first failed the run (innermost),
-	// NO_FAILED_NODE while none has. For hosts and the CLI to attribute
+	// NO_FAILED_NODE while none has. For apps and the CLI to attribute
 	// errors through authoring-side provenance.
 	failed_node:          u32,
 	// Structured validation findings accumulated over the run. See
@@ -55,7 +55,7 @@ Engine :: struct {
 	findings_allocator:   runtime.Allocator,
 }
 
-// run accepts either a configured Engine or a bare program with a host.
+// run accepts either a configured Engine or a bare program with a app.
 run :: proc {
 	run_engine,
 	run_program,
@@ -83,12 +83,12 @@ run_engine :: proc(engine: ^Engine) -> (result: Value, error: Run_Error) {
 // the bag alive on that caller-owned Engine until the caller reads it and
 // calls destroy_findings. A middleware pipeline does exactly that, with a
 // shared context, one run_engine call per program.
-run_program :: proc(program: ^Program, host: Host) -> (result: Value, error: Run_Error) {
+run_program :: proc(program: ^Program, app: App) -> (result: Value, error: Run_Error) {
 	fresh := make_context()
 	defer destroy_context(&fresh)
 	engine := Engine {
 		program     = program,
-		host        = host,
+		app        = app,
 		run_context = &fresh,
 	}
 	defer delete(engine.frames)

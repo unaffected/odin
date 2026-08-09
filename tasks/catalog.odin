@@ -26,7 +26,7 @@ package tasks
 //      lifecycle procs. A new domain is a new directory.
 //   3. Add the Schema to the list below. That is the whole
 //      registration.
-//   4. Impure? Give it a proc on Host (engine/host.odin) instead of
+//   4. Impure? Give it a proc on App (engine/app.odin) instead of
 //      touching the outside world directly, and leave pure = false.
 
 import "base:runtime"
@@ -245,7 +245,7 @@ schema_catalog := [?]schema.Schema {
 	codec.schema_codec_json_parse,
 	codec.schema_codec_json_print,
 
-	// effect — impure host effects.
+	// effect — impure app effects.
 	effect.schema_effect_log,
 	effect.schema_effect_random,
 
@@ -254,7 +254,7 @@ schema_catalog := [?]schema.Schema {
 	validate.schema_validate_field,
 	validate.schema_validate_record,
 
-	// validate — service-backed validators (Task 17): batched, host-backed,
+	// validate — service-backed validators (Task 17): batched, app-backed,
 	// fail-closed.
 	validate.schema_validate_service,
 	validate.schema_validate_dns_resolves,

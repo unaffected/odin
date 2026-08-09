@@ -13,7 +13,7 @@ package engine
 //
 //   Open world. A property the value carries and the schema does not name
 //   is accepted, with no finding. A schema says what must be true, not
-//   what may exist — extra keys in a host's answer are normal, and a
+//   what may exist — extra keys in a app's answer are normal, and a
 //   verify that rejected them would break on every upstream addition.
 //
 //   `required` may only name a declared property. `{"type": "object",

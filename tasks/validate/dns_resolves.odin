@@ -1,7 +1,7 @@
 package validate
 
 // dns_resolves — value: text task — whether the domain resolves in DNS,
-// answered by the host. A plain impure predicate: wrap it in validate.rule
+// answered by the app. A plain impure predicate: wrap it in validate.rule
 // for a structured finding, like every other predicate.
 
 import "core:encoding/json"
@@ -12,7 +12,7 @@ import "../../engine"
 schema_validate_dns_resolves := schema.Schema {
 	id          = .Dns_Resolve,
 	name        = "validate.dns_resolves",
-	description = "Whether the domain resolves in DNS, answered by the host.",
+	description = "Whether the domain resolves in DNS, answered by the app.",
 	input       = {{name = "value", description = "The domain to resolve.", shape = .Task, produces = {kind = .Text}}},
 	output      = {kind = .Toggle},
 	validate    = validate_validate_dns_resolves,
@@ -43,11 +43,11 @@ resolve_validate_dns_resolves :: proc(running_engine: ^engine.Engine, node: engi
 	operands := engine.operands(running_engine, node) or_return
 	domain := engine.resolve_string_operand(running_engine, operands[0]) or_return
 
-	host := running_engine.host
-	if host.dns_resolve == nil {
+	app := running_engine.app
+	if app.dns_resolve == nil {
 		return nil, .Missing_Capability
 	}
-	resolved, ok := host.dns_resolve(host.user, domain)
+	resolved, ok := app.dns_resolve(app.user, domain)
 	if !ok {
 		return nil, .Missing_Capability
 	}

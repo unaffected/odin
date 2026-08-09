@@ -42,7 +42,7 @@ test_run_error_attributes_to_authored_alias :: proc(t: ^testing.T) {
 	defer engine.destroy_context(&run_context)
 	running := engine.Engine {
 		program     = &program,
-		host        = engine.default_host(),
+		app        = engine.default_app(),
 		run_context = &run_context,
 	}
 	defer delete(running.frames)

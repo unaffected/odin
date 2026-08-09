@@ -172,7 +172,7 @@ run_command :: proc(arguments: []string) {
 	defer engine.destroy_context(&run_context)
 	running_engine := engine.Engine {
 		program     = &program,
-		host        = cli_host(),
+		app        = cli_app(),
 		run_context = &run_context,
 	}
 	defer delete(running_engine.frames)

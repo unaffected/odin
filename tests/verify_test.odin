@@ -33,14 +33,14 @@ PERSON_SCHEMA :: `{"type": "value.dictionary", "entries": {
 		"age": {"type": "value.dictionary", "entries": {"type": {"type": "value.text", "value": "number"}}}}},
 	"required": {"type": "value.list", "items": [{"type": "value.text", "value": "name"}]}}}`
 
-// Compiles, encodes, loads and runs source against the given host through
+// Compiles, encodes, loads and runs source against the given app through
 // an explicit Engine, so the findings bag survives for the caller.
 // Caller must destroy_run(&running, &program).
 @(private = "file")
-run_with_host_engine :: proc(
+run_with_app_engine :: proc(
 	t: ^testing.T,
 	source: string,
-	host: engine.Host,
+	app: engine.App,
 	location := #caller_location,
 ) -> (
 	running: engine.Engine,
@@ -59,14 +59,14 @@ run_with_host_engine :: proc(
 	run_context := engine.make_context()
 	running = engine.Engine {
 		program     = &program,
-		host        = host,
+		app        = app,
 		run_context = new_clone(run_context),
 	}
 	result, error = engine.run(&running)
 	return
 }
 
-// A host whose every request answers with the body it was handed.
+// A app whose every request answers with the body it was handed.
 @(private = "file")
 Canned_Response :: struct {
 	body: string,
@@ -91,7 +91,7 @@ answer_with_body :: proc(
 	return 200, response_headers, canned.body, true
 }
 
-// The verify node over a host response parsed as JSON.
+// The verify node over a app response parsed as JSON.
 @(private = "file")
 verified_response :: proc(schema_source: string) -> string {
 	return strings.concatenate(
@@ -162,11 +162,11 @@ test_verify_passes_value_through :: proc(t: ^testing.T) {
 	canned := Canned_Response {
 		body = `{"name": "x"}`,
 	}
-	host := engine.Host {
+	app := engine.App {
 		user    = &canned,
 		request = answer_with_body,
 	}
-	running, program, result, error := run_with_host_engine(t, verified_response(PERSON_SCHEMA), host)
+	running, program, result, error := run_with_app_engine(t, verified_response(PERSON_SCHEMA), app)
 	defer destroy_run(&running, &program)
 
 	testing.expect_value(t, error, engine.Run_Error.None)
@@ -180,18 +180,18 @@ test_verify_passes_value_through :: proc(t: ^testing.T) {
 
 @(test)
 test_verify_mismatch_findings_with_paths :: proc(t: ^testing.T) {
-	// The host answers with the wrong shape: no "name" at all, and an "age"
+	// The app answers with the wrong shape: no "name" at all, and an "age"
 	// that is text instead of a number. Both mismatches are reported, in
 	// sorted property order ("age" before "name") — the same order the flat
 	// spec stores its properties in, so the finding bag is deterministic.
 	canned := Canned_Response {
 		body = `{"age": "old"}`,
 	}
-	host := engine.Host {
+	app := engine.App {
 		user    = &canned,
 		request = answer_with_body,
 	}
-	running, program, _, error := run_with_host_engine(t, verified_response(PERSON_SCHEMA), host)
+	running, program, _, error := run_with_app_engine(t, verified_response(PERSON_SCHEMA), app)
 	defer destroy_run(&running, &program)
 
 	testing.expect_value(t, error, engine.Run_Error.Verification_Failed)

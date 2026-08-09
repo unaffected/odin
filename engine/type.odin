@@ -64,13 +64,13 @@ join :: proc(left, right: Type) -> Type {
 // May a value of the actual type flow where the expected type is required?
 // Any is assignable in both directions: as an expectation it accepts
 // everything, and as an actual it is welcome anywhere — dynamic values
-// (context reads, parsed JSON, host answers) are re-checked at run time.
+// (context reads, parsed JSON, app answers) are re-checked at run time.
 assignable :: proc(expected, actual: Type) -> bool {
 	if expected.kind == .Any {
 		return true
 	}
 	if actual.kind == .Any {
-		// A dynamic value (context, parsed JSON, host answers) may flow into
+		// A dynamic value (context, parsed JSON, app answers) may flow into
 		// any input; the run-time operand checks enforce the contract when
 		// the value actually arrives.
 		return true

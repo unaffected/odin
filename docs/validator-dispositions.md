@@ -12,14 +12,14 @@ index, matched against the shipped catalog, with exactly one disposition each:
   validator, but by composing shipped tasks in the author's own document, not through a task
   of its own. The third column records the recipe. Nothing to resolve in the catalog: there
   is no entry with this name, and that is the point of saying so here.
-- **host-backed** — served by a Host effect proc (impure), not a pure kernel/alias/composite.
-  See the note at the end of this file for the shipped host-backed surface.
+- **app-backed** — served by a App effect proc (impure), not a pure kernel/alias/composite.
+  See the note at the end of this file for the shipped app-backed surface.
 - **rejected (reason)** — out of scope for the platform, with the reason recorded inline.
 
 Every disposition word in the table is checked against the live catalog by
 `tests/disposition_test.odin`: kernel-primitive rows must name a `schema.find` hit whose id is
 not `.Invalid`, composite rows a `schema.find` hit whose id IS `.Invalid`, alias rows a
-`schema.find_alias` hit, and host-backed rows a real task. Recipe rows are the one kind that
+`schema.find_alias` hit, and app-backed rows a real task. Recipe rows are the one kind that
 skips resolution, because saying "not shipped as a named task" is the claim being made.
 
 Filesystem-facing validators (`directory`, `exists(file)`, `file`, `executable`, `readable`,
@@ -47,7 +47,7 @@ group.
 | boolVal | alias | `value.is_toggle` |
 | bsn | composite | `text.bsn` |
 | callableType | rejected | PHP-runtime introspection; no counterpart in compiled programs |
-| callback | rejected | arbitrary host-language callbacks would breach the safety model; `validate.rule` over authored predicates is the platform's answer |
+| callback | rejected | arbitrary app-language callbacks would breach the safety model; `validate.rule` over authored predicates is the platform's answer |
 | charset | kernel primitive | `text.charset` |
 | cnh | rejected | Brazilian driver-license checksum; out of shipped national-id scope — add as a `text.checksum` choice if demanded |
 | cnpj | composite | `text.cnpj` |
@@ -63,18 +63,18 @@ group.
 | dateTime | kernel primitive | `text.parse_date` |
 | decimal | composite (recipe documented; not shipped as a named task) | `logic.not(number.integer(v))` over `number.is_number` |
 | digit | alias | `text.digit` |
-| directory | rejected | filesystem checks live behind the Host boundary; none are part of the serving platform's validation surface |
-| exists (file) | host-backed | `validate.service` with the rule string `exists` — filesystem existence itself is rejected (Host boundary), but the record sense of "exists" (does a key exist in a host-backed store) is what the batched service check answers |
-| executable | rejected | filesystem checks live behind the Host boundary |
-| extension | rejected | filesystem checks live behind the Host boundary |
-| file | rejected | filesystem checks live behind the Host boundary |
-| image | rejected | filesystem/mimetype introspection lives behind the Host boundary |
-| mimetype | rejected | filesystem checks live behind the Host boundary |
-| readable | rejected | filesystem checks live behind the Host boundary |
-| size (file) | rejected | filesystem checks live behind the Host boundary |
-| symbolicLink | rejected | filesystem checks live behind the Host boundary |
-| uploaded | rejected | filesystem checks live behind the Host boundary; upload handling is a Host concern |
-| writable | rejected | filesystem checks live behind the Host boundary |
+| directory | rejected | filesystem checks live behind the App boundary; none are part of the serving platform's validation surface |
+| exists (file) | app-backed | `validate.service` with the rule string `exists` — filesystem existence itself is rejected (App boundary), but the record sense of "exists" (does a key exist in a app-backed store) is what the batched service check answers |
+| executable | rejected | filesystem checks live behind the App boundary |
+| extension | rejected | filesystem checks live behind the App boundary |
+| file | rejected | filesystem checks live behind the App boundary |
+| image | rejected | filesystem/mimetype introspection lives behind the App boundary |
+| mimetype | rejected | filesystem checks live behind the App boundary |
+| readable | rejected | filesystem checks live behind the App boundary |
+| size (file) | rejected | filesystem checks live behind the App boundary |
+| symbolicLink | rejected | filesystem checks live behind the App boundary |
+| uploaded | rejected | filesystem checks live behind the App boundary; upload handling is a App concern |
+| writable | rejected | filesystem checks live behind the App boundary |
 | domain | composite | `text.domain` |
 | each | kernel primitive | `list.each` |
 | email | alias | `text.email` |
@@ -118,7 +118,7 @@ group.
 | luhn | kernel primitive | `text.checksum("luhn")` |
 | macAddress | alias | `text.mac_address` |
 | max | kernel primitive | `guard.less_or_equal` |
-| maxAge | composite (recipe documented; not shipped as a named task) | `text.parse_date` + timestamp arithmetic against a context-supplied `now` (the engine has no clock; hosts seed `now` into context) — record the recipe |
+| maxAge | composite (recipe documented; not shipped as a named task) | `text.parse_date` + timestamp arithmetic against a context-supplied `now` (the engine has no clock; apps seed `now` into context) — record the recipe |
 | minAge | composite (recipe documented; not shipped as a named task) | `text.parse_date` + timestamp arithmetic against a context-supplied `now` — same recipe as `maxAge` |
 | min | kernel primitive | `guard.greater_or_equal` |
 | multiple | kernel primitive | `number.multiple_of` |
@@ -158,7 +158,7 @@ group.
 | resourceType | rejected | PHP resource introspection |
 | roman | alias | `text.roman_numeral` |
 | scalarVal | composite (recipe documented; not shipped as a named task) | `logic.some(value.is_toggle(v), number.is_number(v), text.is_text(v))` |
-| size | rejected | filesystem checks live behind the Host boundary (see `size (file)` row) |
+| size | rejected | filesystem checks live behind the App boundary (see `size (file)` row) |
 | slug | alias | `text.slug` |
 | sorted | kernel primitive | `list.sorted` |
 | space | alias | `text.whitespace` |
@@ -190,20 +190,20 @@ table. `size (file)` (the filesystem check) and `size` (the later, distinct vali
 referencing it in its reason text) are two different first-column values, not a repeat of
 the same name. No validator name repeats.
 
-## Host-backed validators
+## App-backed validators
 
-Exactly one row above carries the `host-backed` disposition: `exists (file)`. Respect's
-`Exists` validator checks filesystem existence (rejected — Host boundary, no counterpart),
+Exactly one row above carries the `app-backed` disposition: `exists (file)`. Respect's
+`Exists` validator checks filesystem existence (rejected — App boundary, no counterpart),
 but the same *name* covers a second, more useful sense in a served platform: does a key exist
-in a host-backed record store (a database row, a remote resource). That sense is shipped, and
-this is the whole host-backed surface it belongs to:
+in a app-backed record store (a database row, a remote resource). That sense is shipped, and
+this is the whole app-backed surface it belongs to:
 
 - `validate.service` — one batch of record-service checks against one resource. The rule is a
   **string inside the check dictionary** (`exists`, `unique`, `references`), not a task name;
-  every such rule for a resource compiles into ONE node and ONE `host.service` call.
+  every such rule for a resource compiles into ONE node and ONE `app.service` call.
 - `validate.dns_resolves` — does this domain resolve in DNS. Its own task, one
-  `host.dns_resolve` call.
-- `validate.reachable` — is this URL reachable. Its own task, one `host.reachable` call.
+  `app.dns_resolve` call.
+- `validate.reachable` — is this URL reachable. Its own task, one `app.reachable` call.
 
 There is no `validate.exists`, `validate.unique`, or `validate.references` task and there is
 not meant to be: three separate tasks would mean three storage round trips where the batched
@@ -214,4 +214,4 @@ reports and the keys `messages/catalog.odin` renders. See
 branches.
 
 All three tasks resolve in the live catalog, so `tests/disposition_test.odin` resolves
-host-backed rows like any other — it no longer skips them.
+app-backed rows like any other — it no longer skips them.

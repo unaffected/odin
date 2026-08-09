@@ -89,7 +89,7 @@ encode_load_round_trips :: proc(test: ^testing.T) {
 	defer delete(binary_again)
 	testing.expect(test, slice.equal(binary, binary_again), "re-encoding a loaded program must be byte-identical")
 
-	value, run_error := engine.run(&loaded, engine.Host{})
+	value, run_error := engine.run(&loaded, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(bool), true)
 }
@@ -109,7 +109,7 @@ numbers_round_trip_through_the_const_pool :: proc(test: ^testing.T) {
 	testing.expect_value(test, load_error, engine.Load_Error.None)
 	defer engine.destroy(&loaded)
 
-	value, run_error := engine.run(&loaded, engine.Host{})
+	value, run_error := engine.run(&loaded, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 7.0)
 }
@@ -266,7 +266,7 @@ load_copies_a_misaligned_buffer :: proc(test: ^testing.T) {
 	testing.expect(test, uintptr(raw_data(loaded.bytes)) % 8 == 0, "the copy path must produce an aligned buffer")
 	testing.expect(test, raw_data(loaded.bytes) != raw_data(misaligned), "an unaligned source must be copied, not aliased")
 
-	value, run_error := engine.run(&loaded, engine.Host{})
+	value, run_error := engine.run(&loaded, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(bool), true)
 }
@@ -371,14 +371,14 @@ run_reports_division_by_zero :: proc(test: ^testing.T) {
 	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
-	_, run_error := engine.run(&program, engine.Host{})
+	_, run_error := engine.run(&program, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.Division_By_Zero)
 }
 
 @(test)
-run_rejects_lying_random_host :: proc(test: ^testing.T) {
-	// The engine must verify the host's answer lies inside the requested
-	// range — a host returning 999 for random(1, 6) is a failed effect.
+run_rejects_lying_random_app :: proc(test: ^testing.T) {
+	// The engine must verify the app's answer lies inside the requested
+	// range — a app returning 999 for random(1, 6) is a failed effect.
 	hand: Hand
 	minimum := hand_push(&hand, .Number, engine.immediate_operand(1))
 	maximum := hand_push(&hand, .Number, engine.immediate_operand(6))
@@ -386,12 +386,12 @@ run_rejects_lying_random_host :: proc(test: ^testing.T) {
 	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
-	lying_host := engine.Host {
+	lying_app := engine.App {
 		random = proc(user: rawptr, minimum, maximum: f64) -> (f64, bool) {
 			return 999, true
 		},
 	}
-	_, run_error := engine.run(&program, lying_host)
+	_, run_error := engine.run(&program, lying_app)
 	testing.expect_value(test, run_error, engine.Run_Error.Effect_Failed)
 }
 
@@ -404,13 +404,13 @@ run_rejects_inverted_random_range :: proc(test: ^testing.T) {
 	program := hand_program(&hand, root)
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
-	_, run_error := engine.run(&program, engine.default_host())
+	_, run_error := engine.run(&program, engine.default_app())
 	testing.expect_value(test, run_error, engine.Run_Error.Invalid_Range)
 }
 
 @(test)
 run_reports_missing_effect :: proc(test: ^testing.T) {
-	// A program that logs, run against a host with no log capability: the
+	// A program that logs, run against a app with no log capability: the
 	// engine must fail the effect, not crash.
 	hand: Hand
 	root := hand_push(&hand, .Log, engine.text_operand(0), engine.immediate_operand(u32(engine.Log_Level.Info)))
@@ -419,8 +419,8 @@ run_reports_missing_effect :: proc(test: ^testing.T) {
 	program.strings = hand.strings[:]
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.None)
 
-	// A zero host has no log proc.
-	_, run_error := engine.run(&program, engine.Host{})
+	// A zero app has no log proc.
+	_, run_error := engine.run(&program, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.Effect_Failed)
 }
 
@@ -440,7 +440,7 @@ composite_values_round_trip_through_the_binary :: proc(test: ^testing.T) {
 	testing.expect_value(test, load_error, engine.Load_Error.None)
 	defer engine.destroy(&loaded)
 
-	value, run_error := engine.run(&loaded, engine.Host{})
+	value, run_error := engine.run(&loaded, engine.App{})
 	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expectf(
 		test,

@@ -12,7 +12,7 @@ import "core:testing"
 import "../compiler"
 import "../engine"
 
-// Full pipeline against a bare host, keeping the engine so tests can read
+// Full pipeline against a bare app, keeping the engine so tests can read
 // failed_guard_message. Returned values are deep-cloned into the temp
 // allocator so the caller never dangles.
 @(private = "file")
@@ -44,7 +44,7 @@ guard_pipeline :: proc(
 	defer engine.destroy_context(&run_context)
 	running_engine := engine.Engine {
 		program     = &loaded,
-		host        = engine.default_host(),
+		app        = engine.default_app(),
 		run_context = &run_context,
 	}
 	defer delete(running_engine.frames)

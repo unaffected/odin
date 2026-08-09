@@ -201,7 +201,7 @@ register_defaults :: proc "contextless" () {
 	}
 
 	// Task 17 — service-backed validators: batched record-service checks
-	// (validate.service's rule field) and the two host-backed predicates.
+	// (validate.service's rule field) and the two app-backed predicates.
 	defaults["exists"] = {
 		message = "The {field} must reference an existing record.",
 		negated = "The {field} must not reference an existing record.",

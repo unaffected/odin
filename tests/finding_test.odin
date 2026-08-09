@@ -54,7 +54,7 @@ test_run_program_frees_the_findings_it_produced :: proc(t: ^testing.T) {
 	}
 	defer engine.destroy(&program)
 
-	result, run_error := engine.run_program(&program, engine.default_host())
+	result, run_error := engine.run_program(&program, engine.default_app())
 	testing.expect_value(t, run_error, engine.Run_Error.None)
 	testing.expect_value(t, result.(bool), false)
 }

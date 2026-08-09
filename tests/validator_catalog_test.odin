@@ -17,9 +17,9 @@ package tests
 //
 // The rows at the end of the fixture list are smoke coverage: one accepted
 // and one rejected sample for every registered alias and composite that
-// had none anywhere in the suite. The three host-driven ones
+// had none anywhere in the suite. The three app-driven ones
 // (request.put/patch/delete) live in http_test.odin instead, since they
-// need a recording host rather than a text sample.
+// need a recording app rather than a text sample.
 
 import "core:strings"
 import "core:testing"
@@ -394,7 +394,7 @@ test_validator_catalog :: proc(t: ^testing.T) {
 		// rows below are the ones that had none: the remaining charset and
 		// casing aliases, the type guards, and the measuring/path-reading
 		// aliases. (request.put/patch/delete, the other untested
-		// composites, are host-driven and covered in http_test.odin.)
+		// composites, are app-driven and covered in http_test.odin.)
 		{task = "text.alphanumeric", rule = "alphanumeric", valid = {"abc123", "Z9"}, invalid = {"abc-123", ""}},
 		{task = "text.digit", rule = "digit", valid = {"0123", "9"}, invalid = {"12a", ""}},
 		{task = "text.hexadecimal", rule = "hexadecimal", valid = {"deadBEEF", "0123456789abcdef"}, invalid = {"xyz", "12g"}},

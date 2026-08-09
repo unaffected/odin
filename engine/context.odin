@@ -36,7 +36,7 @@ destroy_context :: proc(run_context: ^Context) {
 
 // Stores a deep copy of value under key, replacing (and freeing) any
 // previous value. The reserved-namespace check is the caller's job —
-// context_set enforces it with a Run_Error; a host seeding a context may
+// context_set enforces it with a Run_Error; a app seeding a context may
 // store what it likes.
 store :: proc(run_context: ^Context, key: string, value: Value) {
 	if previous, present := run_context.entries[key]; present {

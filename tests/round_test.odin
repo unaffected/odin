@@ -10,7 +10,7 @@ package tests
 //      batched service rule — asserting the exact finding bag, its order,
 //      bail-per-field, and the rendered sentences through every layer of
 //      the messages resolution order.
-//   2. value.verify against a host answering the wrong shape, compiled with
+//   2. value.verify against a app answering the wrong shape, compiled with
 //      provenance: the blamed node names the authored task and path.
 //   3. an aliased catalog program encodes byte-identical to its
 //      hand-written primitive equivalent.
@@ -42,7 +42,7 @@ import "../schema"
 //   items     list.each element rules with run-time indexed paths
 //             ("items.<index>.quantity"), built from text.replace over
 //             codec.json_print of $callback.index.
-//   users     one batched validate.service node: two checks, one host call.
+//   users     one batched validate.service node: two checks, one app call.
 @(private = "file")
 RECORD_SOURCE :: `{
 	"type": "validate.record",
@@ -148,7 +148,7 @@ line_item :: proc(quantity: f64) -> engine.Value {
 @(test)
 test_round_end_to_end_validation_program :: proc(t: ^testing.T) {
 	recording: Round_Service_Recording
-	host := engine.Host {
+	app := engine.App {
 		user    = &recording,
 		service = round_service,
 	}
@@ -180,7 +180,7 @@ test_round_end_to_end_validation_program :: proc(t: ^testing.T) {
 	}
 	running := engine.Engine {
 		program     = &program,
-		host        = host,
+		app        = app,
 		run_context = new_clone(run_context),
 	}
 	result, run_error := engine.run(&running)
@@ -189,7 +189,7 @@ test_round_end_to_end_validation_program :: proc(t: ^testing.T) {
 	testing.expect_value(t, run_error, engine.Run_Error.None)
 	testing.expect_value(t, result.(bool), false)
 
-	// One host round trip for the whole resource, both checks in it.
+	// One app round trip for the whole resource, both checks in it.
 	testing.expect_value(t, recording.calls, 1)
 	testing.expect_value(t, recording.checks_len, 2)
 	testing.expect_value(t, recording.resource, "users")
@@ -319,7 +319,7 @@ round_answer :: proc(
 }
 
 @(test)
-test_round_verify_mock_host_wrong_shape :: proc(t: ^testing.T) {
+test_round_verify_mock_app_wrong_shape :: proc(t: ^testing.T) {
 	provenance := make([dynamic]schema.Provenance)
 	defer {
 		for entry in provenance {
@@ -337,18 +337,18 @@ test_round_verify_mock_host_wrong_shape :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, len(provenance), len(program.nodes))
 
-	// The host answers the wrong shape: no "name", and an "age" that is text.
+	// The app answers the wrong shape: no "name", and an "age" that is text.
 	canned := Round_Response {
 		body = `{"age": "old"}`,
 	}
-	host := engine.Host {
+	app := engine.App {
 		user    = &canned,
 		request = round_answer,
 	}
 	run_context := engine.make_context()
 	running := engine.Engine {
 		program     = &program,
-		host        = host,
+		app        = app,
 		run_context = new_clone(run_context),
 	}
 	_, run_error := engine.run(&running)

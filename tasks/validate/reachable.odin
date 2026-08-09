@@ -1,7 +1,7 @@
 package validate
 
 // reachable — value: text task — whether an HTTP HEAD/GET of the URL
-// answers at all, answered by the host. A plain impure predicate: wrap it
+// answers at all, answered by the app. A plain impure predicate: wrap it
 // in validate.rule for a structured finding, like every other predicate.
 
 import "core:encoding/json"
@@ -12,7 +12,7 @@ import "../../engine"
 schema_validate_reachable := schema.Schema {
 	id          = .Reachable,
 	name        = "validate.reachable",
-	description = "Whether an HTTP request to the URL answers at all, answered by the host.",
+	description = "Whether an HTTP request to the URL answers at all, answered by the app.",
 	input       = {{name = "value", description = "The URL to reach.", shape = .Task, produces = {kind = .Text}}},
 	output      = {kind = .Toggle},
 	validate    = validate_validate_reachable,
@@ -43,11 +43,11 @@ resolve_validate_reachable :: proc(running_engine: ^engine.Engine, node: engine.
 	operands := engine.operands(running_engine, node) or_return
 	url := engine.resolve_string_operand(running_engine, operands[0]) or_return
 
-	host := running_engine.host
-	if host.reachable == nil {
+	app := running_engine.app
+	if app.reachable == nil {
 		return nil, .Missing_Capability
 	}
-	answered, ok := host.reachable(host.user, url)
+	answered, ok := app.reachable(app.user, url)
 	if !ok {
 		return nil, .Missing_Capability
 	}
