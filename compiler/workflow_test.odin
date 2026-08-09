@@ -103,3 +103,78 @@ any_actual_still_fails_at_run_time_when_wrong :: proc(test: ^testing.T) {
 	}`)
 	testing.expect_value(test, run_error, machine.Run_Error.Type_Mismatch)
 }
+
+// --- context components ---
+
+@(test)
+context_set_then_get_round_trips :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "sequence", "steps": [
+			{"type": "context_set",
+				"key": {"type": "string", "value": "greeting"},
+				"value": {"type": "string", "value": "hello"}},
+			{"type": "context_get", "key": {"type": "string", "value": "greeting"}}
+		]}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "hello")
+}
+
+@(test)
+context_get_missing_key_resolves_fallback_then_null :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "context_get",
+		"key": {"type": "string", "value": "absent"},
+		"fallback": {"type": "number", "value": 7}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(f64), 7)
+
+	bare, bare_error := run_source(test, `{
+		"type": "context_get", "key": {"type": "string", "value": "absent"}}`)
+	testing.expect_value(test, bare_error, machine.Run_Error.None)
+	testing.expect(test, bare == nil, "a missing key without fallback is null")
+}
+
+@(test)
+context_set_rejects_static_reserved_key :: proc(test: ^testing.T) {
+	expect_problem(test, `{
+		"type": "context_set",
+		"key": {"type": "string", "value": "$callback.element"},
+		"value": {"type": "number", "value": 1}}`, "reserved")
+}
+
+@(test)
+context_set_rejects_computed_reserved_key_at_run_time :: proc(test: ^testing.T) {
+	// The key is computed (a conditional), so validation cannot see it;
+	// the machine catches it while running.
+	_, run_error := run_source(test, `{
+		"type": "context_set",
+		"key": {"type": "conditional",
+			"condition": {"type": "boolean", "value": true},
+			"on_pass": {"type": "string", "value": "$sneaky"},
+			"on_fail": {"type": "string", "value": "fine"}},
+		"value": {"type": "number", "value": 1}}`)
+	testing.expect_value(test, run_error, machine.Run_Error.Reserved_Key)
+}
+
+@(test)
+context_exists_and_type_answer :: proc(test: ^testing.T) {
+	value, run_error := run_source(test, `{
+		"type": "sequence", "steps": [
+			{"type": "context_set",
+				"key": {"type": "string", "value": "count"},
+				"value": {"type": "number", "value": 3}},
+			{"type": "context_type", "key": {"type": "string", "value": "count"}}
+		]}`)
+	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, value.(string), "number")
+
+	missing, missing_error := run_source(test, `{
+		"type": "context_type", "key": {"type": "string", "value": "absent"}}`)
+	testing.expect_value(test, missing_error, machine.Run_Error.None)
+	testing.expect_value(test, missing.(string), "missing")
+
+	absent, absent_error := run_source(test, `{
+		"type": "context_exists", "key": {"type": "string", "value": "absent"}}`)
+	testing.expect_value(test, absent_error, machine.Run_Error.None)
+	testing.expect_value(test, absent.(bool), false)
+}

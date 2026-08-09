@@ -39,6 +39,7 @@ import "flow"
 import "guard"
 import "literal"
 import "logic"
+import run_context "context"
 
 @(init)
 register :: proc "contextless" () {
@@ -102,4 +103,8 @@ specification_catalog := [?]blueprint.Specification {
 	flow.specification_flow_sequence,
 	flow.specification_flow_conditional,
 	flow.specification_flow_guard,
+	run_context.specification_context_get,
+	run_context.specification_context_set,
+	run_context.specification_context_exists,
+	run_context.specification_context_type,
 }

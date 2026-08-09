@@ -134,6 +134,10 @@ report_not_measurable :: proc(report: ^Report, path: string, component: string, 
 	problem(report, path, "The %q field of %q must produce a string, an array, or an object, but this produces %s.", field, component, type_phrase(actual))
 }
 
+report_reserved_key :: proc(report: ^Report, path: string, component: string, key: string) {
+	problem(report, path, "The key %q of %q is reserved: keys beginning with \"$\" belong to the machine.", key, component)
+}
+
 // --- shared phrasing ---
 
 @(private)

@@ -124,6 +124,28 @@ typecheck_boolean_children :: proc(program: Program, node: Node, index: u32, typ
 	return .None
 }
 
+// The single operand node must precede this one and output a string.
+typecheck_string_operand :: proc(node: Node, index: u32, types: []Type) -> Load_Error {
+	if node.a >= index {
+		return .Invalid_Child
+	}
+	if !acceptable(types[node.a], .String) {
+		return .Type_Error
+	}
+	return .None
+}
+
+// a = required string-producing node, b = optional node (NIL_INDEX allowed).
+// Used by the key-plus-fallback components (context_get, json_parse) and,
+// with its own b check, context_set.
+typecheck_string_operand_with_optional :: proc(node: Node, index: u32, types: []Type) -> Load_Error {
+	typecheck_string_operand(node, index, types) or_return
+	if node.b != NIL_INDEX && node.b >= index {
+		return .Invalid_Child
+	}
+	return .None
+}
+
 // A load-time operand check passes when the child's type matches or is
 // .Any — dynamic values are re-checked at run time by the resolve helpers.
 @(private)
