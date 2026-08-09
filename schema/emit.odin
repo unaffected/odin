@@ -11,23 +11,55 @@ import "core:slice"
 
 import "../engine"
 
-emit :: proc(builder: ^Builder, value: json.Value, path := "$") -> u32 {
+// preserve_origin skips the origin_task/origin_path assignment for this
+// node: used for a bound field's synthesized literal, which the author
+// never wrote directly — it stamps as the alias that bound it, at the
+// alias's own path, not as the concrete value.* wrapper bound_json
+// invented.
+emit :: proc(builder: ^Builder, value: json.Value, path := "$", preserve_origin := false) -> u32 {
 	object := value.(json.Object)
 	name := string(object["type"].(json.String))
 	saved_task, saved_path := builder.origin_task, builder.origin_path
-	builder.origin_task, builder.origin_path = name, path
-	defer {builder.origin_task, builder.origin_path = saved_task, saved_path}
+	saved_bound := builder.bound_fields
+	defer {
+		builder.origin_task, builder.origin_path = saved_task, saved_path
+		builder.bound_fields = saved_bound
+	}
+	if !preserve_origin {
+		builder.origin_task, builder.origin_path = name, path
+	}
 	if resolved, is_alias := find_alias(name); is_alias {
+		bound_names := make([dynamic]string, 0, len(resolved.bindings), context.temp_allocator)
+		for binding in resolved.bindings {
+			append(&bound_names, binding.field)
+		}
+		builder.bound_fields = bound_names[:]
 		merged := merge_alias(resolved, object)
 		return resolved.concrete.compile(builder, merged)
 	}
+	builder.bound_fields = nil
 	schema, _ := find(name)
 	return schema.compile(builder, object)
 }
 
 // --- field readers for task compile procs ---
 
+// The field is bound (an alias-synthesized literal) when its name is
+// live in builder.bound_fields for the alias currently expanding.
+@(private = "file")
+is_bound_field :: proc(builder: ^Builder, field: string) -> bool {
+	for name in builder.bound_fields {
+		if name == field {
+			return true
+		}
+	}
+	return false
+}
+
 field :: proc(builder: ^Builder, object: json.Object, field: string) -> u32 {
+	if is_bound_field(builder, field) {
+		return emit(builder, object[field], builder.origin_path, true)
+	}
 	child_path := fmt.tprintf("%s.%s", builder.origin_path, field)
 	return emit(builder, object[field], child_path)
 }
@@ -36,6 +68,9 @@ optional_field :: proc(builder: ^Builder, object: json.Object, field: string) ->
 	value, has_field := object[field]
 	if !has_field {
 		return 0, false
+	}
+	if is_bound_field(builder, field) {
+		return emit(builder, value, builder.origin_path, true), true
 	}
 	child_path := fmt.tprintf("%s.%s", builder.origin_path, field)
 	return emit(builder, value, child_path), true

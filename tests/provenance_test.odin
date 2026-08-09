@@ -55,6 +55,47 @@ test_run_error_attributes_to_authored_alias :: proc(t: ^testing.T) {
 	testing.expect_value(t, blamed.path, "$")
 }
 
+// A bound field's synthesized literal — the author never wrote it, an
+// alias binding invented it — stamps as the alias that bound it, at the
+// alias's own path, not as the concrete value.* wrapper the binding
+// mechanism used to encode it.
+//
+// number.even binds "divisor" to 2, so its expansion contains a
+// value.number(2) node the author never authored directly. Its provenance
+// must read {task: "number.even", path: "$"} — same as the multiple_of
+// node it's a child of — not {task: "value.number", path: "$.divisor"}.
+@(test)
+test_bound_literal_carries_authored_alias_name :: proc(t: ^testing.T) {
+	provenance := make([dynamic]schema.Provenance)
+	defer {
+		for entry in provenance {
+			delete(entry.task)
+			delete(entry.path)
+		}
+		delete(provenance)
+	}
+	program, report, ok := compiler.compile(transmute([]byte)string(`{
+		"type": "number.even",
+		"value": {"type": "context.get", "key": {"type": "value.text", "value": "x"}}
+	}`), context.allocator, &provenance)
+	defer compiler.destroy_report(&report)
+	defer engine.destroy(&program)
+	testing.expect(t, ok)
+	testing.expect_value(t, len(provenance), len(program.nodes))
+
+	divisor_index := -1
+	for node, index in program.nodes {
+		if node.kind == .Number {
+			divisor_index = index
+			break
+		}
+	}
+	testing.expect(t, divisor_index >= 0)
+	blamed := provenance[divisor_index]
+	testing.expect_value(t, blamed.task, "number.even")
+	testing.expect_value(t, blamed.path, "$")
+}
+
 // A node emitted by alias/composite expansion is stamped with the authored name.
 @(test)
 test_expansion_nodes_carry_authored_name :: proc(t: ^testing.T) {

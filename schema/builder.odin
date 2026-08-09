@@ -19,10 +19,11 @@ Builder :: struct {
 
 	// Provenance stamping: when recording is on, push() stamps every node
 	// with the task name the author wrote and its document path.
-	provenance:  [dynamic]Provenance, // parallel to nodes; empty when recording is off
-	origin_task: string,              // current authored task name (alias name pre-expansion)
-	origin_path: string,              // current authored document path
-	record:      bool,
+	provenance:   [dynamic]Provenance, // parallel to nodes; empty when recording is off
+	origin_task:  string,              // current authored task name (alias name pre-expansion)
+	origin_path:  string,              // current authored document path
+	bound_fields: []string,            // field names an in-progress alias bound (temp-lived); a synthesized literal for one of these keeps the alias's origin instead of its own
+	record:       bool,
 }
 
 make_builder :: proc(allocator := context.allocator) -> Builder {
