@@ -23,9 +23,24 @@ Run_Error :: enum {
 	Data_Failed, // a data task was refused: duplicate or unknown identity, wrong value shape, or a malformed uuid
 }
 
+// Resolves one node to its value.
+//
+// The program is a DAG, not a tree — the builder shares structurally
+// identical subtrees — but this walks it as a tree, so a node reached
+// through several parents would be resolved once per parent. The memo is
+// what stops that: a node whose answer is fixed by the run state
+// (ATTRIBUTE_RUN_STATE_DETERMINED) is computed once and reused until
+// something moves the run state, which invalidate_run_state records.
+// Everything else — anything touching the App, the clock, randomness, or
+// the findings bag — is resolved every single time it is reached.
 resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error) {
 	if index >= u32(len(engine.program.nodes)) {
 		return nil, .Invalid_Node
+	}
+	memoizable :=
+		int(index) < len(engine.memo_filled) && node_is_run_state_determined(engine.program^, index)
+	if memoizable && engine.memo_filled[index] && engine.memo_epoch[index] == engine.run_state_epoch {
+		return engine.memo[index], .None
 	}
 	node := engine.program.nodes[index]
 	if u8(node.kind) > u8(max(Kind)) {
@@ -43,24 +58,41 @@ resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error
 		}
 		return nil, error
 	}
-	verify_error := runtime_rules.verify(engine, node, result)
-	if verify_error != .None {
-		if engine.failed_node == NO_FAILED_NODE {
-			engine.failed_node = index
+	// verify guards answers that came from outside the engine. When the
+	// task is pure the answer came from the engine itself, and typecheck
+	// already settled its shape at load time — so there is nothing left for
+	// verify to discover. See Node_Attribute.
+	if !node_verify_elidable(engine.program^, index) {
+		verify_error := runtime_rules.verify(engine, node, result)
+		if verify_error != .None {
+			if engine.failed_node == NO_FAILED_NODE {
+				engine.failed_node = index
+			}
+			return nil, verify_error
 		}
-		return nil, verify_error
+	}
+	// The epoch is read after resolving, not before: resolving this node may
+	// itself have moved the run state, and the value belongs to the state it
+	// ended in.
+	if memoizable {
+		engine.memo[index] = result
+		engine.memo_epoch[index] = engine.run_state_epoch
+		engine.memo_filled[index] = true
 	}
 	return result, .None
 }
 
 // --- shared helpers for task resolve procs ---
 
-// The node's operand slice, bounds-checked against the pool.
+// The node's operand slice, bounds-checked against the pool. Run-time
+// counterpart of operands_of, which owns the one definition of what a
+// node's operands are; this only turns an escaping range into a Run_Error
+// instead of a nil.
 operands :: proc(engine: ^Engine, node: Node) -> (pool_slice: []u32, error: Run_Error) {
 	if u64(node.first) + u64(node.count) > u64(len(engine.program.operands)) {
 		return nil, .Invalid_Node
 	}
-	return engine.program.operands[node.first:node.first + u32(node.count)], .None
+	return operands_of(engine.program^, node), .None
 }
 
 // Resolves a node-ref operand to its value.

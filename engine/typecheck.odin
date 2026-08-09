@@ -23,11 +23,20 @@ Load_Error :: enum {
 	Invalid_Level,
 	Invalid_Toggle,
 	Invalid_Pattern,
+	Invalid_Attributes,
+	Invalid_Capability,
 	Type_Error,
 }
 
-typecheck :: proc(program: Program) -> Load_Error {
+// typecheck establishes a program's invariants and, when `attributes` is
+// given, writes down what it learned along the way: one byte per node (see
+// Node_Attribute). The caller sizes `attributes` to len(program.nodes) or
+// passes nil to discard the findings.
+typecheck :: proc(program: Program, attributes: []u8 = nil) -> Load_Error {
 	node_count := u32(len(program.nodes))
+	if attributes != nil && len(attributes) != int(node_count) {
+		return .Invalid_Attributes
+	}
 	if node_count == 0 {
 		return .Empty_Program
 	}
@@ -50,12 +59,27 @@ typecheck :: proc(program: Program) -> Load_Error {
 		if u64(node.first) + u64(node.count) > u64(len(program.operands)) {
 			return .Invalid_Operand
 		}
+		runtime_rules := catalog[node.kind]
+		// Purity composes upward: a node is transitively pure when its own
+		// task is pure and every child it reads is too. Postorder is what
+		// makes this a single pass — every child was settled before its
+		// parent was reached.
+		transitively_pure := runtime_rules.pure
+		run_state_determined := runtime_rules.pure || reads_run_state_only(node.kind)
 		for operand in operands_of(program, node) {
 			payload := operand_payload(operand)
 			switch operand_tag(operand) {
 			case .Node:
 				if payload >= u32(position) {
 					return .Invalid_Child
+				}
+				if attributes != nil {
+					if attributes[payload] & ATTRIBUTE_PURE == 0 {
+						transitively_pure = false
+					}
+					if attributes[payload] & ATTRIBUTE_RUN_STATE_DETERMINED == 0 {
+						run_state_determined = false
+					}
 				}
 			case .Const:
 				if payload >= u32(len(program.consts)) {
@@ -68,12 +92,25 @@ typecheck :: proc(program: Program) -> Load_Error {
 			case .Immediate:
 			}
 		}
-		runtime_rules := catalog[node.kind]
 		if runtime_rules.typecheck == nil {
 			// .Invalid, or a kind no task has registered for.
 			return .Invalid_Kind
 		}
 		runtime_rules.typecheck(program, node, u32(position), types) or_return
+
+		if attributes != nil {
+			attribute := u8(types[position].kind) & ATTRIBUTE_TYPE_MASK
+			if transitively_pure {
+				attribute |= ATTRIBUTE_PURE
+			}
+			if runtime_rules.pure {
+				attribute |= ATTRIBUTE_VERIFY_ELIDABLE
+			}
+			if run_state_determined {
+				attribute |= ATTRIBUTE_RUN_STATE_DETERMINED
+			}
+			attributes[position] = attribute
+		}
 	}
 
 	return .None

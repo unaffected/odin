@@ -53,6 +53,54 @@ Engine :: struct {
 	// path pins one allocator for the bag's whole lifetime so append-time
 	// and destroy-time can never diverge on ambient context.
 	findings_allocator:   runtime.Allocator,
+	// Resolved values, kept for the length of one run so a node reached
+	// through several parents is computed once. Only nodes whose answer is
+	// fixed by the run state may live here (ATTRIBUTE_RUN_STATE_DETERMINED);
+	// see resolve.odin for what that buys and what invalidates it.
+	memo:                 []Value,
+	memo_epoch:           []u64, // the run state each memo entry was computed against
+	memo_filled:          []bool,
+	// Bumped by every change to run state: a context write, a callback frame
+	// pushed or popped. A memo entry is good only while this has not moved.
+	run_state_epoch:      u64,
+}
+
+// Records that run state changed, retiring every memo entry that was
+// computed against the old state. Every mutation path must come through
+// here — store_context, push_frame, and pop_frame below are the only ones,
+// and tasks must use them rather than touching Context or frames directly.
+invalidate_run_state :: proc(engine: ^Engine) {
+	engine.run_state_epoch += 1
+}
+
+// Stores a value in the run context. The engine-level counterpart of
+// store: same effect, plus the memo invalidation a context write implies.
+store_context :: proc(engine: ^Engine, key: string, value: Value) {
+	invalidate_run_state(engine)
+	store(engine.run_context, key, value)
+}
+
+// Pushes a callback frame. Everything under it sees different $callback
+// values, so this retires the memo just as a context write does.
+push_frame :: proc(engine: ^Engine, frame: Callback_Frame) {
+	invalidate_run_state(engine)
+	append(&engine.frames, frame)
+}
+
+pop_frame :: proc(engine: ^Engine) {
+	invalidate_run_state(engine)
+	pop(&engine.frames)
+}
+
+// Fresh memo tables for a run. They hold values the run temp-allocated, so
+// they are temp-allocated too: the cache cannot outlive what it caches, and
+// no caller has to remember to release it.
+@(private = "file")
+reset_memo :: proc(engine: ^Engine) {
+	node_count := len(engine.program.nodes)
+	engine.memo = make([]Value, node_count, context.temp_allocator)
+	engine.memo_epoch = make([]u64, node_count, context.temp_allocator)
+	engine.memo_filled = make([]bool, node_count, context.temp_allocator)
 }
 
 // run accepts either a configured Engine or a bare program with a app.
@@ -69,6 +117,10 @@ run_engine :: proc(engine: ^Engine) -> (result: Value, error: Run_Error) {
 	engine.failed_node = NO_FAILED_NODE
 	destroy_findings(engine)
 	engine.findings_allocator = context.allocator
+	// The memo holds values from this run only: they are temp-allocated,
+	// and the run state they were computed against is gone.
+	reset_memo(engine)
+	engine.run_state_epoch = 0
 	return resolve(engine, engine.program.root)
 }
 

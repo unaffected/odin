@@ -76,8 +76,12 @@ compile :: proc(source: []byte, allocator := context.allocator, provenance: ^[dy
 	binary, encode_error := engine.encode(view, allocator)
 	assert(encode_error == .None, "compiler emitted an invalid program")
 
+	// These are bytes this process produced a statement ago, and encode
+	// refuses to emit anything it has not typechecked — so the load is here
+	// to build the zero-copy view, not to re-prove the program. Trusting it
+	// is what keeps compilation from typechecking every schema twice.
 	load_error: engine.Load_Error
-	program, load_error = engine.load(binary, allocator)
+	program, load_error = engine.load(binary, .Trusted, .Owned, allocator)
 	assert(load_error == .None, "compiler encoded an unloadable program")
 
 	if provenance != nil {

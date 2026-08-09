@@ -74,7 +74,7 @@ resolve_context_set :: proc(running_engine: ^engine.Engine, node: engine.Node) -
 		return nil, .Missing_Context
 	}
 	value := engine.resolve_operand(running_engine, operands[1]) or_return
-	engine.store(running_engine.run_context, key, value)
+	engine.store_context(running_engine, key, value)
 	return value, .None
 }
 

@@ -103,8 +103,17 @@ Kind :: enum u8 {
 }
 
 // True when any node runs a data task — running the program needs an App
-// that carries the data capability.
+// that carries the data capability. This is the header's Needs_Data bit
+// read back, so a host asks the question in constant time; the scan that
+// answers it happens once, at encode.
 uses_data :: proc(program: ^Program) -> bool {
+	return .Needs_Data in program.flags
+}
+
+// The scan behind the Needs_Data capability bit. encode runs it once and
+// stamps the answer; load re-derives it for untrusted bytes to make sure
+// the header's claim matches the nodes.
+program_needs_data :: proc(program: Program) -> bool {
 	for node in program.nodes {
 		#partial switch node.kind {
 		case .Resource_Create,
@@ -142,6 +151,79 @@ Node :: struct {
 	flags: u8,
 	count: u16,
 	first: u32,
+}
+
+// --- node attributes ---
+
+// What typecheck learned about one node, packed into a byte so the
+// Attributes section can carry it and a trusted load never re-derives it.
+//
+//   bits 0-2  the node's static output Type_Kind
+//   bit 3     transitively pure: this node and every node beneath it
+//             compute their answer from the program alone — no app, no
+//             context, no callback frame, no randomness. Such a node
+//             resolves to the same value every time it is reached.
+//   bit 4     verify elidable: the task is pure, so the value handed to
+//             verify is one the engine just built itself. verify guards
+//             answers that come from outside (see verify.odin); checking
+//             the engine against its own construction proves nothing.
+//   bit 5     run-state determined: weaker than pure and far more common.
+//             The node reads the run context and callback frames but
+//             touches nothing else — no app, no clock, no randomness, and
+//             it changes nothing. Two resolutions of such a node give the
+//             same answer as long as the run state has not moved, which is
+//             what makes it safe to memoize. Every pure node is also
+//             run-state determined; collapse has usually folded the pure
+//             ones away by the time a program ships, so this is the bit
+//             that does the work.
+//   bits 6-7  reserved, zero
+//
+// A program may carry no attributes at all. Every reader below answers
+// conservatively in that case — nothing is pure, nothing is elidable — so
+// an attribute-less program is slower and never wrong.
+ATTRIBUTE_TYPE_MASK :: u8(0b0000_0111)
+ATTRIBUTE_PURE :: u8(1 << 3)
+ATTRIBUTE_VERIFY_ELIDABLE :: u8(1 << 4)
+ATTRIBUTE_RUN_STATE_DETERMINED :: u8(1 << 5)
+
+// Kinds that are not pure — they read state the program does not carry —
+// but that only read it: same run state, same answer, and nothing observed
+// anywhere else. This list is deliberately short and explicit. A kind
+// belongs here only if it cannot write context, cannot touch the App,
+// cannot consult a clock or a random source, and cannot record a finding;
+// anything else must stay off it, because a node wrongly listed here gets
+// its value reused instead of recomputed.
+reads_run_state_only :: proc(kind: Kind) -> bool {
+	#partial switch kind {
+	case .Context_Get, .Context_Exists, .Context_Type:
+		return true
+	}
+	return false
+}
+
+attribute_of :: proc(program: Program, index: u32) -> u8 {
+	if int(index) >= len(program.attributes) {
+		return 0
+	}
+	return program.attributes[index]
+}
+
+// True when the node and everything beneath it resolve from the program
+// alone, so its value may be computed once and reused for the whole run.
+node_is_pure :: proc(program: Program, index: u32) -> bool {
+	return attribute_of(program, index) & ATTRIBUTE_PURE != 0
+}
+
+// True when the node's output-verification step cannot tell the engine
+// anything it does not already know.
+node_verify_elidable :: proc(program: Program, index: u32) -> bool {
+	return attribute_of(program, index) & ATTRIBUTE_VERIFY_ELIDABLE != 0
+}
+
+// True when the node resolves to the same value for as long as the run
+// state holds still, so the engine may compute it once per state.
+node_is_run_state_determined :: proc(program: Program, index: u32) -> bool {
+	return attribute_of(program, index) & ATTRIBUTE_RUN_STATE_DETERMINED != 0
 }
 
 // --- tagged operands ---
@@ -189,24 +271,53 @@ immediate_operand :: proc(value: u32) -> u32 {
 	return u32(Operand_Tag.Immediate) << 30 | value
 }
 
-// A program either owns its backing buffer (loaded form: nodes, operands,
-// and consts are casts into bytes) or aliases pools it does not own
-// (authoring form: the Builder's tables, bytes = nil). destroy frees only
-// what the program owns.
-Program :: struct {
-	bytes:    []byte, // owned, 8-aligned backing buffer; nil for an authoring-side view
-	root:     u32,
-	nodes:    []Node,
-	operands: []u32,
-	consts:   []f64,
-	strings:  []string, // one allocation; each entry slices the blob (loaded form)
+// How a loaded program came by its backing buffer, and so what destroy
+// owes it. A buffer the program did not allocate must never be freed as if
+// it had: an aliased caller slice, a compiled-in constant, and a memory
+// mapping each end differently.
+Ownership :: enum {
+	None, // authoring form: bytes is nil, the pools are someone else's
+	Owned, // load allocated this buffer (it had to copy for alignment)
+	Borrowed, // the caller's buffer, aliased in place; the caller frees it
+	Mapped, // someone else's mapping; `release` gives it back
 }
 
-// Frees a loaded program: the strings slice and the backing buffer. The
-// string contents live inside bytes, so there is nothing else to free.
+// A program either carries its backing buffer (loaded form: nodes,
+// operands, consts, and attributes are casts into bytes) or aliases pools
+// it does not own (authoring form: the Builder's tables, bytes = nil).
+// destroy releases only what ownership says is the program's to release.
+Program :: struct {
+	bytes:      []byte, // 8-aligned backing buffer; nil for an authoring-side view
+	ownership:  Ownership,
+	flags:      Program_Flags, // what the header claims; see Program_Flag
+	root:       u32,
+	nodes:      []Node,
+	operands:   []u32,
+	consts:     []f64,
+	strings:    []string, // one allocation; each entry slices the blob (loaded form)
+	attributes: []u8, // one per node, or empty; see Node_Attribute
+	// How a .Mapped buffer is given back. The engine never maps files
+	// itself — whoever mapped these bytes knows how to unmap them, and
+	// keeping that here means the engine needs no platform code to run a
+	// program straight out of a mapping.
+	release:    proc(bytes: []byte),
+}
+
+// Releases a loaded program: the strings slice always, and the backing
+// buffer only when the program owns it. The string contents and the
+// attributes live inside bytes, so there is nothing else to free.
 destroy :: proc(program: ^Program, allocator := context.allocator) {
 	delete(program.strings, allocator)
-	delete(program.bytes, allocator)
+	switch program.ownership {
+	case .Owned:
+		delete(program.bytes, allocator)
+	case .Mapped:
+		if program.release != nil {
+			program.release(program.bytes)
+		}
+	case .Borrowed, .None:
+	// Someone else's memory. Leave it alone.
+	}
 	program^ = {}
 }
 

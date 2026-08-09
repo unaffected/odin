@@ -66,9 +66,9 @@ resolve_list_each :: proc(running_engine: ^engine.Engine, node: engine.Node) -> 
 		frame := make([]engine.Frame_Entry, 2, context.temp_allocator)
 		frame[0] = {name = "element", value = element}
 		frame[1] = {name = "index", value = f64(position)}
-		append(&running_engine.frames, frame)
+		engine.push_frame(running_engine, frame)
 		passed, callback_error := engine.resolve_boolean_operand(running_engine, operands[1])
-		pop(&running_engine.frames)
+		engine.pop_frame(running_engine)
 		if callback_error != .None {
 			return nil, callback_error
 		}

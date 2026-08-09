@@ -119,6 +119,11 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 	remap := make([]u32, node_count, context.temp_allocator)
 	rebuilt_provenance := make([dynamic]Provenance, builder.allocator)
 	stamping := builder.record
+	// The rebuild is a second chance to intern: folding turns whole
+	// branches into literals, and the same literal falls out of many
+	// different branches. This map is over the rebuilt indices, so it must
+	// be its own — the builder's is keyed to the pre-collapse numbering.
+	rebuilt_index := make(map[string]u32, context.temp_allocator)
 
 	for node, position in builder.nodes {
 		if !needed[position] {
@@ -150,7 +155,10 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 				return root
 			}
 			before := len(rebuilt_nodes)
-			remap[position] = emit_literal(&rebuilt_nodes, &rebuilt_operands, builder, value)
+			remap[position] = emit_literal(&rebuilt_nodes, &rebuilt_operands, &rebuilt_index, builder, value)
+			// Provenance follows however many nodes the literal actually
+			// added, so interning inside emit_literal keeps the two aligned
+			// without any bookkeeping here.
 			if stamping {
 				for _ in 0 ..< len(rebuilt_nodes) - before {
 					append(&rebuilt_provenance, builder.provenance[position])
@@ -167,11 +175,19 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 				append(&gathered, operand)
 			}
 		}
+		// Two nodes that survived collapse may have become identical only
+		// now, once their children were remapped onto shared literals.
+		key := node_key(node.kind, node.flags, gathered[:])
+		if interned, seen := rebuilt_index[key]; seen {
+			remap[position] = interned
+			continue
+		}
 		rewritten := node
 		rewritten.first = u32(len(rebuilt_operands))
 		append(&rebuilt_operands, ..gathered[:])
 		append(&rebuilt_nodes, rewritten)
 		remap[position] = u32(len(rebuilt_nodes) - 1)
+		rebuilt_index[key] = remap[position]
 		if stamping {
 			append(&rebuilt_provenance, builder.provenance[position])
 		}
@@ -195,27 +211,45 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 // builder's shared pools; dictionary entries land in sorted key order,
 // matching map_field's determinism rule.
 @(private = "file")
-emit_literal :: proc(nodes: ^[dynamic]engine.Node, operands: ^[dynamic]u32, builder: ^Builder, value: engine.Value) -> u32 {
-	push_rebuilt :: proc(nodes: ^[dynamic]engine.Node, operands: ^[dynamic]u32, kind: engine.Kind, words: []u32) -> u32 {
+emit_literal :: proc(
+	nodes: ^[dynamic]engine.Node,
+	operands: ^[dynamic]u32,
+	index: ^map[string]u32,
+	builder: ^Builder,
+	value: engine.Value,
+) -> u32 {
+	push_rebuilt :: proc(
+		nodes: ^[dynamic]engine.Node,
+		operands: ^[dynamic]u32,
+		index: ^map[string]u32,
+		kind: engine.Kind,
+		words: []u32,
+	) -> u32 {
+		key := node_key(kind, 0, words)
+		if interned, seen := index[key]; seen {
+			return interned
+		}
 		first := u32(len(operands))
 		append(operands, ..words)
 		append(nodes, engine.Node{kind = kind, count = u16(len(words)), first = first})
-		return u32(len(nodes) - 1)
+		pushed := u32(len(nodes) - 1)
+		index[key] = pushed
+		return pushed
 	}
 
 	switch content in value {
 	case bool:
-		return push_rebuilt(nodes, operands, .Toggle, {engine.immediate_operand(content ? 1 : 0)})
+		return push_rebuilt(nodes, operands, index, .Toggle, {engine.immediate_operand(content ? 1 : 0)})
 	case f64:
-		return push_rebuilt(nodes, operands, .Number, {number_operand(builder, content)})
+		return push_rebuilt(nodes, operands, index, .Number, {number_operand(builder, content)})
 	case string:
-		return push_rebuilt(nodes, operands, .Text, {engine.text_operand(intern(builder, content))})
+		return push_rebuilt(nodes, operands, index, .Text, {engine.text_operand(intern(builder, content))})
 	case []engine.Value:
 		gathered := make([dynamic]u32, 0, len(content), context.temp_allocator)
 		for element in content {
-			append(&gathered, engine.node_operand(emit_literal(nodes, operands, builder, element)))
+			append(&gathered, engine.node_operand(emit_literal(nodes, operands, index, builder, element)))
 		}
-		return push_rebuilt(nodes, operands, .List, gathered[:])
+		return push_rebuilt(nodes, operands, index, .List, gathered[:])
 	case map[string]engine.Value:
 		names := make([dynamic]string, 0, len(content), context.temp_allocator)
 		for name in content {
@@ -224,10 +258,10 @@ emit_literal :: proc(nodes: ^[dynamic]engine.Node, operands: ^[dynamic]u32, buil
 		slice.sort(names[:])
 		pairs := make([dynamic]u32, 0, 2 * len(content), context.temp_allocator)
 		for name in names {
-			child := emit_literal(nodes, operands, builder, content[name])
+			child := emit_literal(nodes, operands, index, builder, content[name])
 			append(&pairs, engine.text_operand(intern(builder, name)), engine.node_operand(child))
 		}
-		return push_rebuilt(nodes, operands, .Dictionary, pairs[:])
+		return push_rebuilt(nodes, operands, index, .Dictionary, pairs[:])
 	}
-	return push_rebuilt(nodes, operands, .Null, {})
+	return push_rebuilt(nodes, operands, index, .Null, {})
 }

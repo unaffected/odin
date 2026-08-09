@@ -442,30 +442,78 @@ plus one member in `engine.Type_Kind`.
 
 ### Binary format (`.rp`)
 
-Version 5: sectioned pools, zero-copy on load. Little-endian throughout;
-the consts section is padded to 8-byte alignment.
+Version 6: a section directory, zero-copy on load. Little-endian
+throughout; each section is aligned to its element.
 
 ```
-header (32 B)
-  magic "RTHL" | version u16 = 5 | flags u16 | root u32
-  node_count u32 | operand_count u32 | const_count u32
-  string_count u32 | blob_length u32
+header (16 B)
+  magic "RTHL" | version u16 = 6 | flags u16 | root u32
+  section_count u16 | reserved u16
 
-nodes     8 B each: kind u8 | flags u8 | count u16 | first u32
-operands  u32 pool, tagged in the top 2 bits:
-            00 node ref | 01 const ref | 10 string ref | 11 immediate
-          payload = low 30 bits
-consts    f64[], 8-byte aligned, deduplicated at encode time
-strings   (offset u32, length u32)[] table, then UTF-8 blob
+directory, section_count entries of 12 B:
+  id u16 | reserved u16 | offset u32 | length u32
+
+sections
+  Nodes         8 B each: kind u8 | flags u8 | count u16 | first u32
+  Operands      u32 pool, tagged in the top 2 bits:
+                  00 node ref | 01 const ref | 10 string ref | 11 immediate
+                payload = low 30 bits
+  Consts        f64[], 8-byte aligned, deduplicated at encode time
+  String_Table  (offset u32, length u32)[] into String_Blob
+  String_Blob   UTF-8 bytes
+  Attributes    u8 per node: what typecheck learned
 ```
+
+**A reader skips section ids it does not know.** That is the point of the
+directory: new sections — imports, source spans, docs — cost no version
+bump. An empty section is omitted; a missing section reads as empty.
+Sections may not overlap, and no bytes may follow the last one.
 
 A node's operands are the contiguous pool slice `[first, first+count)`;
 what each position means is the task's contract. Numbers live in the
 const pool (small non-negative integers ride as immediates); toggles and
 log levels are immediates. Optional inputs are simply absent operands —
-`count` tells. `load` verifies the header, runs one O(n) structural pass
-(every tag and index in range, node refs strictly below their parent),
-typechecks, and then casts `nodes`/`operands`/`consts` straight into the
-buffer — the only allocation is the small `strings` slice into the blob.
-Corrupt bytes fail closed with nothing leaked; an unaligned buffer is
-copied into an aligned allocation (still at most one copy total).
+`count` tells.
+
+The program is a **DAG, not a tree**: the builder interns nodes by
+`(kind, flags, operands)`, so writing the same subtree twice compiles to
+one node with two parents. Postorder makes this free of extra proof — a
+reused node always sits below every parent that refers to it.
+
+#### Attributes
+
+One byte per node, holding what the load-time typecheck derived so the
+runtime never derives it again:
+
+| bits | meaning |
+| --- | --- |
+| 0-2 | static output `Type_Kind` |
+| 3 | transitively pure — no app, context, frames, or randomness |
+| 4 | verify elidable — the task is pure, so its output needs no run-time check |
+| 5 | run-state determined — reads context and frames but changes nothing, so its value may be reused while the run state holds still |
+
+A program carrying no attributes still runs; every reader answers
+conservatively, so it is slower and never wrong.
+
+#### Loading and trust
+
+`load(data, trust, ownership)`.
+
+Both trust modes always check magic, version, directory bounds, section
+alignment, and string spans — those govern the casts that follow, so
+skipping them would turn a truncated file into a wild read. `.Untrusted`
+(the default) additionally typechecks, and cross-checks the attributes
+and capability bits against what it derives: a program does not get to
+describe itself into privileges. `.Trusted` skips the typecheck and is a
+statement about **provenance** — bytes this process just compiled, or
+bytes whose origin was authenticated — never about a flag inside the
+bytes. `compile` uses it for the load of its own fresh output, which is
+what keeps compilation from typechecking every schema twice.
+
+`ownership` says what the program may do with an aligned buffer:
+`.Owned` hands it over (destroy frees it), `.Borrowed` lends it, and
+`.Mapped` lends it back through `Program.release` — so a program can run
+straight out of a memory mapping without the engine owning any mapping
+code. An unaligned buffer is always copied, and the copy is always owned.
+
+Corrupt bytes fail closed with nothing leaked.

@@ -69,9 +69,9 @@ resolve_list_reduce :: proc(running_engine: ^engine.Engine, node: engine.Node) -
 		frame[0] = {name = "accumulator", value = accumulator}
 		frame[1] = {name = "element", value = element}
 		frame[2] = {name = "index", value = f64(position)}
-		append(&running_engine.frames, frame)
+		engine.push_frame(running_engine, frame)
 		folded, callback_error := engine.resolve_operand(running_engine, operands[2])
-		pop(&running_engine.frames)
+		engine.pop_frame(running_engine)
 		if callback_error != .None {
 			return nil, callback_error
 		}

@@ -76,6 +76,52 @@ write_u32_at :: proc(binary: []byte, offset: int, value: u32) {
 	binary[offset + 3] = u8(value >> 24)
 }
 
+@(private = "file")
+read_u32_at :: proc(binary: []byte, offset: int) -> u32 {
+	return u32(binary[offset]) | u32(binary[offset + 1]) << 8 | u32(binary[offset + 2]) << 16 | u32(binary[offset + 3]) << 24
+}
+
+// Where a section lives, read out of the directory rather than assumed.
+// These tests corrupt specific bytes, so they need real offsets — but
+// asking the container where a section is keeps them honest across layout
+// changes instead of re-breaking on every one.
+@(private)
+section_span :: proc(binary: []byte, id: engine.Section_Id) -> (offset: int, length: int, found: bool) {
+	HEADER_SIZE :: 16
+	ENTRY_SIZE :: 12
+	count := int(u32(binary[12]) | u32(binary[13]) << 8)
+	for index in 0 ..< count {
+		entry := HEADER_SIZE + index * ENTRY_SIZE
+		if engine.Section_Id(u32(binary[entry]) | u32(binary[entry + 1]) << 8) == id {
+			return int(read_u32_at(binary, entry + 4)), int(read_u32_at(binary, entry + 8)), true
+		}
+	}
+	return 0, 0, false
+}
+
+// The directory entry's length field, for tests that need to make a
+// section claim more than the buffer holds.
+@(private = "file")
+section_length_offset :: proc(binary: []byte, id: engine.Section_Id) -> int {
+	HEADER_SIZE :: 16
+	ENTRY_SIZE :: 12
+	count := int(u32(binary[12]) | u32(binary[13]) << 8)
+	for index in 0 ..< count {
+		entry := HEADER_SIZE + index * ENTRY_SIZE
+		if engine.Section_Id(u32(binary[entry]) | u32(binary[entry + 1]) << 8) == id {
+			return entry + 8
+		}
+	}
+	return -1
+}
+
+// The offset of one operand word in the pool.
+@(private = "file")
+operand_offset :: proc(binary: []byte, index: int) -> int {
+	offset, _, _ := section_span(binary, .Operands)
+	return offset + index * 4
+}
+
 @(test)
 encode_load_round_trips :: proc(test: ^testing.T) {
 	binary := sample_binary(test)
@@ -162,7 +208,8 @@ load_rejects_section_size_mismatch :: proc(test: ^testing.T) {
 	defer delete(binary)
 
 	// Claim one more node than the buffer holds.
-	write_u32_at(binary, 12, 4)
+	_, nodes_length, _ := section_span(binary, .Nodes)
+	write_u32_at(binary, section_length_offset(binary, .Nodes), u32(nodes_length + 8))
 	_, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.Truncated)
 }
@@ -176,8 +223,10 @@ load_rejects_trailing_data :: proc(test: ^testing.T) {
 	append(&extended, ..binary)
 	append(&extended, 0, 0, 0, 0, 0, 0, 0, 0) // keep 8-alignment honest
 
+	// Bytes past the last section belong to nobody: the container says
+	// exactly which ranges are program, and this is not one of them.
 	_, load_error := engine.load(extended[:])
-	testing.expect_value(test, load_error, engine.Load_Error.Truncated)
+	testing.expect_value(test, load_error, engine.Load_Error.Trailing_Data)
 }
 
 @(test)
@@ -185,9 +234,8 @@ load_rejects_out_of_range_operand_index :: proc(test: ^testing.T) {
 	binary := sample_binary(test)
 	defer delete(binary)
 
-	// The operand pool starts after the 32 B header and three 8 B nodes.
 	// Patch the first Number's immediate into a const ref — no consts exist.
-	write_u32_at(binary, 56, engine.const_operand(5))
+	write_u32_at(binary, operand_offset(binary, 0), engine.const_operand(5))
 	_, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Operand)
 }
@@ -198,7 +246,7 @@ load_rejects_wrong_tag_for_position :: proc(test: ^testing.T) {
 	defer delete(binary)
 
 	// Greater's first operand must be a node ref; make it an immediate.
-	write_u32_at(binary, 64, engine.immediate_operand(0))
+	write_u32_at(binary, operand_offset(binary, 2), engine.immediate_operand(0))
 	_, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Operand)
 }
@@ -209,7 +257,7 @@ load_rejects_forward_node_reference :: proc(test: ^testing.T) {
 	defer delete(binary)
 
 	// Greater (node 2) referencing node 2: forward refs would allow cycles.
-	write_u32_at(binary, 64, engine.node_operand(2))
+	write_u32_at(binary, operand_offset(binary, 2), engine.node_operand(2))
 	_, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Child)
 }
@@ -219,8 +267,9 @@ load_rejects_operand_run_outside_the_pool :: proc(test: ^testing.T) {
 	binary := sample_binary(test)
 	defer delete(binary)
 
-	// Node 2's `first` (at 32 + 2*8 + 4) escapes the four-word pool.
-	write_u32_at(binary, 52, 100)
+	// Node 2's `first` escapes the four-word pool.
+	nodes_offset, _, _ := section_span(binary, .Nodes)
+	write_u32_at(binary, nodes_offset + 2 * 8 + 4, 100)
 	_, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.Invalid_Operand)
 }
@@ -239,11 +288,10 @@ load_rejects_string_span_overflow :: proc(test: ^testing.T) {
 	testing.expect_value(test, encode_error, engine.Load_Error.None)
 	defer delete(binary)
 
-	// Layout: header 32 | 1 node 8 | 1 operand 4 | pad 4 | 0 consts |
-	// table (offset u32, length u32) | blob "hi". The length sits 4 bytes
-	// before the blob.
-	length_offset := len(binary) - 2 - 4
-	write_u32_at(binary, length_offset, 99)
+	// The string table's one entry is (offset u32, length u32); inflate the
+	// length past the end of the blob.
+	table_offset, _, _ := section_span(binary, .String_Table)
+	write_u32_at(binary, table_offset + 4, 99)
 	_, load_error := engine.load(binary)
 	testing.expect_value(test, load_error, engine.Load_Error.Invalid_String)
 }
@@ -480,6 +528,6 @@ a_failed_guard_records_its_message_on_the_engine :: proc(test: ^testing.T) {
 }
 
 @(test)
-format_version_is_five :: proc(test: ^testing.T) {
-	testing.expect_value(test, engine.FORMAT_VERSION, u16(5))
+format_version_is_six :: proc(test: ^testing.T) {
+	testing.expect_value(test, engine.FORMAT_VERSION, u16(6))
 }
