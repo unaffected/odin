@@ -1,0 +1,17 @@
+# Dragonfly (Redis-compatible) for compiled program storage.
+#
+#   docker compose up -d
+#   ruthless save examples/basics/fizzbuzz.json
+#   ruthless run fizzbuzz
+services:
+  dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly
+    ulimits:
+      memlock: -1
+    ports:
+      - "6379:6379"
+    volumes:
+      - dragonfly-data:/data
+
+volumes:
+  dragonfly-data:

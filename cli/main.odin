@@ -3,7 +3,8 @@ package main
 // ruthless — compile schemas, run programs.
 //
 //   ruthless compile <schema.json> [-o <program.rp>]
-//   ruthless run <program.rp | schema.json>
+//   ruthless save <schema.json | program.rp> [key]
+//   ruthless run <program.rp | schema.json | redis key>
 
 import "core:fmt"
 import "core:log"
@@ -32,6 +33,8 @@ main :: proc() {
 	switch arguments[1] {
 	case "compile":
 		compile_command(arguments[2:])
+	case "save":
+		save_command(arguments[2:])
 	case "run":
 		run_command(arguments[2:])
 	case:
@@ -43,7 +46,8 @@ main :: proc() {
 usage :: proc() {
 	fmt.eprintln("usage:")
 	fmt.eprintln("  ruthless compile <schema.json> [-o <program.rp>] [--provenance <program.prov>]")
-	fmt.eprintln("  ruthless run <program.rp | schema.json> [--provenance <program.prov>] [--workspace <workspace.db>] [--json]")
+	fmt.eprintln("  ruthless save <schema.json | program.rp> [key]")
+	fmt.eprintln("  ruthless run <program.rp | schema.json | redis key> [--provenance <program.prov>] [--workspace <workspace.db>] [--json]")
 }
 
 // Scans flags following the leading positional path argument. Recognizes
@@ -163,6 +167,44 @@ load_provenance_sidecar :: proc(path: string) -> []schema.Provenance {
 	return entries[:]
 }
 
+// Compiles (or validates) a program and stores its exact bytes under a redis
+// key — by default the file's stem, so `save examples/basics/fizzbuzz.json`
+// lands at key "fizzbuzz" and `run fizzbuzz` executes it from redis.
+save_command :: proc(arguments: []string) {
+	path := arguments[0]
+	key := ""
+	if len(arguments) > 1 && !strings.has_prefix(arguments[1], "-") {
+		key = arguments[1]
+	}
+	if key == "" {
+		key = filepath.stem(filepath.base(path))
+	}
+
+	program_bytes: []byte
+	switch {
+	case strings.has_suffix(path, ".json"):
+		program := compile_schema_file(path, nil)
+		program_bytes = program.bytes
+	case strings.has_suffix(path, ".rp"):
+		data, read_error := os.read_entire_file(path, context.allocator)
+		if read_error != nil {
+			fmt.eprintfln("error: cannot read %s: %v", path, read_error)
+			os.exit(1)
+		}
+		if _, load_error := engine.load(data); load_error != .None {
+			fmt.eprintfln("error: invalid program %s: %v", path, load_error)
+			os.exit(1)
+		}
+		program_bytes = data
+	case:
+		fmt.eprintfln("error: save expects a .json schema or .rp program, got %s", path)
+		os.exit(1)
+	}
+
+	save_program_to_redis(key, program_bytes)
+	fmt.printfln("saved %s -> redis key %q (%d bytes)", path, key, len(program_bytes))
+}
+
 run_command :: proc(arguments: []string) {
 	path := arguments[0]
 	_, provenance_path, workspace_path, json_output := parse_flags(arguments)
@@ -175,10 +217,13 @@ run_command :: proc(arguments: []string) {
 		provenance = load_provenance_sidecar(provenance_path)
 	}
 
+	// .json compiles, .rp loads from disk; anything else is a redis key and
+	// the fetched bytes execute exactly as stored.
 	program: engine.Program
-	if strings.has_suffix(path, ".json") {
+	switch {
+	case strings.has_suffix(path, ".json"):
 		program = compile_schema_file(path, nil)
-	} else {
+	case strings.has_suffix(path, ".rp"):
 		data, read_error := os.read_entire_file(path, context.allocator)
 		if read_error != nil {
 			fmt.eprintfln("error: cannot read %s: %v", path, read_error)
@@ -188,6 +233,14 @@ run_command :: proc(arguments: []string) {
 		program, load_error = engine.load(data)
 		if load_error != .None {
 			fmt.eprintfln("error: invalid program %s: %v", path, load_error)
+			os.exit(1)
+		}
+	case:
+		data := fetch_program_from_redis(path)
+		load_error: engine.Load_Error
+		program, load_error = engine.load(data)
+		if load_error != .None {
+			fmt.eprintfln("error: invalid program at redis key %q: %v", path, load_error)
 			os.exit(1)
 		}
 	}

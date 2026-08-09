@@ -33,8 +33,29 @@ Full usage:
 
 ```
 ruthless compile <schema.json> [-o <program.rp>] [--provenance <program.prov>]
-ruthless run <program.rp | schema.json> [--provenance <program.prov>] [--workspace <workspace.db>] [--json]
+ruthless save <schema.json | program.rp> [key]
+ruthless run <program.rp | schema.json | redis key> [--provenance <program.prov>] [--workspace <workspace.db>] [--json]
 ```
+
+### Programs in Redis
+
+A compiled program is a self-contained byte string, so it can live in any
+key-value store and execute exactly as stored — no transformation on either
+side. `docker-compose.yml` runs [Dragonfly](https://www.dragonflydb.io/)
+(Redis-compatible) to demonstrate:
+
+```sh
+$ docker compose up -d
+$ ./bin/ruthless save examples/basics/fizzbuzz.json
+saved examples/basics/fizzbuzz.json -> redis key "fizzbuzz" (117 bytes)
+$ ./bin/ruthless run fizzbuzz
+15
+```
+
+`save` compiles a `.json` schema (or validates an existing `.rp` program) and
+stores the bytes under the file's stem, or an explicit key if you give one.
+`run` treats any name that doesn't end in `.json` or `.rp` as a redis key.
+The server defaults to `127.0.0.1:6379`; set `RUTHLESS_REDIS` to override.
 
 ### Piping output
 
