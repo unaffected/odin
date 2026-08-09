@@ -1,0 +1,25 @@
+{
+	"type": "sequence",
+	"steps": [
+		{
+			"type": "guard",
+			"condition": {
+				"type": "matches",
+				"value": {"type": "string", "value": "cody@unaffectedstudios.com"},
+				"pattern": "^[^@]+@[^@]+\\.[a-z]+$"
+			},
+			"message": "the email address is malformed"
+		},
+		{
+			"type": "guard",
+			"condition": {
+				"type": "between_or_equal",
+				"value": {"type": "length", "value": {"type": "string", "value": "ruthless"}},
+				"minimum": {"type": "number", "value": 3},
+				"maximum": {"type": "number", "value": 20}
+			},
+			"message": "the username must be 3 to 20 characters"
+		},
+		{"type": "log", "message": "signup accepted"}
+	]
+}

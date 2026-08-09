@@ -1,0 +1,43 @@
+{
+  "type": "sequence",
+  "steps": [
+    {
+      "type": "conditional",
+      "condition": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "greater",
+            "left": {
+              "type": "sum",
+              "left": { "type": "number", "value": 10 },
+              "right": {
+                "type": "product",
+                "left": { "type": "number", "value": 3 },
+                "right": { "type": "number", "value": 5 }
+              }
+            },
+            "right": { "type": "number", "value": 10 }
+          },
+          {
+            "type": "none",
+            "conditions": [
+              {
+                "type": "greater",
+                "left": { "type": "number", "value": 25 },
+                "right": { "type": "number", "value": 50 }
+              }
+            ]
+          }
+        ]
+      },
+      "on_pass": { "type": "log", "message": "threshold is medium" },
+      "on_fail": { "type": "log", "message": "threshold is out of range", "level": "warning" }
+    },
+    {
+      "type": "remainder",
+      "left": { "type": "number", "value": 25 },
+      "right": { "type": "number", "value": 7 }
+    }
+  ]
+}

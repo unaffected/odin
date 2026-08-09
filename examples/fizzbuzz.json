@@ -1,0 +1,34 @@
+{
+  "type": "sequence",
+  "steps": [
+    {
+      "type": "conditional",
+      "condition": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "equals",
+            "left": {
+              "type": "remainder",
+              "left": { "type": "number", "value": 15 },
+              "right": { "type": "number", "value": 3 }
+            },
+            "right": { "type": "number", "value": 0 }
+          },
+          {
+            "type": "equals",
+            "left": {
+              "type": "remainder",
+              "left": { "type": "number", "value": 15 },
+              "right": { "type": "number", "value": 5 }
+            },
+            "right": { "type": "number", "value": 0 }
+          }
+        ]
+      },
+      "on_pass": { "type": "log", "message": "fizzbuzz" },
+      "on_fail": { "type": "log", "message": "just a number", "level": "debug" }
+    },
+    { "type": "number", "value": 15 }
+  ]
+}

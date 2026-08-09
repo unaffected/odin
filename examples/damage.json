@@ -1,0 +1,19 @@
+{
+  "type": "sequence",
+  "steps": [
+    { "type": "log", "message": "rolling d20, crit x2, armor 5" },
+    {
+      "type": "sum",
+      "left": {
+        "type": "product",
+        "left": {
+          "type": "random",
+          "min": { "type": "number", "value": 1 },
+          "max": { "type": "number", "value": 20 }
+        },
+        "right": { "type": "number", "value": 2 }
+      },
+      "right": { "type": "number", "value": -5 }
+    }
+  ]
+}
