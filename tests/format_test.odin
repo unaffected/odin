@@ -6,8 +6,47 @@ package tests
 import "core:slice"
 import "core:testing"
 
+import "../compiler"
 import "../engine"
 import "../schema"
+
+@(private = "file")
+EXAMPLE_SCHEMAS := [?]struct {
+	name:   string,
+	source: string,
+} {
+	{"damage", #load("../examples/damage.json", string)},
+	{"fizzbuzz", #load("../examples/fizzbuzz.json", string)},
+	{"github-score", #load("../examples/github-score.json", string)},
+	{"health-check", #load("../examples/health-check.json", string)},
+	{"signup", #load("../examples/signup.json", string)},
+	{"threshold", #load("../examples/threshold.json", string)},
+}
+
+@(test)
+every_example_round_trips :: proc(test: ^testing.T) {
+	for example in EXAMPLE_SCHEMAS {
+		program, report, ok := compiler.compile(transmute([]byte)example.source)
+		testing.expectf(test, ok, "%s must compile: %v", example.name, report.problems)
+		compiler.destroy_report(&report)
+		if !ok {
+			continue
+		}
+		defer engine.destroy(&program)
+
+		binary, encode_error := engine.encode(program)
+		testing.expect_value(test, encode_error, engine.Load_Error.None)
+		loaded, load_error := engine.load(binary)
+		testing.expect_value(test, load_error, engine.Load_Error.None)
+		defer engine.destroy(&loaded)
+
+		testing.expectf(test, loaded.root == program.root, "%s: root must survive", example.name)
+		testing.expectf(test, slice.equal(loaded.nodes, program.nodes), "%s: nodes must survive", example.name)
+		testing.expectf(test, slice.equal(loaded.operands, program.operands), "%s: operands must survive", example.name)
+		testing.expectf(test, slice.equal(loaded.consts, program.consts), "%s: consts must survive", example.name)
+		testing.expectf(test, slice.equal(binary, loaded.bytes), "%s: the loaded program must alias its own encoding", example.name)
+	}
+}
 
 // Hand-builds one program containing every registered Kind, postorder,
 // with a root List referencing every other node so the whole table is
