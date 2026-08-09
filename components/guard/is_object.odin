@@ -15,6 +15,11 @@ specification_guard_is_object := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_is_object,
 	compile     = compile_guard_is_object,
+	typecheck   = typecheck_guard_is_object,
+	resolve     = resolve_guard_is_object,
+	verify      = verify_guard_is_object,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_is_object :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

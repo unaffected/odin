@@ -18,6 +18,11 @@ specification_arithmetic_product := blueprint.Specification {
 	output      = {kind = .Number},
 	validate    = validate_arithmetic_product,
 	compile     = compile_arithmetic_product,
+	typecheck   = typecheck_arithmetic_product,
+	resolve     = resolve_arithmetic_product,
+	verify      = verify_arithmetic_product,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_arithmetic_product :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

@@ -28,6 +28,11 @@ specification_guard_matches := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_matches,
 	compile     = compile_guard_matches,
+	typecheck   = typecheck_guard_matches,
+	resolve     = resolve_guard_matches,
+	verify      = verify_guard_matches,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_matches :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

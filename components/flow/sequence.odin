@@ -16,6 +16,11 @@ specification_flow_sequence := blueprint.Specification {
 	output      = {kind = .Any}, // the last step decides
 	validate    = validate_flow_sequence,
 	compile     = compile_flow_sequence,
+	typecheck   = typecheck_flow_sequence,
+	resolve     = resolve_flow_sequence,
+	verify      = verify_flow_sequence,
+	pure        = true,
+	layout      = .Pool,
 }
 
 validate_flow_sequence :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

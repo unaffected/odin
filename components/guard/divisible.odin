@@ -21,6 +21,11 @@ specification_guard_divisible := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_divisible,
 	compile     = compile_guard_divisible,
+	typecheck   = typecheck_guard_divisible,
+	resolve     = resolve_guard_divisible,
+	verify      = verify_guard_divisible,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_guard_divisible :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

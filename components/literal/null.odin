@@ -14,6 +14,11 @@ specification_literal_null := blueprint.Specification {
 	output      = {kind = .Null},
 	validate    = validate_literal_null,
 	compile     = compile_literal_null,
+	typecheck   = typecheck_literal_null,
+	resolve     = resolve_literal_null,
+	verify      = verify_literal_null,
+	pure        = true,
+	layout      = .Leaf,
 }
 
 validate_literal_null :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

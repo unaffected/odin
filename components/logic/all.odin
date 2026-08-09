@@ -16,6 +16,11 @@ specification_logic_all := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_logic_all,
 	compile     = compile_logic_all,
+	typecheck   = typecheck_logic_all,
+	resolve     = resolve_logic_all,
+	verify      = verify_logic_all,
+	pure        = true,
+	layout      = .Pool,
 }
 
 validate_logic_all :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

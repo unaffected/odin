@@ -23,6 +23,11 @@ specification_flow_conditional := blueprint.Specification {
 	output      = {kind = .Any}, // the branches decide
 	validate    = validate_flow_conditional,
 	compile     = compile_flow_conditional,
+	typecheck   = typecheck_flow_conditional,
+	resolve     = resolve_flow_conditional,
+	verify      = verify_flow_conditional,
+	pure        = true,
+	layout      = .Two_Optional,
 }
 
 validate_flow_conditional :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

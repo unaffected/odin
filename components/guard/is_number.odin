@@ -15,6 +15,11 @@ specification_guard_is_number := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_is_number,
 	compile     = compile_guard_is_number,
+	typecheck   = typecheck_guard_is_number,
+	resolve     = resolve_guard_is_number,
+	verify      = verify_guard_is_number,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_is_number :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

@@ -20,6 +20,11 @@ specification_guard_between_or_equal := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_between_or_equal,
 	compile     = compile_guard_between_or_equal,
+	typecheck   = typecheck_guard_between_or_equal,
+	resolve     = resolve_guard_between_or_equal,
+	verify      = verify_guard_between_or_equal,
+	pure        = true,
+	layout      = .Three,
 }
 
 validate_guard_between_or_equal :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

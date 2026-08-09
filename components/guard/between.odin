@@ -20,6 +20,11 @@ specification_guard_between := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_between,
 	compile     = compile_guard_between,
+	typecheck   = typecheck_guard_between,
+	resolve     = resolve_guard_between,
+	verify      = verify_guard_between,
+	pure        = true,
+	layout      = .Three,
 }
 
 validate_guard_between :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

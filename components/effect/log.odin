@@ -20,6 +20,11 @@ specification_effect_log := blueprint.Specification {
 	output      = {kind = .Null},
 	validate    = validate_effect_log,
 	compile     = compile_effect_log,
+	typecheck   = typecheck_effect_log,
+	resolve     = resolve_effect_log,
+	verify      = verify_effect_log,
+	pure        = false,
+	layout      = .Leaf,
 }
 
 validate_effect_log :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

@@ -19,6 +19,11 @@ specification_arithmetic_quotient := blueprint.Specification {
 	output      = {kind = .Number},
 	validate    = validate_arithmetic_quotient,
 	compile     = compile_arithmetic_quotient,
+	typecheck   = typecheck_arithmetic_quotient,
+	resolve     = resolve_arithmetic_quotient,
+	verify      = verify_arithmetic_quotient,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_arithmetic_quotient :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

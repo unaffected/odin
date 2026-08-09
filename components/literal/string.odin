@@ -16,6 +16,11 @@ specification_literal_string := blueprint.Specification {
 	output      = {kind = .String},
 	validate    = validate_literal_string,
 	compile     = compile_literal_string,
+	typecheck   = typecheck_literal_string,
+	resolve     = resolve_literal_string,
+	verify      = verify_literal_string,
+	pure        = true,
+	layout      = .Leaf,
 }
 
 validate_literal_string :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

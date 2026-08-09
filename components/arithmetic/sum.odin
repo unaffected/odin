@@ -18,6 +18,11 @@ specification_arithmetic_sum := blueprint.Specification {
 	output      = {kind = .Number},
 	validate    = validate_arithmetic_sum,
 	compile     = compile_arithmetic_sum,
+	typecheck   = typecheck_arithmetic_sum,
+	resolve     = resolve_arithmetic_sum,
+	verify      = verify_arithmetic_sum,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_arithmetic_sum :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

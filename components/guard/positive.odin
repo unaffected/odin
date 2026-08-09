@@ -15,6 +15,11 @@ specification_guard_positive := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_positive,
 	compile     = compile_guard_positive,
+	typecheck   = typecheck_guard_positive,
+	resolve     = resolve_guard_positive,
+	verify      = verify_guard_positive,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_positive :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

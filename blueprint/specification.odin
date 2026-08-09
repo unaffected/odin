@@ -1,26 +1,34 @@
 package blueprint
 
-// The declarative half of a component, shaped like an MCP tool definition:
-// id, name, description, input, output. A Specification states, as data,
-// what a component is, which inputs it accepts, and what output it
-// produces — the single source of truth its validation, its error messages,
-// and (later) its documentation all derive from. The procedural half is the
-// component's five lifecycle procs: validate (inputs, author time), compile
-// (author time), typecheck (load time), resolve (run time), and verify
-// (outputs, run time).
+// The whole of a component, in one record, in the component's own file:
+// what it is (id, name, description, input, output — shaped like an MCP
+// tool definition), its five lifecycle procs — validate (inputs, author
+// time), compile (author time), typecheck (load time), resolve (run time),
+// verify (outputs, run time) — and its machine facts (pure, layout). The
+// components package derives every engine table from the one specification
+// list, so registering a component is exactly one line there.
+//
+// A composite component has no Kind and no runtime: it sets id = .Invalid,
+// leaves typecheck/resolve/verify nil, and its compile proc emits an
+// expansion of primitive nodes instead of a node of its own.
 
 import "core:encoding/json"
 
 import "../machine"
 
 Specification :: struct {
-	id:          machine.Kind, // the stable identifier; what compile emits and the binary stores
+	id:          machine.Kind, // the stable identifier; what compile emits and the binary stores (.Invalid for composites)
 	name:        string, // the blueprint "type" name
 	description: string, // one sentence: what the component does
 	input:       []Field, // the input schema
 	output:      machine.Type, // the output schema; .Any only when genuinely unknowable
 	validate:    proc(report: ^Report, object: json.Object, path: string) -> Produced,
 	compile:     proc(builder: ^Builder, object: json.Object) -> u32,
+	typecheck:   proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error,
+	resolve:     proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error),
+	verify:      proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error,
+	pure:        bool, // may the collapse pass pre-calculate it? false is the safe default
+	layout:      machine.Reference_Layout, // which of node.a/b/c are child-node references
 }
 
 Field :: struct {

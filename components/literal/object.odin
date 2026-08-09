@@ -20,6 +20,11 @@ specification_literal_object := blueprint.Specification {
 	output      = {kind = .Object},
 	validate    = validate_literal_object,
 	compile     = compile_literal_object,
+	typecheck   = typecheck_literal_object,
+	resolve     = resolve_literal_object,
+	verify      = verify_literal_object,
+	pure        = true,
+	layout      = .Pair_Pool,
 }
 
 validate_literal_object :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

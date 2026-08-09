@@ -14,6 +14,11 @@ specification_literal_noop := blueprint.Specification {
 	output      = {kind = .Null},
 	validate    = validate_literal_noop,
 	compile     = compile_literal_noop,
+	typecheck   = typecheck_literal_noop,
+	resolve     = resolve_literal_noop,
+	verify      = verify_literal_noop,
+	pure        = true,
+	layout      = .Leaf,
 }
 
 validate_literal_noop :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

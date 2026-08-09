@@ -128,63 +128,9 @@ Reference_Layout :: enum u8 {
 	Pair_Pool, // a = child pool offset, b = entry count (the pool holds 2*b indices)
 }
 
-reference_layouts := [Kind]Reference_Layout {
-	.Invalid          = .Leaf,
-	.Noop             = .Leaf,
-	.Null             = .Leaf,
-	.Boolean          = .Leaf,
-	.Number           = .Leaf,
-	.String           = .Leaf,
-	.Array            = .Pool,
-	.Object           = .Pair_Pool,
-	.Sum              = .Two,
-	.Product          = .Two,
-	.Quotient         = .Two,
-	.Remainder        = .Two,
-	.Equals           = .Two,
-	.Greater          = .Two,
-	.All              = .Pool,
-	.Some             = .Pool,
-	.None             = .Pool,
-	.Log              = .Leaf,
-	.Sequence         = .Pool,
-	.Conditional      = .Two_Optional,
-	.Random           = .Two,
-	.Greater_Or_Equal = .Two,
-	.Less             = .Two,
-	.Less_Or_Equal    = .Two,
-	.Between          = .Three,
-	.Between_Or_Equal = .Three,
-	.Is_Null          = .One,
-	.Is_Boolean       = .One,
-	.Is_Number        = .One,
-	.Is_String        = .One,
-	.Is_Array         = .One,
-	.Is_Object        = .One,
-	.Is_Any           = .One,
-	.Positive         = .One,
-	.Negative         = .One,
-	.Integer          = .One,
-	.Divisible        = .Two,
-	.Contains         = .Two,
-	.Starts_With      = .Two,
-	.Ends_With        = .Two,
-	.Matches          = .One, // b = pattern string index (data)
-	.Length           = .One,
-	.Guard            = .One, // b = message string index (data)
-	.Context_Get      = .One_Optional,
-	.Context_Set      = .Two,
-	.Context_Exists   = .One,
-	.Context_Type     = .One,
-	.Reduce           = .Three,
-	.Get              = .Two_Optional,
-	.Replace          = .Three,
-	.Request_Send     = .One,
-	.Header_Get       = .Two_Optional,
-	.Header_Set       = .Three,
-	.Json_Parse       = .One_Optional,
-	.Json_Print       = .One,
-}
+// Filled from the specification list when the components package
+// registers — unregistered kinds stay .Leaf, which references nothing.
+reference_layouts: [Kind]Reference_Layout
 
 Program :: struct {
 	root:     u32,

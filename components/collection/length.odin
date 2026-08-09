@@ -20,6 +20,11 @@ specification_collection_length := blueprint.Specification {
 	output      = {kind = .Number},
 	validate    = validate_collection_length,
 	compile     = compile_collection_length,
+	typecheck   = typecheck_collection_length,
+	resolve     = resolve_collection_length,
+	verify      = verify_collection_length,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_collection_length :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

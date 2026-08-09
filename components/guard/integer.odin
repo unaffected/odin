@@ -16,6 +16,11 @@ specification_guard_integer := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_integer,
 	compile     = compile_guard_integer,
+	typecheck   = typecheck_guard_integer,
+	resolve     = resolve_guard_integer,
+	verify      = verify_guard_integer,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_integer :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

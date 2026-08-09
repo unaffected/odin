@@ -15,6 +15,11 @@ specification_literal_boolean := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_literal_boolean,
 	compile     = compile_literal_boolean,
+	typecheck   = typecheck_literal_boolean,
+	resolve     = resolve_literal_boolean,
+	verify      = verify_literal_boolean,
+	pure        = true,
+	layout      = .Leaf,
 }
 
 validate_literal_boolean :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

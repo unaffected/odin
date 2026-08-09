@@ -20,6 +20,11 @@ specification_guard_equals := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_equals,
 	compile     = compile_guard_equals,
+	typecheck   = typecheck_guard_equals,
+	resolve     = resolve_guard_equals,
+	verify      = verify_guard_equals,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_guard_equals :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

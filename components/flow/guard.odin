@@ -24,6 +24,11 @@ specification_flow_guard := blueprint.Specification {
 	output      = {kind = .Null},
 	validate    = validate_flow_guard,
 	compile     = compile_flow_guard,
+	typecheck   = typecheck_flow_guard,
+	resolve     = resolve_flow_guard,
+	verify      = verify_flow_guard,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_flow_guard :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

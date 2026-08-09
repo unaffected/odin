@@ -15,6 +15,11 @@ specification_guard_is_any := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_is_any,
 	compile     = compile_guard_is_any,
+	typecheck   = typecheck_guard_is_any,
+	resolve     = resolve_guard_is_any,
+	verify      = verify_guard_is_any,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_is_any :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

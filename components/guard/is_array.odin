@@ -15,6 +15,11 @@ specification_guard_is_array := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_is_array,
 	compile     = compile_guard_is_array,
+	typecheck   = typecheck_guard_is_array,
+	resolve     = resolve_guard_is_array,
+	verify      = verify_guard_is_array,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_is_array :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

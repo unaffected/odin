@@ -19,6 +19,11 @@ specification_guard_greater := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_greater,
 	compile     = compile_guard_greater,
+	typecheck   = typecheck_guard_greater,
+	resolve     = resolve_guard_greater,
+	verify      = verify_guard_greater,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_guard_greater :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

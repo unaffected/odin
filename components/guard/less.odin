@@ -18,6 +18,11 @@ specification_guard_less := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_less,
 	compile     = compile_guard_less,
+	typecheck   = typecheck_guard_less,
+	resolve     = resolve_guard_less,
+	verify      = verify_guard_less,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_guard_less :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

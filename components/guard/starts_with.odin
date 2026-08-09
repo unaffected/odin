@@ -20,6 +20,11 @@ specification_guard_starts_with := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_starts_with,
 	compile     = compile_guard_starts_with,
+	typecheck   = typecheck_guard_starts_with,
+	resolve     = resolve_guard_starts_with,
+	verify      = verify_guard_starts_with,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_guard_starts_with :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

@@ -19,6 +19,11 @@ specification_literal_array := blueprint.Specification {
 	output      = {kind = .Array},
 	validate    = validate_literal_array,
 	compile     = compile_literal_array,
+	typecheck   = typecheck_literal_array,
+	resolve     = resolve_literal_array,
+	verify      = verify_literal_array,
+	pure        = true,
+	layout      = .Pool,
 }
 
 validate_literal_array :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

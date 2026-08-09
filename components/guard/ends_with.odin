@@ -20,6 +20,11 @@ specification_guard_ends_with := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_ends_with,
 	compile     = compile_guard_ends_with,
+	typecheck   = typecheck_guard_ends_with,
+	resolve     = resolve_guard_ends_with,
+	verify      = verify_guard_ends_with,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_guard_ends_with :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

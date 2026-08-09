@@ -15,6 +15,11 @@ specification_literal_number := blueprint.Specification {
 	output      = {kind = .Number},
 	validate    = validate_literal_number,
 	compile     = compile_literal_number,
+	typecheck   = typecheck_literal_number,
+	resolve     = resolve_literal_number,
+	verify      = verify_literal_number,
+	pure        = true,
+	layout      = .Leaf,
 }
 
 validate_literal_number :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

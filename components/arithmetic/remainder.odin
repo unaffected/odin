@@ -20,6 +20,11 @@ specification_arithmetic_remainder := blueprint.Specification {
 	output      = {kind = .Number},
 	validate    = validate_arithmetic_remainder,
 	compile     = compile_arithmetic_remainder,
+	typecheck   = typecheck_arithmetic_remainder,
+	resolve     = resolve_arithmetic_remainder,
+	verify      = verify_arithmetic_remainder,
+	pure        = true,
+	layout      = .Two,
 }
 
 validate_arithmetic_remainder :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

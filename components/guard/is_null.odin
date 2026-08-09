@@ -15,6 +15,11 @@ specification_guard_is_null := blueprint.Specification {
 	output      = {kind = .Boolean},
 	validate    = validate_guard_is_null,
 	compile     = compile_guard_is_null,
+	typecheck   = typecheck_guard_is_null,
+	resolve     = resolve_guard_is_null,
+	verify      = verify_guard_is_null,
+	pure        = true,
+	layout      = .One,
 }
 
 validate_guard_is_null :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {

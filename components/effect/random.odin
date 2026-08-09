@@ -21,6 +21,11 @@ specification_effect_random := blueprint.Specification {
 	output      = {kind = .Number},
 	validate    = validate_effect_random,
 	compile     = compile_effect_random,
+	typecheck   = typecheck_effect_random,
+	resolve     = resolve_effect_random,
+	verify      = verify_effect_random,
+	pure        = false,
+	layout      = .Two,
 }
 
 validate_effect_random :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
