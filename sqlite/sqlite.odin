@@ -54,6 +54,7 @@ foreign sqlite3 {
 	sqlite3_column_count :: proc(statement: ^Statement) -> c.int ---
 	sqlite3_column_type :: proc(statement: ^Statement, index: c.int) -> c.int ---
 	sqlite3_last_insert_rowid :: proc(connection: ^Connection) -> i64 ---
+	sqlite3_changes :: proc(connection: ^Connection) -> c.int ---
 }
 
 open :: proc(path: string) -> (connection: ^Connection, ok: bool) {
@@ -153,4 +154,9 @@ column_is_null :: proc(statement: ^Statement, index: int) -> bool {
 // The rowid the last INSERT on this connection produced.
 last_inserted_row :: proc(connection: ^Connection) -> i64 {
 	return sqlite3_last_insert_rowid(connection)
+}
+
+// How many rows the most recent INSERT, UPDATE, or DELETE touched.
+changed_rows :: proc(connection: ^Connection) -> int {
+	return int(sqlite3_changes(connection))
 }

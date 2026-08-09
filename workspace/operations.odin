@@ -50,6 +50,10 @@ Operation_Error :: enum {
 	Missing_Required,
 	Wrong_Type,
 	Unknown_Record,
+	Duplicate_Index,
+	Unknown_Index,
+	Unsupported_Conversion,
+	Conversion_Failed,
 	Statement_Failed,
 }
 
@@ -298,7 +302,7 @@ find_records :: proc(
 	return found[:], .None
 }
 
-@(private = "file")
+@(private)
 field_type_name :: proc(type: Field_Type) -> string {
 	switch type {
 	case .Text:
@@ -311,7 +315,7 @@ field_type_name :: proc(type: Field_Type) -> string {
 	return "text"
 }
 
-@(private = "file")
+@(private)
 field_type_from_name :: proc(name: string) -> Field_Type {
 	switch name {
 	case "toggle":
@@ -322,7 +326,7 @@ field_type_from_name :: proc(name: string) -> Field_Type {
 	return .Text
 }
 
-@(private = "file")
+@(private)
 column_type :: proc(type: Field_Type) -> string {
 	switch type {
 	case .Text:
@@ -335,7 +339,7 @@ column_type :: proc(type: Field_Type) -> string {
 	return "TEXT"
 }
 
-@(private = "file")
+@(private)
 value_matches :: proc(type: Field_Type, value: engine.Value) -> bool {
 	switch type {
 	case .Text:
@@ -351,7 +355,7 @@ value_matches :: proc(type: Field_Type, value: engine.Value) -> bool {
 	return false
 }
 
-@(private = "file")
+@(private)
 bind_value :: proc(statement: ^sqlite.Statement, index: int, type: Field_Type, value: engine.Value) {
 	if value == nil {
 		sqlite.bind_null(statement, index)
@@ -388,7 +392,7 @@ read_row_values :: proc(query: ^sqlite.Statement, fields: []Field, first_column:
 	return values
 }
 
-@(private = "file")
+@(private)
 resource_name_taken :: proc(connection: ^sqlite.Connection, name: string) -> bool {
 	query, prepared := sqlite.prepare(connection, "SELECT id FROM workspace_resource WHERE name = ?")
 	if !prepared {
@@ -399,7 +403,7 @@ resource_name_taken :: proc(connection: ^sqlite.Connection, name: string) -> boo
 	return sqlite.step(query) == .Row
 }
 
-@(private = "file")
+@(private)
 field_name_taken :: proc(connection: ^sqlite.Connection, resource_id: i64, name: string) -> bool {
 	query, prepared := sqlite.prepare(connection, "SELECT id FROM workspace_field WHERE resource_id = ? AND name = ?")
 	if !prepared {
@@ -462,7 +466,7 @@ fields_of :: proc(open_workspace: ^Workspace, resource_id: i64) -> []Field {
 	return fields[:]
 }
 
-@(private = "file")
+@(private)
 field_named :: proc(fields: []Field, name: string) -> (field: Field, found: bool) {
 	for candidate in fields {
 		if candidate.name == name {
