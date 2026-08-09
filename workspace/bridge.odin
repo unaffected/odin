@@ -144,6 +144,21 @@ data_bridge :: proc(open_workspace: ^Workspace) -> engine.Data {
 			count, error := count_records((^Workspace)(user), resource_uuid)
 			return count, data_error(error)
 		},
+		record_lint = proc(
+			user: rawptr,
+			resource_uuid: engine.Uuid,
+			query: engine.Data_Query,
+		) -> (
+			scans: bool,
+			error: engine.Data_Error,
+		) {
+			filter, filter_error := query_from_data(query)
+			if filter_error != .None {
+				return false, filter_error
+			}
+			linted, lint_error := lint_query((^Workspace)(user), resource_uuid, filter)
+			return linted, data_error(lint_error)
+		},
 	}
 }
 

@@ -86,10 +86,11 @@ text_task :: proc(value: string) -> string {
 
 @(test)
 data_catalog_reads_lists_and_renames :: proc(test: ^testing.T) {
-	application, opened, path, resource_text, name_field_text, _ := catalog_workspace(test)
+	application, opened, path, resource_text, name_field_text, record_text := catalog_workspace(test)
 	defer {
 		delete(resource_text)
 		delete(name_field_text)
+		delete(record_text)
 		workspace.close(opened)
 		os.remove(path)
 		delete(path)

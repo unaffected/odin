@@ -87,6 +87,30 @@ workspace_leaves_optional_fields_null :: proc(test: ^testing.T) {
 }
 
 @(test)
+workspace_allows_a_field_named_id_without_leaking_the_rowid :: proc(test: ^testing.T) {
+	opened, path := operations_workspace(test)
+	defer release_workspace(opened, path)
+
+	// Display names map to stable internal columns (c_<n>), so a user field
+	// named "id" is just a name — it can never collide with, or expose, the
+	// internal rowid.
+	resource, _ := workspace.define_resource(opened, "order")
+	_, field_error := workspace.define_field(opened, resource.uuid, "id", .Number, required = false)
+	testing.expect_value(test, field_error, workspace.Operation_Error.None)
+
+	values := map[string]engine.Value {
+		"id" = 777.0,
+	}
+	defer delete(values)
+	record_uuid, create_error := workspace.create_record(opened, resource.uuid, values)
+	testing.expect_value(test, create_error, workspace.Operation_Error.None)
+
+	stored, get_error := workspace.get_record(opened, resource.uuid, record_uuid)
+	testing.expect_value(test, get_error, workspace.Operation_Error.None)
+	testing.expect(test, engine.equal_values(stored["id"], 777.0), "the user's own id field must round-trip")
+}
+
+@(test)
 workspace_rejects_duplicate_resource_names :: proc(test: ^testing.T) {
 	opened, path := operations_workspace(test)
 	defer release_workspace(opened, path)

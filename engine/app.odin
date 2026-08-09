@@ -93,6 +93,10 @@ Data :: struct {
 	record_update:     proc(user: rawptr, resource: Uuid, record: Uuid, changes: map[string]Value) -> Data_Error,
 	record_delete:     proc(user: rawptr, resource: Uuid, record: Uuid) -> Data_Error,
 	record_count:      proc(user: rawptr, resource: Uuid) -> (i64, Data_Error),
+	// The author-time performance linter: would running this query scan the
+	// resource instead of using an index? Answered by the storage planner
+	// itself, so it is exactly what execution would do.
+	record_lint:       proc(user: rawptr, resource: Uuid, query: Data_Query) -> (scans: bool, error: Data_Error),
 }
 
 App :: struct {

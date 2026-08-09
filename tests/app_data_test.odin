@@ -114,6 +114,28 @@ app_data_bridge_round_trips_the_whole_surface :: proc(test: ^testing.T) {
 }
 
 @(test)
+app_data_bridge_lints_scans :: proc(test: ^testing.T) {
+	application, opened, path := bridged_app(test)
+	defer done_with_bridge(opened, path)
+	data := application.data
+
+	resource, _ := data.resource_create(data.user, "order")
+	_, _ = data.field_create(data.user, resource.uuid, "name", "text", true)
+
+	query := engine.Data_Query {
+		conditions = {{field = "name", comparison = "equal", value = "widget"}},
+	}
+	scans, lint_error := data.record_lint(data.user, resource.uuid, query)
+	testing.expect_value(test, lint_error, engine.Data_Error.None)
+	testing.expect(test, scans, "an unindexed filter must lint as a scan")
+
+	_, _ = data.index_create(data.user, resource.uuid, "by_name", {"name"})
+	scans, lint_error = data.record_lint(data.user, resource.uuid, query)
+	testing.expect_value(test, lint_error, engine.Data_Error.None)
+	testing.expect(test, !scans, "an indexed filter must not lint as a scan")
+}
+
+@(test)
 app_data_bridge_translates_errors :: proc(test: ^testing.T) {
 	application, opened, path := bridged_app(test)
 	defer done_with_bridge(opened, path)
