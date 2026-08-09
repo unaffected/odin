@@ -13,7 +13,7 @@ program. Run either form:
 | Example | Shows |
 |---------|-------|
 | `threshold` | Arithmetic, guards, and logic composed into a conditional. |
-| `fizzbuzz` | Conditionals over `number.multiple_of`. The `.zip` files beside it are the size demonstration: the 117-byte binary beats even the *zipped* 1,033-byte JSON. |
+| `fizzbuzz` | Conditionals over `number.multiple_of`. The `.zip` files beside it are the size demonstration: the 164-byte binary beats even the *zipped* 1,033-byte JSON (370 bytes). |
 | `damage` | An RPG damage roll: `effect.random` and `effect.log` through the App. |
 
 ## validation/ — findings, not just failures

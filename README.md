@@ -5,9 +5,9 @@ into a compact binary, and the binary is what the app consumes — in a game
 loop or an API worker.
 
 Compact is not a figure of speech: `examples/basics/fizzbuzz.json` is 1,033
-bytes of JSON; the compiled `fizzbuzz.rp` is 117 bytes — smaller than the
-JSON *zipped* (724 bytes), and zipping the binary only inflates it. The
-`.zip` files beside it exist to make that comparison honest.
+bytes of JSON; the compiled `fizzbuzz.rp` is 164 bytes — less than half the
+JSON *zipped* (370 bytes), and zipping the binary only inflates it (229
+bytes). The `.zip` files beside it exist to make that comparison honest.
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Compile a document and run the program:
 
 ```sh
 $ ./bin/ruthless compile examples/basics/fizzbuzz.json
-compiled examples/basics/fizzbuzz.json -> examples/basics/fizzbuzz.rp (3 nodes, 117 bytes)
+compiled examples/basics/fizzbuzz.json -> examples/basics/fizzbuzz.rp (3 nodes, 164 bytes)
 
 $ ./bin/ruthless run examples/basics/fizzbuzz.rp
 15
@@ -47,7 +47,7 @@ side. `docker-compose.yml` runs [Dragonfly](https://www.dragonflydb.io/)
 ```sh
 $ docker compose up -d
 $ ./bin/ruthless save examples/basics/fizzbuzz.json
-saved examples/basics/fizzbuzz.json -> redis key "fizzbuzz" (117 bytes)
+saved examples/basics/fizzbuzz.json -> redis key "fizzbuzz" (164 bytes)
 $ ./bin/ruthless run fizzbuzz
 15
 ```
