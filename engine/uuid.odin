@@ -42,6 +42,54 @@ generate_uuid :: proc() -> Uuid {
 	return id
 }
 
+// The canonical 36-character form (8-4-4-4-12, lowercase hex) — the only
+// shape an identifier takes outside the platform.
+format_uuid :: proc(id: Uuid, allocator := context.temp_allocator) -> string {
+	digits := "0123456789abcdef"
+	text := make([]u8, 36, allocator)
+	position := 0
+	for byte_value, index in id {
+		if index == 4 || index == 6 || index == 8 || index == 10 {
+			text[position] = '-'
+			position += 1
+		}
+		text[position] = digits[byte_value >> 4]
+		text[position + 1] = digits[byte_value & 0x0F]
+		position += 2
+	}
+	return string(text)
+}
+
+parse_uuid :: proc(text: string) -> (id: Uuid, ok: bool) {
+	if len(text) != 36 || text[8] != '-' || text[13] != '-' || text[18] != '-' || text[23] != '-' {
+		return {}, false
+	}
+	position := 0
+	for index in 0 ..< 16 {
+		if text[position] == '-' {
+			position += 1
+		}
+		high := hex_digit(text[position]) or_return
+		low := hex_digit(text[position + 1]) or_return
+		id[index] = high << 4 | low
+		position += 2
+	}
+	return id, true
+}
+
+@(private = "file")
+hex_digit :: proc(character: u8) -> (value: u8, ok: bool) {
+	switch character {
+	case '0' ..= '9':
+		return character - '0', true
+	case 'a' ..= 'f':
+		return character - 'a' + 10, true
+	case 'A' ..= 'F':
+		return character - 'A' + 10, true
+	}
+	return 0, false
+}
+
 @(private = "file")
 uuid_greater :: proc(left, right: Uuid) -> bool {
 	for index in 0 ..< 16 {

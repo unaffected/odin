@@ -19,8 +19,85 @@ Service_Check :: struct {
 	parameters: map[string]Value,
 }
 
+// User-defined data, spoken entirely in resources, fields, records, and
+// Values. The application answers with storage it owns (one workspace file
+// per tenant); SQL never crosses this line in either direction. Every proc
+// takes Data's own user pointer — the data store is its own capability, not
+// necessarily the same state the other App procs share.
+Data_Error :: enum {
+	None,
+	Duplicate_Resource,
+	Unknown_Resource,
+	Duplicate_Field,
+	Unknown_Field,
+	Missing_Required,
+	Wrong_Type,
+	Unknown_Record,
+	Duplicate_Index,
+	Unknown_Index,
+	Unsupported_Conversion,
+	Conversion_Failed,
+	Storage_Failed,
+}
+
+Data_Resource :: struct {
+	uuid: Uuid,
+	name: string,
+}
+
+// type is the platform name: "text" | "toggle" | "number".
+Data_Field :: struct {
+	uuid:     Uuid,
+	name:     string,
+	type:     string,
+	required: bool,
+}
+
+Data_Record :: struct {
+	uuid:   Uuid,
+	values: map[string]Value,
+}
+
+// comparison: "equal" | "not_equal" | "less" | "less_or_equal" | "greater"
+// | "greater_or_equal".
+Data_Condition :: struct {
+	field:      string,
+	comparison: string,
+	value:      Value,
+}
+
+Data_Query :: struct {
+	conditions: []Data_Condition,
+	order_by:   string,
+	descending: bool,
+	limit:      int,
+	offset:     int,
+}
+
+Data :: struct {
+	user:              rawptr,
+	resource_create:   proc(user: rawptr, name: string) -> (Data_Resource, Data_Error),
+	resource_get:      proc(user: rawptr, resource: Uuid) -> (Data_Resource, []Data_Field, Data_Error),
+	resource_find:     proc(user: rawptr) -> ([]Data_Resource, Data_Error),
+	resource_rename:   proc(user: rawptr, resource: Uuid, name: string) -> Data_Error,
+	resource_delete:   proc(user: rawptr, resource: Uuid) -> Data_Error,
+	field_create:      proc(user: rawptr, resource: Uuid, name: string, type: string, required: bool) -> (Data_Field, Data_Error),
+	field_rename:      proc(user: rawptr, field: Uuid, name: string) -> Data_Error,
+	field_change_type: proc(user: rawptr, field: Uuid, type: string) -> Data_Error,
+	field_delete:      proc(user: rawptr, field: Uuid) -> Data_Error,
+	index_create:      proc(user: rawptr, resource: Uuid, name: string, fields: []string) -> (Uuid, Data_Error),
+	index_delete:      proc(user: rawptr, index: Uuid) -> Data_Error,
+	record_create:     proc(user: rawptr, resource: Uuid, values: map[string]Value) -> (Uuid, Data_Error),
+	record_get:        proc(user: rawptr, resource: Uuid, record: Uuid) -> (map[string]Value, Data_Error),
+	record_find:       proc(user: rawptr, resource: Uuid, query: Data_Query) -> ([]Data_Record, Data_Error),
+	record_update:     proc(user: rawptr, resource: Uuid, record: Uuid, changes: map[string]Value) -> Data_Error,
+	record_delete:     proc(user: rawptr, resource: Uuid, record: Uuid) -> Data_Error,
+	record_count:      proc(user: rawptr, resource: Uuid) -> (i64, Data_Error),
+}
+
 App :: struct {
 	user:        rawptr,
+	data:        Data,
 	log:         proc(user: rawptr, level: Log_Level, message: string) -> bool,
 	random:      proc(user: rawptr, min, max: f64) -> (f64, bool),
 	// Transport only: perform the HTTP exchange and answer with the raw

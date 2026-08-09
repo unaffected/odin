@@ -412,6 +412,31 @@ field_name_taken :: proc(connection: ^sqlite.Connection, resource_id: i64, name:
 	return sqlite.step(query) == .Row
 }
 
+// Every resource in the workspace, in definition order, allocated in
+// context.temp_allocator.
+list_resources :: proc(open_workspace: ^Workspace) -> []Resource {
+	query, prepared := sqlite.prepare(open_workspace.connection, "SELECT id, uuid, name FROM workspace_resource ORDER BY id")
+	if !prepared {
+		return nil
+	}
+	defer sqlite.finalize(query)
+
+	resources := make([dynamic]Resource, context.temp_allocator)
+	for sqlite.step(query) == .Row {
+		identifier: engine.Uuid
+		copy(identifier[:], sqlite.column_blob(query, 1))
+		append(
+			&resources,
+			Resource {
+				id = sqlite.column_integer(query, 0),
+				uuid = identifier,
+				name = strings.clone(sqlite.column_text(query, 2), context.temp_allocator),
+			},
+		)
+	}
+	return resources[:]
+}
+
 resource_by_uuid :: proc(open_workspace: ^Workspace, resource_uuid: engine.Uuid) -> (resource: Resource, found: bool) {
 	identifier := resource_uuid
 	query, prepared := sqlite.prepare(open_workspace.connection, "SELECT id, name FROM workspace_resource WHERE uuid = ?")

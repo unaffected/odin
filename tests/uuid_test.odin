@@ -60,6 +60,26 @@ uuid_burst_is_strictly_increasing :: proc(test: ^testing.T) {
 }
 
 @(test)
+uuid_formats_and_parses_canonically :: proc(test: ^testing.T) {
+	id := engine.generate_uuid()
+	text := engine.format_uuid(id, context.temp_allocator)
+	testing.expect_value(test, len(text), 36)
+	testing.expect_value(test, text[8], u8('-'))
+	testing.expect_value(test, text[13], u8('-'))
+	testing.expect_value(test, text[18], u8('-'))
+	testing.expect_value(test, text[23], u8('-'))
+
+	parsed, parsed_ok := engine.parse_uuid(text)
+	testing.expect(test, parsed_ok, "canonical text failed to parse")
+	testing.expect_value(test, parsed, id)
+
+	_, garbage_ok := engine.parse_uuid("not-a-uuid")
+	testing.expect(test, !garbage_ok, "garbage parsed as a uuid")
+	_, short_ok := engine.parse_uuid("0198c0de-0000-7000-8000-00000000000")
+	testing.expect(test, !short_ok, "truncated text parsed as a uuid")
+}
+
+@(test)
 uuid_distinct_across_generations :: proc(test: ^testing.T) {
 	seen := make(map[engine.Uuid]bool, 1_000)
 	defer delete(seen)
