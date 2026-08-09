@@ -1,8 +1,29 @@
 package tests
 
+import "base:runtime"
 import "core:testing"
 import "../engine"
 import "../messages"
+
+// odin test runs @(test) procs across a thread pool, and messages.defaults
+// is a package global that render() reads on every call. Odin's map is not
+// safe for concurrent read/write, so these tests must never mutate it
+// while another test could be reading it. Rather than have every test
+// insert-then-delete "min_length" (which both leaks the map's backing
+// storage under delete_key alone, and — proven empirically — races other
+// tests' render() calls under odin test's parallel runner even with
+// delete(map) added), the rule default this file needs is seeded exactly
+// once, before any test runs, via this contextless @(init) proc. No test
+// below writes to messages.defaults at all, so there is nothing to leak
+// and nothing to race.
+@(init)
+seed_min_length_default :: proc "contextless" () {
+	context = runtime.default_context()
+	messages.defaults["min_length"] = {
+		message = "The {field} must be at least {min} characters.",
+		negated = "The {field} must be shorter than {min} characters.",
+	}
+}
 
 make_finding :: proc(path, rule: string, negated := false) -> engine.Finding {
 	parameters := make(map[string]engine.Value, context.temp_allocator)
@@ -31,11 +52,8 @@ test_render_resolution_order :: proc(t: ^testing.T) {
 		locale   = "en",
 	}
 
-	// 4th: rule default
-	messages.defaults["min_length"] = {
-		message = "The {field} must be at least {min} characters.",
-		negated = "The {field} must be shorter than {min} characters.",
-	}
+	// 4th: rule default — seeded once at package init (see
+	// seed_min_length_default above); this test only reads it.
 
 	// locale catalog beats default:
 	rendered := messages.render(finding, options, context.temp_allocator)
@@ -58,11 +76,9 @@ test_render_resolution_order :: proc(t: ^testing.T) {
 
 @(test)
 test_render_negated_and_fallbacks :: proc(t: ^testing.T) {
+	// Rule default's negated form, seeded at package init, is exactly
+	// "The {field} must be shorter than {min} characters." — asserted here.
 	finding := make_finding("code", "min_length", true)
-	messages.defaults["min_length"] = {
-		message = "m",
-		negated = "The {field} must be shorter than {min} characters.",
-	}
 	rendered := messages.render(finding, messages.Options{}, context.temp_allocator)
 	testing.expect_value(t, rendered, "The code must be shorter than 8 characters.")
 

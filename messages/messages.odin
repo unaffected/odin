@@ -119,10 +119,19 @@ resolve_template :: proc(finding: engine.Finding, options: Options) -> (text: st
 format_number :: proc(value: f64, allocator := context.allocator) -> string {
 	buffer: [64]byte
 	rendered: string
-	if value == f64(int(value)) {
-		rendered = strconv.write_float(buffer[:], value, 'f', 0, 64)
+	magnitude := value < 0 ? -value : value
+	// int(value) is undefined above int64 range, and 'f' formatting of a
+	// huge value would overflow the 64-byte buffer — only take the
+	// whole-number fast path within a range both handle safely; beyond it,
+	// fall back to 'g' (scientific/general) formatting.
+	if magnitude < 1e15 {
+		if value == f64(int(value)) {
+			rendered = strconv.write_float(buffer[:], value, 'f', 0, 64)
+		} else {
+			rendered = strconv.write_float(buffer[:], value, 'f', -1, 64)
+		}
 	} else {
-		rendered = strconv.write_float(buffer[:], value, 'f', -1, 64)
+		rendered = strconv.write_float(buffer[:], value, 'g', -1, 64)
 	}
 	rendered = strings.trim_prefix(rendered, "+")
 	return strings.clone(rendered, allocator)
