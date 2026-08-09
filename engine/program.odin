@@ -62,6 +62,7 @@ Kind :: enum u8 {
 	Header_Set,
 	Json_Parse,
 	Json_Print,
+	Rule,
 }
 
 // One compiled task: 8 bytes. A node's operands are the contiguous

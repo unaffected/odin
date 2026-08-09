@@ -110,6 +110,7 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Header_Set, engine.node_operand(record), engine.node_operand(hi), engine.node_operand(hi))
 	hand_push(hand, .Json_Parse, engine.node_operand(hi))
 	hand_push(hand, .Json_Print, engine.node_operand(two))
+	hand_push(hand, .Rule, engine.node_operand(yes), engine.node_operand(hi), engine.text_operand(message), engine.immediate_operand(0), engine.node_operand(record))
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {

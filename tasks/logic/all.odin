@@ -1,7 +1,12 @@
 package logic
 
 // all — conditions: [toggle tasks] — true when every condition is
-// true. Short-circuits on the first false condition.
+// true. Resolves every condition unconditionally — no early exit on the
+// first false one — because a condition can be a validate.rule (or a
+// composite built from one) whose resolve side-effects an engine finding;
+// bailing early would silently drop every finding after the first
+// failure. Behavior-preserving for pure conditions, which was the only
+// case that mattered before validate.rule existed.
 
 import "core:encoding/json"
 
@@ -11,7 +16,7 @@ import "../../engine"
 schema_logic_all := schema.Schema {
 	id          = .All,
 	name        = "logic.all",
-	description = "Whether every condition is true; stops at the first false one.",
+	description = "Whether every condition is true; resolves every condition, even after one is false.",
 	input       = {{name = "conditions", description = "The conditions to check.", shape = .Task_List, produces = {kind = .Toggle}}},
 	output      = {kind = .Toggle},
 	validate    = validate_logic_all,
@@ -39,13 +44,12 @@ typecheck_logic_all :: proc(program: engine.Program, node: engine.Node, index: u
 
 resolve_logic_all :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	conditions := engine.operands(running_engine, node) or_return
+	all_passed := true
 	for condition in conditions {
 		passed := engine.resolve_boolean_operand(running_engine, condition) or_return
-		if !passed {
-			return false, .None
-		}
+		all_passed &= passed
 	}
-	return true, .None
+	return all_passed, .None
 }
 
 verify_logic_all :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {

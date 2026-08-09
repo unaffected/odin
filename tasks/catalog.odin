@@ -45,6 +45,7 @@ import "logic"
 import "number"
 import "request"
 import "text"
+import "validate"
 import "value"
 
 @(init)
@@ -167,5 +168,8 @@ schema_catalog := [?]schema.Schema {
 	effect.schema_effect_log,
 	effect.schema_effect_random,
 
-	// validate — reserved for the fixed module set (no tasks yet).
+	// validate — findings from predicates.
+	validate.schema_validate_rule,
+	validate.schema_validate_field,
+	validate.schema_validate_record,
 }

@@ -92,6 +92,12 @@ report_field_not_dictionary :: proc(report: ^Report, path: string, task: string,
 	problem(report, path, "field_not_dictionary", parameters, "The %q field of %q must be a dictionary.", field, task)
 }
 
+report_empty_checks :: proc(report: ^Report, path: string, task: string) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	problem(report, path, "empty_checks", parameters, "The \"checks\" field of %q must have at least one rule.", task)
+}
+
 report_field_not_choice :: proc(report: ^Report, path: string, task: string, field: string, given: string, choices: []string) {
 	parameters := make(map[string]string, context.temp_allocator)
 	parameters["task"] = task
