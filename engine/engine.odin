@@ -35,6 +35,10 @@ Engine :: struct {
 	// NO_FAILED_NODE while none has. For hosts and the CLI to attribute
 	// errors through authoring-side provenance.
 	failed_node:          u32,
+	// Structured validation findings accumulated over the run. See
+	// finding.odin for the shape and append_finding/destroy_findings for
+	// the allocator contract.
+	findings:             [dynamic]Finding,
 }
 
 // run accepts either a configured Engine or a bare program with a host.
@@ -49,6 +53,7 @@ run_engine :: proc(engine: ^Engine) -> (result: Value, error: Run_Error) {
 	}
 	engine.failed_guard_message = ""
 	engine.failed_node = NO_FAILED_NODE
+	destroy_findings(engine)
 	return resolve(engine, engine.program.root)
 }
 
