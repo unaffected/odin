@@ -24,7 +24,7 @@ report_missing_type :: proc(report: ^Report, path: string) {
 }
 
 report_type_not_text :: proc(report: ^Report, path: string) {
-	problem(report, path, "The \"type\" field must be a string.")
+	problem(report, path, "The \"type\" field must be text.")
 }
 
 report_unknown_component :: proc(report: ^Report, path: string, name: string) {
@@ -39,7 +39,7 @@ report_missing_field :: proc(report: ^Report, path: string, component: string, f
 	problem(report, path, "The %q field of %q is missing.", field, component)
 }
 
-report_field_not_boolean :: proc(report: ^Report, path: string, component: string, field: string) {
+report_field_not_toggle :: proc(report: ^Report, path: string, component: string, field: string) {
 	problem(report, path, "The %q field of %q must be true or false.", field, component)
 }
 
@@ -47,16 +47,16 @@ report_field_not_number :: proc(report: ^Report, path: string, component: string
 	problem(report, path, "The %q field of %q must be a number.", field, component)
 }
 
-report_field_not_string :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be a string.", field, component)
+report_field_not_text :: proc(report: ^Report, path: string, component: string, field: string) {
+	problem(report, path, "The %q field of %q must be text.", field, component)
 }
 
-report_field_not_array :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be an array.", field, component)
+report_field_not_list :: proc(report: ^Report, path: string, component: string, field: string) {
+	problem(report, path, "The %q field of %q must be a list.", field, component)
 }
 
-report_field_not_object :: proc(report: ^Report, path: string, component: string, field: string) {
-	problem(report, path, "The %q field of %q must be an object.", field, component)
+report_field_not_dictionary :: proc(report: ^Report, path: string, component: string, field: string) {
+	problem(report, path, "The %q field of %q must be a dictionary.", field, component)
 }
 
 report_field_not_choice :: proc(report: ^Report, path: string, component: string, field: string, given: string, choices: []string) {
@@ -131,7 +131,7 @@ report_invalid_pattern :: proc(report: ^Report, path: string, component: string,
 }
 
 report_not_measurable :: proc(report: ^Report, path: string, component: string, field: string, actual: engine.Type) {
-	problem(report, path, "The %q field of %q must produce a string, an array, or an object, but this produces %s.", field, component, type_phrase(actual))
+	problem(report, path, "The %q field of %q must produce text, a list, or a dictionary, but this produces %s.", field, component, type_phrase(actual))
 }
 
 report_collapse_failure :: proc(report: ^Report, error: engine.Run_Error) {
@@ -160,16 +160,16 @@ type_phrase :: proc(type: engine.Type) -> string {
 	switch type.kind {
 	case .Null:
 		return "null"
-	case .Boolean:
-		return "a boolean"
+	case .Toggle:
+		return "a toggle"
 	case .Number:
 		return "a number"
-	case .String:
-		return "a string"
-	case .Array:
-		return "an array"
-	case .Object:
-		return "an object"
+	case .Text:
+		return "text"
+	case .List:
+		return "a list"
+	case .Dictionary:
+		return "a dictionary"
 	case .Any:
 		return "any value"
 	}

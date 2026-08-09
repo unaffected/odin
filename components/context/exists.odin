@@ -1,6 +1,6 @@
 package run_context
 
-// context_exists — key: string component — outputs whether the key is
+// context_exists — key: text component — outputs whether the key is
 // present: in the callback frame stack for "$callback..." keys, in the run
 // context otherwise. node.a = key.
 
@@ -14,8 +14,8 @@ schema_context_exists := schema.Schema {
 	id          = .Context_Exists,
 	name        = "context_exists",
 	description = "Outputs whether a key is present in the run context.",
-	input       = {{name = "key", description = "The key to look for.", shape = .Component, produces = {kind = .String}}},
-	output      = {kind = .Boolean},
+	input       = {{name = "key", description = "The key to look for.", shape = .Component, produces = {kind = .Text}}},
+	output      = {kind = .Toggle},
 	validate    = validate_context_exists,
 	compile     = compile_context_exists,
 	typecheck   = typecheck_context_exists,
@@ -27,7 +27,7 @@ schema_context_exists := schema.Schema {
 
 validate_context_exists :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_context_exists)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_context_exists :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -37,7 +37,7 @@ compile_context_exists :: proc(builder: ^schema.Builder, object: json.Object) ->
 
 typecheck_context_exists :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_string_operand(node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -55,5 +55,5 @@ resolve_context_exists :: proc(running_engine: ^engine.Engine, node: engine.Node
 }
 
 verify_context_exists :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

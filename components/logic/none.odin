@@ -1,6 +1,6 @@
 package logic
 
-// none — conditions: [boolean components] — true when no condition is true.
+// none — conditions: [toggle components] — true when no condition is true.
 // Short-circuits on the first true condition.
 
 import "core:encoding/json"
@@ -12,8 +12,8 @@ schema_logic_none := schema.Schema {
 	id          = .None,
 	name        = "none",
 	description = "Whether no condition is true; stops at the first true one.",
-	input       = {{name = "conditions", description = "The conditions to check.", shape = .Component_List, produces = {kind = .Boolean}}},
-	output      = {kind = .Boolean},
+	input       = {{name = "conditions", description = "The conditions to check.", shape = .Component_List, produces = {kind = .Toggle}}},
+	output      = {kind = .Toggle},
 	validate    = validate_logic_none,
 	compile     = compile_logic_none,
 	typecheck   = typecheck_logic_none,
@@ -25,7 +25,7 @@ schema_logic_none := schema.Schema {
 
 validate_logic_none :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_logic_none)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_logic_none :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -35,7 +35,7 @@ compile_logic_none :: proc(builder: ^schema.Builder, object: json.Object) -> u32
 
 typecheck_logic_none :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_boolean_children(program, node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -51,5 +51,5 @@ resolve_logic_none :: proc(running_engine: ^engine.Engine, node: engine.Node) ->
 }
 
 verify_logic_none :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

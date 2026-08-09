@@ -1,7 +1,7 @@
 package http
 
-// request_patch — url: string component, body: string component, headers?:
-// object component — sends a PATCH request and outputs the Response value.
+// request_patch — url: text component, body: text component, headers?:
+// dictionary component — sends a PATCH request and outputs the Response value.
 // A composite: it compiles to request_send(request_create(PATCH, url,
 // headers, body)).
 
@@ -14,9 +14,9 @@ schema_http_request_patch := schema.Schema {
 	name        = "request_patch",
 	description = "Sends a PATCH request with a body and outputs the response value.",
 	input       = {
-		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .String}},
-		{name = "body", description = "The request body, already encoded as text (json_print).", shape = .Component, produces = {kind = .String}},
-		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Object}, requirement = .Optional},
+		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .Text}},
+		{name = "body", description = "The request body, already encoded as text (json_print).", shape = .Component, produces = {kind = .Text}},
+		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Dictionary}, requirement = .Optional},
 	},
 	output      = {kind = .Any},
 	validate    = validate_http_request_patch,

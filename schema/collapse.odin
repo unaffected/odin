@@ -61,8 +61,8 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 			report_collapse_failure(report, condition_error)
 			return root
 		}
-		passes, condition_is_boolean := condition.(bool)
-		if !condition_is_boolean {
+		passes, condition_is_toggle := condition.(bool)
+		if !condition_is_toggle {
 			report_collapse_failure(report, .Type_Mismatch)
 			return root
 		}
@@ -224,17 +224,17 @@ references_of :: proc(program: engine.Program, node: engine.Node) -> []u32 {
 
 // Emits a value as literal nodes — children first, so the postorder
 // invariant holds by construction. Strings intern into the builder's
-// shared table; object entries land in sorted key order, matching
+// shared table; dictionary entries land in sorted key order, matching
 // map_field's determinism rule.
 @(private = "file")
 emit_literal :: proc(nodes: ^[dynamic]engine.Node, children: ^[dynamic]u32, builder: ^Builder, value: engine.Value) -> u32 {
 	switch content in value {
 	case bool:
-		append(nodes, engine.Node{kind = .Boolean, a = content ? 1 : 0})
+		append(nodes, engine.Node{kind = .Toggle, a = content ? 1 : 0})
 	case f64:
 		append(nodes, engine.Node{kind = .Number, value = content})
 	case string:
-		append(nodes, engine.Node{kind = .String, a = intern(builder, content)})
+		append(nodes, engine.Node{kind = .Text, a = intern(builder, content)})
 	case []engine.Value:
 		gathered := make([dynamic]u32, 0, len(content), context.temp_allocator)
 		for element in content {
@@ -242,7 +242,7 @@ emit_literal :: proc(nodes: ^[dynamic]engine.Node, children: ^[dynamic]u32, buil
 		}
 		offset := u32(len(children))
 		append(children, ..gathered[:])
-		append(nodes, engine.Node{kind = .Array, a = offset, b = u32(len(content))})
+		append(nodes, engine.Node{kind = .List, a = offset, b = u32(len(content))})
 	case map[string]engine.Value:
 		names := make([dynamic]string, 0, len(content), context.temp_allocator)
 		for name in content {
@@ -256,7 +256,7 @@ emit_literal :: proc(nodes: ^[dynamic]engine.Node, children: ^[dynamic]u32, buil
 		}
 		offset := u32(len(children))
 		append(children, ..pairs[:])
-		append(nodes, engine.Node{kind = .Object, a = offset, b = u32(len(names))})
+		append(nodes, engine.Node{kind = .Dictionary, a = offset, b = u32(len(names))})
 	case:
 		append(nodes, engine.Node{kind = .Null})
 	}

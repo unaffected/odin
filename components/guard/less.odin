@@ -1,6 +1,6 @@
 package guard
 
-// less — left, right: number components — outputs a boolean: is left below right?
+// less — left, right: number components — outputs a toggle: is left below right?
 
 import "core:encoding/json"
 
@@ -15,7 +15,7 @@ schema_guard_less := schema.Schema {
 		{name = "left", description = "The left operand.", shape = .Component, produces = {kind = .Number}},
 		{name = "right", description = "The right operand.", shape = .Component, produces = {kind = .Number}},
 	},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_less,
 	compile     = compile_guard_less,
 	typecheck   = typecheck_guard_less,
@@ -27,7 +27,7 @@ schema_guard_less := schema.Schema {
 
 validate_guard_less :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_less)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_less :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -38,7 +38,7 @@ compile_guard_less :: proc(builder: ^schema.Builder, object: json.Object) -> u32
 
 typecheck_guard_less :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_number_operands(node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -49,5 +49,5 @@ resolve_guard_less :: proc(running_engine: ^engine.Engine, node: engine.Node) ->
 }
 
 verify_guard_less :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

@@ -1,10 +1,10 @@
 package http
 
-// header_get — message: a Request- or Response-shaped object component,
-// name: string component, fallback?: any component — reads a header,
+// header_get — message: a Request- or Response-shaped dictionary component,
+// name: text component, fallback?: any component — reads a header,
 // matching names case-insensitively (the reason this is not plain get).
 // A missing header resolves the fallback, or null. A message without an
-// object-shaped "headers" property is a run error — unlike get's misses,
+// dictionary-shaped "headers" property is a run error — unlike get's misses,
 // the message shape is this domain's contract. node.a = message,
 // node.b = name, node.c = fallback.
 
@@ -19,8 +19,8 @@ schema_http_header_get := schema.Schema {
 	name        = "header_get",
 	description = "Reads a header from a request or response, case-insensitively.",
 	input       = {
-		{name = "message", description = "The request or response object.", shape = .Component, produces = {kind = .Any}},
-		{name = "name", description = "The header name.", shape = .Component, produces = {kind = .String}},
+		{name = "message", description = "The request or response dictionary.", shape = .Component, produces = {kind = .Any}},
+		{name = "name", description = "The header name.", shape = .Component, produces = {kind = .Text}},
 		{name = "fallback", description = "Resolved when the header is missing.", shape = .Component, produces = {kind = .Any}, requirement = .Optional},
 	},
 	output      = {kind = .Any},
@@ -49,7 +49,7 @@ typecheck_http_header_get :: proc(program: engine.Program, node: engine.Node, in
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
-	if types[node.b].kind != .String && types[node.b].kind != .Any {
+	if types[node.b].kind != .Text && types[node.b].kind != .Any {
 		return .Type_Error
 	}
 	if node.c != engine.NIL_INDEX && node.c >= index {
@@ -73,20 +73,20 @@ resolve_http_header_get :: proc(running_engine: ^engine.Engine, node: engine.Nod
 	return engine.resolve(running_engine, node.c)
 }
 
-// Resolves a message node and returns its "headers" object.
+// Resolves a message node and returns its "headers" dictionary.
 @(private)
 resolve_message_headers :: proc(running_engine: ^engine.Engine, index: u32) -> (headers: map[string]engine.Value, error: engine.Run_Error) {
 	subject := engine.resolve(running_engine, index) or_return
-	message, message_is_object := subject.(map[string]engine.Value)
-	if !message_is_object {
+	message, message_is_dictionary := subject.(map[string]engine.Value)
+	if !message_is_dictionary {
 		return nil, .Type_Mismatch
 	}
 	headers_value, headers_present := message["headers"]
 	if !headers_present || headers_value == nil {
 		return nil, .Type_Mismatch
 	}
-	entries, headers_are_object := headers_value.(map[string]engine.Value)
-	if !headers_are_object {
+	entries, headers_are_dictionary := headers_value.(map[string]engine.Value)
+	if !headers_are_dictionary {
 		return nil, .Type_Mismatch
 	}
 	return entries, .None

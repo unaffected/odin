@@ -13,8 +13,8 @@ import "core:fmt"
 import "../engine"
 
 validate :: proc(report: ^Report, value: json.Value, path: string) -> (produced: Produced, name: string) {
-	object, is_object := value.(json.Object)
-	if !is_object {
+	object, is_dictionary := value.(json.Object)
+	if !is_dictionary {
 		report_not_a_component(report, path)
 		return POISONED, ""
 	}
@@ -94,9 +94,9 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, schema:
 		return {present = true, produced = produced}
 
 	case .Component_List:
-		array, is_array := value.(json.Array)
-		if !is_array {
-			report_field_not_array(report, path, schema.name, field.name)
+		array, is_list := value.(json.Array)
+		if !is_list {
+			report_field_not_list(report, path, schema.name, field.name)
 			return {present = true, produced = POISONED}
 		}
 		elements := make([]Produced, len(array), context.temp_allocator)
@@ -111,9 +111,9 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, schema:
 		return {present = true, elements = elements}
 
 	case .Component_Map:
-		entry_map, is_object := value.(json.Object)
-		if !is_object {
-			report_field_not_object(report, path, schema.name, field.name)
+		entry_map, is_dictionary := value.(json.Object)
+		if !is_dictionary {
+			report_field_not_dictionary(report, path, schema.name, field.name)
 			return {present = true, produced = POISONED}
 		}
 		entries := make([]Checked_Entry, len(entry_map), context.temp_allocator)
@@ -129,11 +129,11 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, schema:
 		}
 		return {present = true, entries = entries}
 
-	case .Boolean_Literal:
-		if _, is_boolean := value.(json.Boolean); is_boolean {
+	case .Toggle_Literal:
+		if _, is_toggle := value.(json.Boolean); is_toggle {
 			return {present = true}
 		}
-		report_field_not_boolean(report, path, schema.name, field.name)
+		report_field_not_toggle(report, path, schema.name, field.name)
 		return {present = true, produced = POISONED}
 
 	case .Number_Literal:
@@ -146,17 +146,17 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, schema:
 		report_field_not_number(report, path, schema.name, field.name)
 		return {present = true, produced = POISONED}
 
-	case .String_Literal:
+	case .Text_Literal:
 		if _, is_text := value.(json.String); is_text {
 			return {present = true}
 		}
-		report_field_not_string(report, path, schema.name, field.name)
+		report_field_not_text(report, path, schema.name, field.name)
 		return {present = true, produced = POISONED}
 
 	case .Choice:
 		text, is_text := value.(json.String)
 		if !is_text {
-			report_field_not_string(report, path, schema.name, field.name)
+			report_field_not_text(report, path, schema.name, field.name)
 			return {present = true, produced = POISONED}
 		}
 		for choice in field.choices {

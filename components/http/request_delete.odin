@@ -1,6 +1,6 @@
 package http
 
-// request_delete — url: string component, headers?: object component —
+// request_delete — url: text component, headers?: dictionary component —
 // sends a DELETE request and outputs the Response value. A composite: it
 // compiles to request_send(request_create(DELETE, url, headers)).
 
@@ -13,8 +13,8 @@ schema_http_request_delete := schema.Schema {
 	name        = "request_delete",
 	description = "Sends a DELETE request to a URL and outputs the response value.",
 	input       = {
-		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .String}},
-		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Object}, requirement = .Optional},
+		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .Text}},
+		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Dictionary}, requirement = .Optional},
 	},
 	output      = {kind = .Any},
 	validate    = validate_http_request_delete,

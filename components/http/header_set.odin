@@ -17,9 +17,9 @@ schema_http_header_set := schema.Schema {
 	name        = "header_set",
 	description = "Outputs a copy of a request or response with a header set.",
 	input       = {
-		{name = "message", description = "The request or response object.", shape = .Component, produces = {kind = .Any}},
-		{name = "name", description = "The header name; stored lowercase.", shape = .Component, produces = {kind = .String}},
-		{name = "value", description = "The header value.", shape = .Component, produces = {kind = .String}},
+		{name = "message", description = "The request or response dictionary.", shape = .Component, produces = {kind = .Any}},
+		{name = "name", description = "The header name; stored lowercase.", shape = .Component, produces = {kind = .Text}},
+		{name = "value", description = "The header value.", shape = .Component, produces = {kind = .Text}},
 	},
 	output      = {kind = .Any},
 	validate    = validate_http_header_set,
@@ -47,10 +47,10 @@ typecheck_http_header_set :: proc(program: engine.Program, node: engine.Node, in
 	if node.a >= index || node.b >= index || node.c >= index {
 		return .Invalid_Child
 	}
-	if types[node.b].kind != .String && types[node.b].kind != .Any {
+	if types[node.b].kind != .Text && types[node.b].kind != .Any {
 		return .Type_Error
 	}
-	if types[node.c].kind != .String && types[node.c].kind != .Any {
+	if types[node.c].kind != .Text && types[node.c].kind != .Any {
 		return .Type_Error
 	}
 	types[index] = {kind = .Any}
@@ -59,8 +59,8 @@ typecheck_http_header_set :: proc(program: engine.Program, node: engine.Node, in
 
 resolve_http_header_set :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	subject := engine.resolve(running_engine, node.a) or_return
-	message, message_is_object := subject.(map[string]engine.Value)
-	if !message_is_object {
+	message, message_is_dictionary := subject.(map[string]engine.Value)
+	if !message_is_dictionary {
 		return nil, .Type_Mismatch
 	}
 	name := engine.resolve_string_operand(running_engine, node.b) or_return
@@ -89,5 +89,5 @@ resolve_http_header_set :: proc(running_engine: ^engine.Engine, node: engine.Nod
 }
 
 verify_http_header_set :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Object)
+	return engine.verify_output(result, .Dictionary)
 }

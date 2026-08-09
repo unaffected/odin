@@ -14,7 +14,7 @@ schema_effect_log := schema.Schema {
 	name        = "log",
 	description = "Asks the host to log a message; outputs null.",
 	input       = {
-		{name = "message", description = "The message to log.", shape = .String_Literal},
+		{name = "message", description = "The message to log.", shape = .Text_Literal},
 		{name = "level", description = "The severity to log at; info when absent.", shape = .Choice, requirement = .Optional, choices = {"debug", "info", "warning", "error"}},
 	},
 	output      = {kind = .Null},
@@ -33,7 +33,7 @@ validate_effect_log :: proc(report: ^schema.Report, object: json.Object, path: s
 }
 
 compile_effect_log :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
-	message := schema.string_of(object, "message")
+	message := schema.text_of(object, "message")
 	level := engine.Log_Level.Info
 	if value, present := object["level"]; present {
 		switch string(value.(json.String)) {

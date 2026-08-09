@@ -1,8 +1,8 @@
 package collection
 
-// length — value: string, array, or object component — outputs a number:
-// the rune count of a string, the element count of an array, the entry
-// count of an object. This is the measuring half of every size rule: pair
+// length — value: text, list, or dictionary component — outputs a number:
+// the rune count of text, the element count of a list, the entry
+// count of a dictionary. This is the measuring half of every size rule: pair
 // it with the number guards ("between" over "length") instead of asking for
 // a family of length_between-style components.
 
@@ -15,8 +15,8 @@ import "../../engine"
 schema_collection_length := schema.Schema {
 	id          = .Length,
 	name        = "length",
-	description = "The length of a string, array, or object.",
-	input       = {{name = "value", description = "The string, array, or object to measure.", shape = .Component, produces = {kind = .Any}}},
+	description = "The length of text, a list, or a dictionary.",
+	input       = {{name = "value", description = "The text, list, or dictionary to measure.", shape = .Component, produces = {kind = .Any}}},
 	output      = {kind = .Number},
 	validate    = validate_collection_length,
 	compile     = compile_collection_length,
@@ -31,7 +31,7 @@ validate_collection_length :: proc(report: ^schema.Report, object: json.Object, 
 	checked := schema.validate_fields(report, object, path, schema_collection_length)
 	if checked[0].present && !checked[0].produced.poisoned {
 		#partial switch checked[0].produced.type.kind {
-		case .Null, .Boolean, .Number:
+		case .Null, .Toggle, .Number:
 			schema.report_not_measurable(report, path, schema_collection_length.name, "value", checked[0].produced.type)
 			return schema.POISONED
 		}
@@ -47,7 +47,7 @@ compile_collection_length :: proc(builder: ^schema.Builder, object: json.Object)
 typecheck_collection_length :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_any_operand(node, index) or_return
 	#partial switch types[node.a].kind {
-	case .Null, .Boolean, .Number:
+	case .Null, .Toggle, .Number:
 		return .Type_Error
 	}
 	types[index] = {kind = .Number}

@@ -1,6 +1,6 @@
 package guard
 
-// between — value, minimum, maximum: number components — outputs a boolean:
+// between — value, minimum, maximum: number components — outputs a toggle:
 // does the value lie strictly inside the range? An inverted range simply matches nothing.
 
 import "core:encoding/json"
@@ -17,7 +17,7 @@ schema_guard_between := schema.Schema {
 		{name = "minimum", description = "The lower bound.", shape = .Component, produces = {kind = .Number}},
 		{name = "maximum", description = "The upper bound.", shape = .Component, produces = {kind = .Number}},
 	},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_between,
 	compile     = compile_guard_between,
 	typecheck   = typecheck_guard_between,
@@ -29,7 +29,7 @@ schema_guard_between := schema.Schema {
 
 validate_guard_between :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_between)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_between :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -41,7 +41,7 @@ compile_guard_between :: proc(builder: ^schema.Builder, object: json.Object) -> 
 
 typecheck_guard_between :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_number_operand_trio(node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -53,5 +53,5 @@ resolve_guard_between :: proc(running_engine: ^engine.Engine, node: engine.Node)
 }
 
 verify_guard_between :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

@@ -3,9 +3,9 @@
   "steps": [
     {
       "type": "context_set",
-      "key": { "type": "string", "value": "scores" },
+      "key": { "type": "text", "value": "scores" },
       "value": {
-        "type": "object",
+        "type": "dictionary",
         "entries": {
           "PushEvent": { "type": "number", "value": 1 },
           "StarEvent": { "type": "number", "value": 1 },
@@ -19,17 +19,17 @@
     },
     {
       "type": "context_set",
-      "key": { "type": "string", "value": "username" },
-      "value": { "type": "string", "value": "cklmercer" }
+      "key": { "type": "text", "value": "username" },
+      "value": { "type": "text", "value": "cklmercer" }
     },
     {
       "type": "context_set",
-      "key": { "type": "string", "value": "requestUrl" },
+      "key": { "type": "text", "value": "requestUrl" },
       "value": {
         "type": "replace",
-        "text": { "type": "string", "value": "https://api.github.com/users/{user}/events" },
-        "match": { "type": "string", "value": "{user}" },
-        "replacement": { "type": "context_get", "key": { "type": "string", "value": "username" } }
+        "text": { "type": "text", "value": "https://api.github.com/users/{user}/events" },
+        "match": { "type": "text", "value": "{user}" },
+        "replacement": { "type": "context_get", "key": { "type": "text", "value": "username" } }
       }
     },
     {
@@ -40,23 +40,23 @@
           "type": "get",
           "value": {
             "type": "request_get",
-            "url": { "type": "context_get", "key": { "type": "string", "value": "requestUrl" } }
+            "url": { "type": "context_get", "key": { "type": "text", "value": "requestUrl" } }
           },
-          "path": { "type": "string", "value": "body" }
+          "path": { "type": "text", "value": "body" }
         },
-        "fallback": { "type": "array", "items": [] }
+        "fallback": { "type": "list", "items": [] }
       },
       "initial": { "type": "number", "value": 0 },
       "callback": {
         "type": "sum",
-        "left": { "type": "context_get", "key": { "type": "string", "value": "$callback.accumulator" } },
+        "left": { "type": "context_get", "key": { "type": "text", "value": "$callback.accumulator" } },
         "right": {
           "type": "get",
-          "value": { "type": "context_get", "key": { "type": "string", "value": "scores" } },
+          "value": { "type": "context_get", "key": { "type": "text", "value": "scores" } },
           "path": {
             "type": "get",
-            "value": { "type": "context_get", "key": { "type": "string", "value": "$callback.element" } },
-            "path": { "type": "string", "value": "type" }
+            "value": { "type": "context_get", "key": { "type": "text", "value": "$callback.element" } },
+            "path": { "type": "text", "value": "type" }
           },
           "fallback": { "type": "number", "value": 0 }
         }

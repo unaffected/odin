@@ -1,6 +1,6 @@
 package guard
 
-// is_number — value: any component — outputs a boolean: whether the value is a number.
+// is_number — value: any component — outputs a toggle: whether the value is a number.
 
 import "core:encoding/json"
 
@@ -12,7 +12,7 @@ schema_guard_is_number := schema.Schema {
 	name        = "is_number",
 	description = "Whether the value is a number.",
 	input       = {{name = "value", description = "The value to examine.", shape = .Component, produces = {kind = .Any}}},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_is_number,
 	compile     = compile_guard_is_number,
 	typecheck   = typecheck_guard_is_number,
@@ -24,7 +24,7 @@ schema_guard_is_number := schema.Schema {
 
 validate_guard_is_number :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_is_number)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_is_number :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -34,7 +34,7 @@ compile_guard_is_number :: proc(builder: ^schema.Builder, object: json.Object) -
 
 typecheck_guard_is_number :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_any_operand(node, index) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -45,5 +45,5 @@ resolve_guard_is_number :: proc(running_engine: ^engine.Engine, node: engine.Nod
 }
 
 verify_guard_is_number :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

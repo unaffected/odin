@@ -1,6 +1,6 @@
 package guard
 
-// contains — value, search: string components — outputs a boolean:
+// contains — value, search: text components — outputs a toggle:
 // Whether the string contains the search text.
 
 import "core:encoding/json"
@@ -12,12 +12,12 @@ import "../../engine"
 schema_guard_contains := schema.Schema {
 	id          = .Contains,
 	name        = "contains",
-	description = "Whether the string contains the search text.",
+	description = "Whether the text contains the search text.",
 	input       = {
-		{name = "value", description = "The string to test.", shape = .Component, produces = {kind = .String}},
-		{name = "search", description = "The text to look for.", shape = .Component, produces = {kind = .String}},
+		{name = "value", description = "The text to test.", shape = .Component, produces = {kind = .Text}},
+		{name = "search", description = "The text to look for.", shape = .Component, produces = {kind = .Text}},
 	},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_contains,
 	compile     = compile_guard_contains,
 	typecheck   = typecheck_guard_contains,
@@ -29,7 +29,7 @@ schema_guard_contains := schema.Schema {
 
 validate_guard_contains :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_contains)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_contains :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -40,7 +40,7 @@ compile_guard_contains :: proc(builder: ^schema.Builder, object: json.Object) ->
 
 typecheck_guard_contains :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_string_operands(node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -51,5 +51,5 @@ resolve_guard_contains :: proc(running_engine: ^engine.Engine, node: engine.Node
 }
 
 verify_guard_contains :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

@@ -1,6 +1,6 @@
 package flow
 
-// guard — condition: boolean component, message: literal string — enforces
+// guard — condition: toggle component, message: literal string — enforces
 // a condition. True passes and outputs null, so a guard sits naturally as a
 // sequence step; false fails the run with Guard_Failed, and the engine
 // records the message for the host or CLI to report. This is the
@@ -18,8 +18,8 @@ schema_flow_guard := schema.Schema {
 	name        = "guard",
 	description = "Fails the run with the message when the condition is false.",
 	input       = {
-		{name = "condition", description = "The condition that must hold.", shape = .Component, produces = {kind = .Boolean}},
-		{name = "message", description = "The message reported when the condition fails.", shape = .String_Literal},
+		{name = "condition", description = "The condition that must hold.", shape = .Component, produces = {kind = .Toggle}},
+		{name = "message", description = "The message reported when the condition fails.", shape = .Text_Literal},
 	},
 	output      = {kind = .Null},
 	validate    = validate_flow_guard,
@@ -38,7 +38,7 @@ validate_flow_guard :: proc(report: ^schema.Report, object: json.Object, path: s
 
 compile_flow_guard :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	condition := schema.field(builder, object, "condition")
-	message := schema.string_of(object, "message")
+	message := schema.text_of(object, "message")
 	return schema.push(builder, {kind = schema_flow_guard.id, a = condition, b = schema.intern(builder, message)})
 }
 
@@ -46,7 +46,7 @@ typecheck_flow_guard :: proc(program: engine.Program, node: engine.Node, index: 
 	if node.a >= index {
 		return .Invalid_Child
 	}
-	if types[node.a].kind != .Boolean {
+	if types[node.a].kind != .Toggle {
 		return .Type_Error
 	}
 	if node.b >= u32(len(program.strings)) {

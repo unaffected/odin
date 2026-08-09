@@ -70,7 +70,7 @@ typecheck_string_operands :: proc(node: Node, index: u32, types: []Type) -> Load
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
-	if !acceptable(types[node.a], .String) || !acceptable(types[node.b], .String) {
+	if !acceptable(types[node.a], .Text) || !acceptable(types[node.b], .Text) {
 		return .Type_Error
 	}
 	return .None
@@ -117,7 +117,7 @@ typecheck_boolean_children :: proc(program: Program, node: Node, index: u32, typ
 		if child >= index {
 			return .Invalid_Child
 		}
-		if !acceptable(types[child], .Boolean) {
+		if !acceptable(types[child], .Toggle) {
 			return .Type_Error
 		}
 	}
@@ -129,7 +129,7 @@ typecheck_string_operand :: proc(node: Node, index: u32, types: []Type) -> Load_
 	if node.a >= index {
 		return .Invalid_Child
 	}
-	if !acceptable(types[node.a], .String) {
+	if !acceptable(types[node.a], .Text) {
 		return .Type_Error
 	}
 	return .None
@@ -151,7 +151,7 @@ typecheck_string_operand_trio :: proc(node: Node, index: u32, types: []Type) -> 
 	if node.a >= index || node.b >= index || node.c >= index {
 		return .Invalid_Child
 	}
-	if !acceptable(types[node.a], .String) || !acceptable(types[node.b], .String) || !acceptable(types[node.c], .String) {
+	if !acceptable(types[node.a], .Text) || !acceptable(types[node.b], .Text) || !acceptable(types[node.c], .Text) {
 		return .Type_Error
 	}
 	return .None

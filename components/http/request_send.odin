@@ -1,16 +1,16 @@
 package http
 
-// request_send — request: a Request-shaped object component — performs the
-// exchange through the host and outputs a Response-shaped object:
-// {"status": number, "headers": object, "body": string}. Transport failure
+// request_send — request: a Request-shaped dictionary component — performs the
+// exchange through the host and outputs a Response-shaped dictionary:
+// {"status": number, "headers": dictionary, "body": text}. Transport failure
 // is a run error; a non-2xx status is data the author guards. The body
 // stays a raw string — json_parse is explicit. node.a = request.
 //
-// The canonical message shapes, plain object values on purpose (the same
+// The canonical message shapes, plain dictionary values on purpose (the same
 // components will read an inbound server request seeded into context):
 //
-//   Request:  {"method": string, "url": string, "headers": object, "body": null|string}
-//   Response: {"status": number, "headers": object, "body": string}
+//   Request:  {"method": text, "url": text, "headers": dictionary, "body": null|text}
+//   Response: {"status": number, "headers": dictionary, "body": text}
 
 import "core:encoding/json"
 
@@ -21,7 +21,7 @@ schema_http_request_send := schema.Schema {
 	id          = .Request_Send,
 	name        = "request_send",
 	description = "Sends an HTTP request value through the host and outputs the response value.",
-	input       = {{name = "request", description = "The request object: method, url, headers, body.", shape = .Component, produces = {kind = .Any}}},
+	input       = {{name = "request", description = "The request dictionary: method, url, headers, body.", shape = .Component, produces = {kind = .Any}}},
 	output      = {kind = .Any},
 	validate    = validate_http_request_send,
 	compile     = compile_http_request_send,
@@ -50,8 +50,8 @@ typecheck_http_request_send :: proc(program: engine.Program, node: engine.Node, 
 
 resolve_http_request_send :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	subject := engine.resolve(running_engine, node.a) or_return
-	message, message_is_object := subject.(map[string]engine.Value)
-	if !message_is_object {
+	message, message_is_dictionary := subject.(map[string]engine.Value)
+	if !message_is_dictionary {
 		return nil, .Type_Mismatch
 	}
 
@@ -63,8 +63,8 @@ resolve_http_request_send :: proc(running_engine: ^engine.Engine, node: engine.N
 
 	headers := make(map[string]string, allocator = context.temp_allocator)
 	if headers_value, headers_present := message["headers"]; headers_present && headers_value != nil {
-		header_entries, headers_are_object := headers_value.(map[string]engine.Value)
-		if !headers_are_object {
+		header_entries, headers_are_dictionary := headers_value.(map[string]engine.Value)
+		if !headers_are_dictionary {
 			return nil, .Type_Mismatch
 		}
 		for name, header_value in header_entries {
@@ -106,8 +106,8 @@ resolve_http_request_send :: proc(running_engine: ^engine.Engine, node: engine.N
 }
 
 verify_http_request_send :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	response, response_is_object := result.(map[string]engine.Value)
-	if !response_is_object {
+	response, response_is_dictionary := result.(map[string]engine.Value)
+	if !response_is_dictionary {
 		return .Invalid_Output
 	}
 	if _, status_is_number := response["status"].(f64); !status_is_number {

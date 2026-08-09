@@ -1,41 +1,41 @@
-package literal
+package value
 
-// array — items: [components] — a literal array. Every item is itself a
+// list — items: [components] — a literal list. Every item is itself a
 // component, resolved in order; a plain JSON array is just the case where
-// every item is a literal. node.a is the child pool offset, node.b the item
-// count. The array's element type is the join of what its items output —
-// [number, sum] types as an array of numbers, not an array of anything.
+// every item is a value. node.a is the child pool offset, node.b the item
+// count. The list's element type is the join of what its items output —
+// [number, sum] types as a list of numbers, not a list of anything.
 
 import "core:encoding/json"
 
 import "../../schema"
 import "../../engine"
 
-schema_literal_array := schema.Schema {
-	id          = .Array,
-	name        = "array",
-	description = "A literal array; each item is a component resolved in order.",
+schema_value_list := schema.Schema {
+	id          = .List,
+	name        = "list",
+	description = "A literal list; each item is a component resolved in order.",
 	input       = {{name = "items", description = "The components whose outputs become the elements.", shape = .Component_List, produces = {kind = .Any}}},
-	output      = {kind = .Array},
-	validate    = validate_literal_array,
-	compile     = compile_literal_array,
-	typecheck   = typecheck_literal_array,
-	resolve     = resolve_literal_array,
-	verify      = verify_literal_array,
+	output      = {kind = .List},
+	validate    = validate_value_list,
+	compile     = compile_value_list,
+	typecheck   = typecheck_value_list,
+	resolve     = resolve_value_list,
+	verify      = verify_value_list,
 	pure        = true,
 	layout      = .Pool,
 }
 
-validate_literal_array :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
-	checked := schema.validate_fields(report, object, path, schema_literal_array)
+validate_value_list :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	checked := schema.validate_fields(report, object, path, schema_value_list)
 	items := checked[0]
 	if !items.present || items.produced.poisoned {
 		return schema.POISONED
 	}
-	return {type = {kind = .Array, items = join_of_elements(items.elements)}}
+	return {type = {kind = .List, items = join_of_elements(items.elements)}}
 }
 
-// The element type shared by every item, or nil (unknown) when the array is
+// The element type shared by every item, or nil (unknown) when the list is
 // empty or its items genuinely disagree. Any poisoned item poisons the join.
 @(private = "file")
 join_of_elements :: proc(elements: []schema.Produced) -> ^engine.Type {
@@ -55,12 +55,12 @@ join_of_elements :: proc(elements: []schema.Produced) -> ^engine.Type {
 	return new_clone(joined, context.temp_allocator)
 }
 
-compile_literal_array :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+compile_value_list :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	offset, count := schema.list_field(builder, object, "items")
-	return schema.push(builder, {kind = schema_literal_array.id, a = offset, b = count})
+	return schema.push(builder, {kind = schema_value_list.id, a = offset, b = count})
 }
 
-typecheck_literal_array :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+typecheck_value_list :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if u64(node.a) + u64(node.b) > u64(len(program.children)) {
 		return .Invalid_List
 	}
@@ -80,11 +80,11 @@ typecheck_literal_array :: proc(program: engine.Program, node: engine.Node, inde
 			}
 		}
 	}
-	types[index] = {kind = .Array, items = items}
+	types[index] = {kind = .List, items = items}
 	return .None
 }
 
-resolve_literal_array :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+resolve_value_list :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	items := engine.children_of(running_engine, node) or_return
 	elements := make([]engine.Value, len(items), context.temp_allocator)
 	for item, position in items {
@@ -93,9 +93,9 @@ resolve_literal_array :: proc(running_engine: ^engine.Engine, node: engine.Node)
 	return elements, .None
 }
 
-verify_literal_array :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	elements, is_array := result.([]engine.Value)
-	if !is_array {
+verify_value_list :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	elements, is_list := result.([]engine.Value)
+	if !is_list {
 		return .Invalid_Output
 	}
 	if u32(len(elements)) != node.b {

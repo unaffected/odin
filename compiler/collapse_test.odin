@@ -90,12 +90,12 @@ collapse_picks_static_conditional_branches :: proc(test: ^testing.T) {
 collapse_folds_arrays_and_objects :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
 		"type": "get",
-		"value": {"type": "object", "entries": {
-			"scores": {"type": "array", "items": [
+		"value": {"type": "dictionary", "entries": {
+			"scores": {"type": "list", "items": [
 				{"type": "sum",
 					"left": {"type": "number", "value": 1},
 					"right": {"type": "number", "value": 2}}]}}},
-		"path": {"type": "string", "value": "scores.0"}}`)
+		"path": {"type": "text", "value": "scores.0"}}`)
 	if !ok {
 		return
 	}
@@ -145,11 +145,11 @@ collapsed_programs_round_trip_and_run_identically :: proc(test: ^testing.T) {
 	program, ok := compile_program(test, `{
 		"type": "sequence", "steps": [
 			{"type": "context_set",
-				"key": {"type": "string", "value": "score"},
+				"key": {"type": "text", "value": "score"},
 				"value": {"type": "sum",
 					"left": {"type": "number", "value": 40},
 					"right": {"type": "number", "value": 2}}},
-			{"type": "context_get", "key": {"type": "string", "value": "score"}}
+			{"type": "context_get", "key": {"type": "text", "value": "score"}}
 		]}`)
 	if !ok {
 		return

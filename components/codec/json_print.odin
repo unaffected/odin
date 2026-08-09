@@ -18,7 +18,7 @@ schema_codec_json_print := schema.Schema {
 	name        = "json_print",
 	description = "Writes a value as JSON text.",
 	input       = {{name = "value", description = "The value to write.", shape = .Component, produces = {kind = .Any}}},
-	output      = {kind = .String},
+	output      = {kind = .Text},
 	validate    = validate_codec_json_print,
 	compile     = compile_codec_json_print,
 	typecheck   = typecheck_codec_json_print,
@@ -30,7 +30,7 @@ schema_codec_json_print := schema.Schema {
 
 validate_codec_json_print :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_codec_json_print)
-	return {type = {kind = .String}}
+	return {type = {kind = .Text}}
 }
 
 compile_codec_json_print :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -40,7 +40,7 @@ compile_codec_json_print :: proc(builder: ^schema.Builder, object: json.Object) 
 
 typecheck_codec_json_print :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_any_operand(node, index) or_return
-	types[index] = {kind = .String}
+	types[index] = {kind = .Text}
 	return .None
 }
 
@@ -132,5 +132,5 @@ write_json_text :: proc(builder: ^strings.Builder, text: string) {
 }
 
 verify_codec_json_print :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .String)
+	return engine.verify_output(result, .Text)
 }

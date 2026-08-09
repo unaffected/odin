@@ -1,6 +1,6 @@
 package guard
 
-// negative — value: number component — outputs a boolean: Whether the number is below zero.
+// negative — value: number component — outputs a toggle: Whether the number is below zero.
 
 import "core:encoding/json"
 
@@ -12,7 +12,7 @@ schema_guard_negative := schema.Schema {
 	name        = "negative",
 	description = "Whether the number is below zero.",
 	input       = {{name = "value", description = "The number to test.", shape = .Component, produces = {kind = .Number}}},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_negative,
 	compile     = compile_guard_negative,
 	typecheck   = typecheck_guard_negative,
@@ -24,7 +24,7 @@ schema_guard_negative := schema.Schema {
 
 validate_guard_negative :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_negative)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_negative :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -34,7 +34,7 @@ compile_guard_negative :: proc(builder: ^schema.Builder, object: json.Object) ->
 
 typecheck_guard_negative :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_number_operand(node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -44,5 +44,5 @@ resolve_guard_negative :: proc(running_engine: ^engine.Engine, node: engine.Node
 }
 
 verify_guard_negative :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

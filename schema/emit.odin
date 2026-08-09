@@ -66,9 +66,9 @@ map_field :: proc(builder: ^Builder, object: json.Object, field: string) -> (off
 	return offset, u32(len(names))
 }
 
-boolean_of :: proc(object: json.Object, field: string) -> bool {
-	value, is_boolean := object[field].(json.Boolean)
-	return is_boolean && bool(value)
+toggle_of :: proc(object: json.Object, field: string) -> bool {
+	value, is_toggle := object[field].(json.Boolean)
+	return is_toggle && bool(value)
 }
 
 number_of :: proc(object: json.Object, field: string) -> f64 {
@@ -81,6 +81,6 @@ number_of :: proc(object: json.Object, field: string) -> f64 {
 	return 0
 }
 
-string_of :: proc(object: json.Object, field: string) -> string {
+text_of :: proc(object: json.Object, field: string) -> string {
 	return string(object[field].(json.String))
 }

@@ -1,6 +1,6 @@
 package collection
 
-// reduce — list: array component, initial: any component, callback:
+// reduce — list: list component, initial: any component, callback:
 // component — folds the list into one value. For each element the engine
 // pushes a callback frame naming accumulator, element, and index, then
 // resolves the callback, whose output becomes the next accumulator. The
@@ -19,7 +19,7 @@ schema_collection_reduce := schema.Schema {
 	name        = "reduce",
 	description = "Folds a list into one value by resolving a callback per element.",
 	input       = {
-		{name = "list", description = "The list to fold.", shape = .Component, produces = {kind = .Array}},
+		{name = "list", description = "The list to fold.", shape = .Component, produces = {kind = .List}},
 		{name = "initial", description = "The starting accumulator.", shape = .Component, produces = {kind = .Any}},
 		{name = "callback", description = "Resolved once per element; its output becomes the accumulator.", shape = .Component, produces = {kind = .Any}},
 	},
@@ -49,7 +49,7 @@ typecheck_collection_reduce :: proc(program: engine.Program, node: engine.Node, 
 	if node.a >= index || node.b >= index || node.c >= index {
 		return .Invalid_Child
 	}
-	if types[node.a].kind != .Array && types[node.a].kind != .Any {
+	if types[node.a].kind != .List && types[node.a].kind != .Any {
 		return .Type_Error
 	}
 	types[index] = {kind = .Any}
@@ -58,8 +58,8 @@ typecheck_collection_reduce :: proc(program: engine.Program, node: engine.Node, 
 
 resolve_collection_reduce :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	list_value := engine.resolve(running_engine, node.a) or_return
-	elements, list_is_array := list_value.([]engine.Value)
-	if !list_is_array {
+	elements, list_is_list := list_value.([]engine.Value)
+	if !list_is_list {
 		return nil, .Type_Mismatch
 	}
 	accumulator := engine.resolve(running_engine, node.b) or_return

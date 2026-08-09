@@ -1,6 +1,6 @@
 package http
 
-// request_get — url: string component, headers?: object component — sends a
+// request_get — url: text component, headers?: dictionary component — sends a
 // GET request and outputs the Response value. A composite: it compiles to
 // request_send(request_create(GET, url, headers)) and does not exist at
 // run time.
@@ -14,8 +14,8 @@ schema_http_request_get := schema.Schema {
 	name        = "request_get",
 	description = "Sends a GET request to a URL and outputs the response value.",
 	input       = {
-		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .String}},
-		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Object}, requirement = .Optional},
+		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .Text}},
+		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Dictionary}, requirement = .Optional},
 	},
 	output      = {kind = .Any},
 	validate    = validate_http_request_get,

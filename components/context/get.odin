@@ -1,6 +1,6 @@
 package run_context
 
-// context_get — key: string component, fallback?: any component — reads the
+// context_get — key: text component, fallback?: any component — reads the
 // value stored under key in the run context. "$callback..." keys read the
 // engine's callback frame stack instead of the map. A missing key resolves
 // the fallback, or null without one. node.a = key, node.b = fallback.
@@ -19,7 +19,7 @@ schema_context_get := schema.Schema {
 	name        = "context_get",
 	description = "Reads the value stored under a key in the run context.",
 	input       = {
-		{name = "key", description = "The key to read.", shape = .Component, produces = {kind = .String}},
+		{name = "key", description = "The key to read.", shape = .Component, produces = {kind = .Text}},
 		{name = "fallback", description = "Resolved when the key is missing.", shape = .Component, produces = {kind = .Any}, requirement = .Optional},
 	},
 	output      = {kind = .Any},

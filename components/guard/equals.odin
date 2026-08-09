@@ -1,6 +1,6 @@
 package guard
 
-// equals — left, right: any components — outputs a boolean: are the two
+// equals — left, right: any components — outputs a toggle: are the two
 // values deeply equal? Arrays compare element by element, objects property
 // by property; a number is never equal to a string.
 
@@ -17,7 +17,7 @@ schema_guard_equals := schema.Schema {
 		{name = "left", description = "The left value.", shape = .Component, produces = {kind = .Any}},
 		{name = "right", description = "The right value.", shape = .Component, produces = {kind = .Any}},
 	},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_equals,
 	compile     = compile_guard_equals,
 	typecheck   = typecheck_guard_equals,
@@ -29,7 +29,7 @@ schema_guard_equals := schema.Schema {
 
 validate_guard_equals :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_equals)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_equals :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -42,7 +42,7 @@ typecheck_guard_equals :: proc(program: engine.Program, node: engine.Node, index
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -53,5 +53,5 @@ resolve_guard_equals :: proc(running_engine: ^engine.Engine, node: engine.Node) 
 }
 
 verify_guard_equals :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

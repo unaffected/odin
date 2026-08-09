@@ -24,14 +24,14 @@
     "type": "sequence",
     "steps": [
       { "type": "log", "message": "cpu 71% ok, latency 340ms ok, workers alive" },
-      { "type": "string", "value": "healthy" }
+      { "type": "text", "value": "healthy" }
     ]
   },
   "on_fail": {
     "type": "sequence",
     "steps": [
       { "type": "log", "message": "a probe tripped a limit", "level": "error" },
-      { "type": "string", "value": "degraded" }
+      { "type": "text", "value": "degraded" }
     ]
   }
 }

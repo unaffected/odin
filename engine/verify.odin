@@ -15,15 +15,15 @@ verify_output :: proc(result: Value, expected: Type_Kind) -> Run_Error {
 	actual: Type_Kind
 	switch _ in result {
 	case bool:
-		actual = .Boolean
+		actual = .Toggle
 	case f64:
 		actual = .Number
 	case string:
-		actual = .String
+		actual = .Text
 	case []Value:
-		actual = .Array
+		actual = .List
 	case map[string]Value:
-		actual = .Object
+		actual = .Dictionary
 	case:
 		actual = .Null
 	}

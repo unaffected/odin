@@ -1,6 +1,6 @@
 package flow
 
-// conditional — condition: boolean component, on_pass: component,
+// conditional — condition: toggle component, on_pass: component,
 // on_fail?: component — resolves the condition (node.a), then runs on_pass
 // (node.b) or on_fail (node.c, NIL_INDEX when absent). Outputs the branch's
 // value; its static type is the join of the branches — their type when they
@@ -16,7 +16,7 @@ schema_flow_conditional := schema.Schema {
 	name        = "conditional",
 	description = "Runs on_pass when the condition is true, on_fail otherwise.",
 	input       = {
-		{name = "condition", description = "The boolean that picks the branch.", shape = .Component, produces = {kind = .Boolean}},
+		{name = "condition", description = "The toggle that picks the branch.", shape = .Component, produces = {kind = .Toggle}},
 		{name = "on_pass", description = "The component to run when the condition is true.", shape = .Component, produces = {kind = .Any}},
 		{name = "on_fail", description = "The component to run when the condition is false; outputs null when absent.", shape = .Component, produces = {kind = .Any}, requirement = .Optional},
 	},
@@ -57,7 +57,7 @@ typecheck_flow_conditional :: proc(program: engine.Program, node: engine.Node, i
 		return .Invalid_Child
 	}
 
-	if types[node.a].kind != .Boolean {
+	if types[node.a].kind != .Toggle {
 		return .Type_Error
 	}
 	

@@ -127,25 +127,25 @@ between_rejects_a_missing_bound :: proc(test: ^testing.T) {
 @(test)
 equals_compares_any_two_values_deeply :: proc(test: ^testing.T) {
 	expect_guard_result(test,
-		`{"type": "equals", "left": {"type": "string", "value": "ruthless"}, "right": {"type": "string", "value": "ruthless"}}`, true)
+		`{"type": "equals", "left": {"type": "text", "value": "ruthless"}, "right": {"type": "text", "value": "ruthless"}}`, true)
 	expect_guard_result(test,
-		`{"type": "equals", "left": {"type": "string", "value": "5"}, "right": {"type": "number", "value": 5}}`, false)
+		`{"type": "equals", "left": {"type": "text", "value": "5"}, "right": {"type": "number", "value": 5}}`, false)
 	expect_guard_result(test,
-		`{"type": "equals", "left": {"type": "boolean", "value": true}, "right": {"type": "boolean", "value": true}}`, true)
+		`{"type": "equals", "left": {"type": "toggle", "value": true}, "right": {"type": "toggle", "value": true}}`, true)
 	expect_guard_result(test,
 		`{"type": "equals", "left": {"type": "null"}, "right": {"type": "null"}}`, true)
 	expect_guard_result(test,
 		`{"type": "equals",
-			"left": {"type": "array", "items": [{"type": "number", "value": 1}, {"type": "string", "value": "two"}]},
-			"right": {"type": "array", "items": [{"type": "number", "value": 1}, {"type": "string", "value": "two"}]}}`, true)
+			"left": {"type": "list", "items": [{"type": "number", "value": 1}, {"type": "text", "value": "two"}]},
+			"right": {"type": "list", "items": [{"type": "number", "value": 1}, {"type": "text", "value": "two"}]}}`, true)
 	expect_guard_result(test,
 		`{"type": "equals",
-			"left": {"type": "object", "entries": {"health": {"type": "number", "value": 100}}},
-			"right": {"type": "object", "entries": {"health": {"type": "number", "value": 100}}}}`, true)
+			"left": {"type": "dictionary", "entries": {"health": {"type": "number", "value": 100}}},
+			"right": {"type": "dictionary", "entries": {"health": {"type": "number", "value": 100}}}}`, true)
 	expect_guard_result(test,
 		`{"type": "equals",
-			"left": {"type": "object", "entries": {"health": {"type": "number", "value": 100}}},
-			"right": {"type": "object", "entries": {"health": {"type": "number", "value": 99}}}}`, false)
+			"left": {"type": "dictionary", "entries": {"health": {"type": "number", "value": 100}}},
+			"right": {"type": "dictionary", "entries": {"health": {"type": "number", "value": 99}}}}`, false)
 }
 
 // --- type guards ---
@@ -154,13 +154,13 @@ equals_compares_any_two_values_deeply :: proc(test: ^testing.T) {
 type_guards_examine_any_value :: proc(test: ^testing.T) {
 	expect_guard_result(test, `{"type": "is_null", "value": {"type": "null"}}`, true)
 	expect_guard_result(test, `{"type": "is_null", "value": {"type": "number", "value": 0}}`, false)
-	expect_guard_result(test, `{"type": "is_boolean", "value": {"type": "boolean", "value": false}}`, true)
+	expect_guard_result(test, `{"type": "is_toggle", "value": {"type": "toggle", "value": false}}`, true)
 	expect_guard_result(test, `{"type": "is_number", "value": `+NUMBER_FIVE+`}`, true)
-	expect_guard_result(test, `{"type": "is_number", "value": {"type": "string", "value": "5"}}`, false)
-	expect_guard_result(test, `{"type": "is_string", "value": {"type": "string", "value": "hello"}}`, true)
-	expect_guard_result(test, `{"type": "is_array", "value": {"type": "array", "items": []}}`, true)
-	expect_guard_result(test, `{"type": "is_object", "value": {"type": "object", "entries": {}}}`, true)
-	expect_guard_result(test, `{"type": "is_object", "value": {"type": "array", "items": []}}`, false)
+	expect_guard_result(test, `{"type": "is_number", "value": {"type": "text", "value": "5"}}`, false)
+	expect_guard_result(test, `{"type": "is_text", "value": {"type": "text", "value": "hello"}}`, true)
+	expect_guard_result(test, `{"type": "is_list", "value": {"type": "list", "items": []}}`, true)
+	expect_guard_result(test, `{"type": "is_dictionary", "value": {"type": "dictionary", "entries": {}}}`, true)
+	expect_guard_result(test, `{"type": "is_dictionary", "value": {"type": "list", "items": []}}`, false)
 	expect_guard_result(test, `{"type": "is_any", "value": {"type": "null"}}`, true)
 	expect_guard_result(test, `{"type": "is_any", "value": `+NUMBER_FIVE+`}`, true)
 }
@@ -185,7 +185,7 @@ divisible_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 	// time by the collapse pass (see the collapse suite).
 	_, run_error, _ := guard_pipeline(test,
 		`{"type": "divisible", "value": `+NUMBER_FIVE+`, "divisor": {"type": "context_get",
-			"key": {"type": "string", "value": "missing"},
+			"key": {"type": "text", "value": "missing"},
 			"fallback": {"type": "number", "value": 0}}}`)
 	testing.expect_value(test, run_error, engine.Run_Error.Division_By_Zero)
 }
@@ -195,33 +195,33 @@ divisible_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 @(test)
 string_guards_search_prefix_and_suffix :: proc(test: ^testing.T) {
 	expect_guard_result(test,
-		`{"type": "contains", "value": {"type": "string", "value": "ruthless engine"}, "search": {"type": "string", "value": "less"}}`, true)
+		`{"type": "contains", "value": {"type": "text", "value": "ruthless engine"}, "search": {"type": "text", "value": "less"}}`, true)
 	expect_guard_result(test,
-		`{"type": "contains", "value": {"type": "string", "value": "ruthless engine"}, "search": {"type": "string", "value": "mercy"}}`, false)
+		`{"type": "contains", "value": {"type": "text", "value": "ruthless engine"}, "search": {"type": "text", "value": "mercy"}}`, false)
 	expect_guard_result(test,
-		`{"type": "starts_with", "value": {"type": "string", "value": "ruthless"}, "prefix": {"type": "string", "value": "ruth"}}`, true)
+		`{"type": "starts_with", "value": {"type": "text", "value": "ruthless"}, "prefix": {"type": "text", "value": "ruth"}}`, true)
 	expect_guard_result(test,
-		`{"type": "starts_with", "value": {"type": "string", "value": "ruthless"}, "prefix": {"type": "string", "value": "less"}}`, false)
+		`{"type": "starts_with", "value": {"type": "text", "value": "ruthless"}, "prefix": {"type": "text", "value": "less"}}`, false)
 	expect_guard_result(test,
-		`{"type": "ends_with", "value": {"type": "string", "value": "ruthless"}, "suffix": {"type": "string", "value": "less"}}`, true)
+		`{"type": "ends_with", "value": {"type": "text", "value": "ruthless"}, "suffix": {"type": "text", "value": "less"}}`, true)
 	expect_guard_result(test,
-		`{"type": "ends_with", "value": {"type": "string", "value": "ruthless"}, "suffix": {"type": "string", "value": "ruth"}}`, false)
+		`{"type": "ends_with", "value": {"type": "text", "value": "ruthless"}, "suffix": {"type": "text", "value": "ruth"}}`, false)
 }
 
 @(test)
 matches_runs_a_regular_expression :: proc(test: ^testing.T) {
 	expect_guard_result(test,
-		`{"type": "matches", "value": {"type": "string", "value": "cody@unaffectedstudios.com"}, "pattern": "^[^@]+@[^@]+\\.[a-z]+$"}`, true)
+		`{"type": "matches", "value": {"type": "text", "value": "cody@unaffectedstudios.com"}, "pattern": "^[^@]+@[^@]+\\.[a-z]+$"}`, true)
 	expect_guard_result(test,
-		`{"type": "matches", "value": {"type": "string", "value": "not an email"}, "pattern": "^[^@]+@[^@]+\\.[a-z]+$"}`, false)
+		`{"type": "matches", "value": {"type": "text", "value": "not an email"}, "pattern": "^[^@]+@[^@]+\\.[a-z]+$"}`, false)
 	expect_guard_result(test,
-		`{"type": "matches", "value": {"type": "string", "value": "abc123"}, "pattern": "[0-9]+"}`, true)
+		`{"type": "matches", "value": {"type": "text", "value": "abc123"}, "pattern": "[0-9]+"}`, true)
 }
 
 @(test)
 matches_rejects_an_invalid_pattern_at_author_time :: proc(test: ^testing.T) {
 	expect_guard_problem(test,
-		`{"type": "matches", "value": {"type": "string", "value": "x"}, "pattern": "(unclosed"}`,
+		`{"type": "matches", "value": {"type": "text", "value": "x"}, "pattern": "(unclosed"}`,
 		"$", "not a valid regular expression")
 }
 
@@ -229,19 +229,19 @@ matches_rejects_an_invalid_pattern_at_author_time :: proc(test: ^testing.T) {
 matches_requires_a_string_value :: proc(test: ^testing.T) {
 	expect_guard_problem(test,
 		`{"type": "matches", "value": `+NUMBER_FIVE+`, "pattern": "x"}`,
-		"$.value", `The "value" field of "matches" must produce a string, but "number" produces a number.`)
+		"$.value", `The "value" field of "matches" must produce text, but "number" produces a number.`)
 }
 
 // --- collection/length, and composing size rules from it ---
 
 @(test)
 length_measures_strings_arrays_and_objects :: proc(test: ^testing.T) {
-	expect_guard_result(test, `{"type": "length", "value": {"type": "string", "value": "héllo"}}`, 5.0)
-	expect_guard_result(test, `{"type": "length", "value": {"type": "string", "value": ""}}`, 0.0)
+	expect_guard_result(test, `{"type": "length", "value": {"type": "text", "value": "héllo"}}`, 5.0)
+	expect_guard_result(test, `{"type": "length", "value": {"type": "text", "value": ""}}`, 0.0)
 	expect_guard_result(test,
-		`{"type": "length", "value": {"type": "array", "items": [{"type": "number", "value": 1}, {"type": "number", "value": 2}]}}`, 2.0)
+		`{"type": "length", "value": {"type": "list", "items": [{"type": "number", "value": 1}, {"type": "number", "value": 2}]}}`, 2.0)
 	expect_guard_result(test,
-		`{"type": "length", "value": {"type": "object", "entries": {"a": {"type": "null"}, "b": {"type": "null"}}}}`, 2.0)
+		`{"type": "length", "value": {"type": "dictionary", "entries": {"a": {"type": "null"}, "b": {"type": "null"}}}}`, 2.0)
 }
 
 @(test)
@@ -249,7 +249,7 @@ length_composes_with_number_guards :: proc(test: ^testing.T) {
 	// The engine's answer to length_between: between over length.
 	expect_guard_result(test, `{
 		"type": "between_or_equal",
-		"value": {"type": "length", "value": {"type": "string", "value": "ruthless"}},
+		"value": {"type": "length", "value": {"type": "text", "value": "ruthless"}},
 		"minimum": {"type": "number", "value": 3},
 		"maximum": {"type": "number", "value": 10}
 	}`, true)
@@ -259,7 +259,7 @@ length_composes_with_number_guards :: proc(test: ^testing.T) {
 length_rejects_an_unmeasurable_value_at_author_time :: proc(test: ^testing.T) {
 	expect_guard_problem(test,
 		`{"type": "length", "value": `+NUMBER_FIVE+`}`,
-		"$", `The "value" field of "length" must produce a string, an array, or an object, but this produces a number.`)
+		"$", `The "value" field of "length" must produce text, a list, or a dictionary, but this produces a number.`)
 }
 
 // --- flow/guard: enforcement ---
@@ -272,7 +272,7 @@ a_passing_guard_outputs_null_and_lets_the_sequence_continue :: proc(test: ^testi
 			{"type": "guard",
 				"condition": {"type": "positive", "value": `+NUMBER_FIVE+`},
 				"message": "the value must be positive"},
-			{"type": "string", "value": "reached"}
+			{"type": "text", "value": "reached"}
 		]
 	}`, "reached")
 }
@@ -284,10 +284,10 @@ a_failing_guard_stops_the_run_and_surfaces_its_message :: proc(test: ^testing.T)
 		"steps": [
 			{"type": "guard",
 				"condition": {"type": "positive", "value": {"type": "context_get",
-					"key": {"type": "string", "value": "missing"},
+					"key": {"type": "text", "value": "missing"},
 					"fallback": {"type": "number", "value": -1}}},
 				"message": "the value must be positive"},
-			{"type": "string", "value": "unreachable"}
+			{"type": "text", "value": "unreachable"}
 		]
 	}`)
 	testing.expect_value(test, run_error, engine.Run_Error.Guard_Failed)
@@ -316,12 +316,12 @@ guards_compose_with_logic_for_respect_style_rule_sets :: proc(test: ^testing.T) 
 guard_rejects_a_non_boolean_condition :: proc(test: ^testing.T) {
 	expect_guard_problem(test,
 		`{"type": "guard", "condition": `+NUMBER_FIVE+`, "message": "x"}`,
-		"$.condition", `The "condition" field of "guard" must produce a boolean, but "number" produces a number.`)
+		"$.condition", `The "condition" field of "guard" must produce a toggle, but "number" produces a number.`)
 }
 
 @(test)
 guard_requires_a_message :: proc(test: ^testing.T) {
 	expect_guard_problem(test,
-		`{"type": "guard", "condition": {"type": "boolean", "value": true}}`,
+		`{"type": "guard", "condition": {"type": "toggle", "value": true}}`,
 		"$", `The "message" field of "guard" is missing.`)
 }

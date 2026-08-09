@@ -1,6 +1,6 @@
 package guard
 
-// starts_with — value, prefix: string components — outputs a boolean:
+// starts_with — value, prefix: text components — outputs a toggle:
 // Whether the string starts with the prefix.
 
 import "core:encoding/json"
@@ -12,12 +12,12 @@ import "../../engine"
 schema_guard_starts_with := schema.Schema {
 	id          = .Starts_With,
 	name        = "starts_with",
-	description = "Whether the string starts with the prefix.",
+	description = "Whether the text starts with the prefix.",
 	input       = {
-		{name = "value", description = "The string to test.", shape = .Component, produces = {kind = .String}},
-		{name = "prefix", description = "The text the string must start with.", shape = .Component, produces = {kind = .String}},
+		{name = "value", description = "The text to test.", shape = .Component, produces = {kind = .Text}},
+		{name = "prefix", description = "The text the value must start with.", shape = .Component, produces = {kind = .Text}},
 	},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_starts_with,
 	compile     = compile_guard_starts_with,
 	typecheck   = typecheck_guard_starts_with,
@@ -29,7 +29,7 @@ schema_guard_starts_with := schema.Schema {
 
 validate_guard_starts_with :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_starts_with)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_starts_with :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -40,7 +40,7 @@ compile_guard_starts_with :: proc(builder: ^schema.Builder, object: json.Object)
 
 typecheck_guard_starts_with :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_string_operands(node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -51,5 +51,5 @@ resolve_guard_starts_with :: proc(running_engine: ^engine.Engine, node: engine.N
 }
 
 verify_guard_starts_with :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

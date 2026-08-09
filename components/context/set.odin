@@ -1,9 +1,9 @@
 package run_context
 
-// context_set — key: string component, value: any component — deep-copies
+// context_set — key: text component, value: any component — deep-copies
 // the value into the run context under key and outputs the value, so it
 // composes inside sequences. Keys in the reserved "$" namespace are
-// rejected: at author time when the key is a string literal, at run time
+// rejected: at author time when the key is a text literal, at run time
 // when it is computed. node.a = key, node.b = value.
 
 import "core:encoding/json"
@@ -18,7 +18,7 @@ schema_context_set := schema.Schema {
 	name        = "context_set",
 	description = "Stores a value in the run context and outputs it.",
 	input       = {
-		{name = "key", description = "The key to store under.", shape = .Component, produces = {kind = .String}},
+		{name = "key", description = "The key to store under.", shape = .Component, produces = {kind = .Text}},
 		{name = "value", description = "The component whose output is stored.", shape = .Component, produces = {kind = .Any}},
 	},
 	output      = {kind = .Any},
@@ -33,11 +33,11 @@ schema_context_set := schema.Schema {
 
 validate_context_set :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_context_set)
-	// A string-literal key is checked against the reserved namespace right
+	// A text-literal key is checked against the reserved namespace right
 	// now; computed keys are checked by the engine at run time.
 	if key_value, has_key := object["key"]; has_key {
-		if key_object, key_is_object := key_value.(json.Object); key_is_object {
-			if type_text, type_is_text := key_object["type"].(json.String); type_is_text && string(type_text) == "string" {
+		if key_object, key_is_dictionary := key_value.(json.Object); key_is_dictionary {
+			if type_text, type_is_text := key_object["type"].(json.String); type_is_text && string(type_text) == "text" {
 				if literal, literal_is_text := key_object["value"].(json.String); literal_is_text && strings.has_prefix(string(literal), engine.RESERVED_PREFIX) {
 					schema.report_reserved_key(report, fmt.tprintf("%s.key", path), schema_context_set.name, string(literal))
 				}

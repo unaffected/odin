@@ -49,9 +49,9 @@ context_replaces_without_leaking :: proc(test: ^testing.T) {
 @(test)
 type_name_of_names_every_variant :: proc(test: ^testing.T) {
 	testing.expect_value(test, engine.type_name_of(nil), "null")
-	testing.expect_value(test, engine.type_name_of(engine.Value(true)), "boolean")
+	testing.expect_value(test, engine.type_name_of(engine.Value(true)), "toggle")
 	testing.expect_value(test, engine.type_name_of(engine.Value(f64(1))), "number")
-	testing.expect_value(test, engine.type_name_of(engine.Value("x")), "string")
+	testing.expect_value(test, engine.type_name_of(engine.Value("x")), "text")
 }
 
 @(test)

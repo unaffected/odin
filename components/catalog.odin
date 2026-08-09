@@ -39,7 +39,7 @@ import "effect"
 import "flow"
 import "guard"
 import "http"
-import "literal"
+import "value"
 import "logic"
 import run_context "context"
 import "text"
@@ -64,13 +64,13 @@ register :: proc "contextless" () {
 
 @(private)
 schema_catalog := [?]schema.Schema {
-	literal.schema_literal_noop,
-	literal.schema_literal_null,
-	literal.schema_literal_boolean,
-	literal.schema_literal_number,
-	literal.schema_literal_string,
-	literal.schema_literal_array,
-	literal.schema_literal_object,
+	value.schema_value_noop,
+	value.schema_value_null,
+	value.schema_value_toggle,
+	value.schema_value_number,
+	value.schema_value_text,
+	value.schema_value_list,
+	value.schema_value_dictionary,
 	arithmetic.schema_arithmetic_sum,
 	arithmetic.schema_arithmetic_product,
 	arithmetic.schema_arithmetic_quotient,
@@ -83,11 +83,11 @@ schema_catalog := [?]schema.Schema {
 	guard.schema_guard_between,
 	guard.schema_guard_between_or_equal,
 	guard.schema_guard_is_null,
-	guard.schema_guard_is_boolean,
+	guard.schema_guard_is_toggle,
 	guard.schema_guard_is_number,
-	guard.schema_guard_is_string,
-	guard.schema_guard_is_array,
-	guard.schema_guard_is_object,
+	guard.schema_guard_is_text,
+	guard.schema_guard_is_list,
+	guard.schema_guard_is_dictionary,
 	guard.schema_guard_is_any,
 	guard.schema_guard_positive,
 	guard.schema_guard_negative,

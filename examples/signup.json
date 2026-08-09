@@ -5,7 +5,7 @@
 			"type": "guard",
 			"condition": {
 				"type": "matches",
-				"value": {"type": "string", "value": "cody@unaffectedstudios.com"},
+				"value": {"type": "text", "value": "cody@unaffectedstudios.com"},
 				"pattern": "^[^@]+@[^@]+\\.[a-z]+$"
 			},
 			"message": "the email address is malformed"
@@ -14,7 +14,7 @@
 			"type": "guard",
 			"condition": {
 				"type": "between_or_equal",
-				"value": {"type": "length", "value": {"type": "string", "value": "ruthless"}},
+				"value": {"type": "length", "value": {"type": "text", "value": "ruthless"}},
 				"minimum": {"type": "number", "value": 3},
 				"maximum": {"type": "number", "value": 20}
 			},

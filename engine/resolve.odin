@@ -69,8 +69,8 @@ resolve_number_operand :: proc(engine: ^Engine, index: u32) -> (number: f64, err
 // Resolves the node at index and requires a boolean.
 resolve_boolean_operand :: proc(engine: ^Engine, index: u32) -> (condition: bool, error: Run_Error) {
 	value := resolve(engine, index) or_return
-	boolean_value, is_boolean := value.(bool)
-	if !is_boolean {
+	boolean_value, is_toggle := value.(bool)
+	if !is_toggle {
 		return false, .Type_Mismatch
 	}
 	return boolean_value, .None
@@ -79,8 +79,8 @@ resolve_boolean_operand :: proc(engine: ^Engine, index: u32) -> (condition: bool
 // Resolves the node at index and requires a string.
 resolve_string_operand :: proc(engine: ^Engine, index: u32) -> (text: string, error: Run_Error) {
 	value := resolve(engine, index) or_return
-	string_value, is_string := value.(string)
-	if !is_string {
+	string_value, is_text := value.(string)
+	if !is_text {
 		return "", .Type_Mismatch
 	}
 	return string_value, .None

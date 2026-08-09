@@ -1,7 +1,7 @@
 package http
 
-// request_post — url: string component, body: string component, headers?:
-// object component — sends a POST request and outputs the Response value.
+// request_post — url: text component, body: text component, headers?:
+// dictionary component — sends a POST request and outputs the Response value.
 // A composite: it compiles to request_send(request_create(POST, url,
 // headers, body)). The body is already-encoded text — pair with json_print.
 
@@ -14,9 +14,9 @@ schema_http_request_post := schema.Schema {
 	name        = "request_post",
 	description = "Sends a POST request with a body and outputs the response value.",
 	input       = {
-		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .String}},
-		{name = "body", description = "The request body, already encoded as text (json_print).", shape = .Component, produces = {kind = .String}},
-		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Object}, requirement = .Optional},
+		{name = "url", description = "The URL to request.", shape = .Component, produces = {kind = .Text}},
+		{name = "body", description = "The request body, already encoded as text (json_print).", shape = .Component, produces = {kind = .Text}},
+		{name = "headers", description = "The request headers; values must be strings.", shape = .Component, produces = {kind = .Dictionary}, requirement = .Optional},
 	},
 	output      = {kind = .Any},
 	validate    = validate_http_request_post,

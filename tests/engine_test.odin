@@ -137,7 +137,7 @@ typecheck_rejects_root_out_of_range :: proc(test: ^testing.T) {
 typecheck_rejects_bad_string_index :: proc(test: ^testing.T) {
 	nodes := make([]engine.Node, 1)
 	defer delete(nodes)
-	nodes[0] = {kind = .String, a = 3} // no strings exist
+	nodes[0] = {kind = .Text, a = 3} // no strings exist
 
 	program := engine.Program{root = 0, nodes = nodes}
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_String)
@@ -216,10 +216,10 @@ run_reports_missing_effect :: proc(test: ^testing.T) {
 
 @(test)
 typecheck_rejects_invalid_boolean_encoding :: proc(test: ^testing.T) {
-	// A boolean node must hold exactly 0 or 1.
+	// A toggle node must hold exactly 0 or 1.
 	nodes := make([]engine.Node, 1)
 	defer delete(nodes)
-	nodes[0] = {kind = .Boolean, a = 7}
+	nodes[0] = {kind = .Toggle, a = 7}
 
 	program := engine.Program{root = 0, nodes = nodes}
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_Boolean)
@@ -227,12 +227,12 @@ typecheck_rejects_invalid_boolean_encoding :: proc(test: ^testing.T) {
 
 @(test)
 typecheck_rejects_object_with_bad_key_index :: proc(test: ^testing.T) {
-	// object entry pairs are (key string index, child index); a key index
+	// dictionary entry pairs are (key string index, child index); a key index
 	// outside the string table must be refused.
 	nodes := make([]engine.Node, 2)
 	defer delete(nodes)
 	nodes[0] = {kind = .Number, value = 1}
-	nodes[1] = {kind = .Object, a = 0, b = 1}
+	nodes[1] = {kind = .Dictionary, a = 0, b = 1}
 	children := []u32{9, 0} // key string index 9, but no strings exist
 	program := engine.Program{root = 1, nodes = nodes, children = children}
 	testing.expect_value(test, engine.typecheck(program), engine.Load_Error.Invalid_String)
@@ -240,14 +240,14 @@ typecheck_rejects_object_with_bad_key_index :: proc(test: ^testing.T) {
 
 @(test)
 composite_values_round_trip_through_the_binary :: proc(test: ^testing.T) {
-	// array [number(1), boolean(true)] — hand-built, postorder.
+	// list [number(1), toggle(true)] — hand-built, postorder.
 	string_table := make([]string, 0)
 	defer delete(string_table)
 	nodes := make([]engine.Node, 3)
 	defer delete(nodes)
 	nodes[0] = {kind = .Number, value = 1}
-	nodes[1] = {kind = .Boolean, a = 1}
-	nodes[2] = {kind = .Array, a = 0, b = 2}
+	nodes[1] = {kind = .Toggle, a = 1}
+	nodes[2] = {kind = .List, a = 0, b = 2}
 	children := []u32{0, 1}
 	original := engine.Program{root = 2, nodes = nodes, children = children, strings = string_table}
 	testing.expect_value(test, engine.typecheck(original), engine.Load_Error.None)
@@ -271,12 +271,12 @@ composite_values_round_trip_through_the_binary :: proc(test: ^testing.T) {
 @(test)
 verify_output_checks_value_shapes :: proc(test: ^testing.T) {
 	testing.expect_value(test, engine.verify_output(nil, .Null), engine.Run_Error.None)
-	testing.expect_value(test, engine.verify_output(true, .Boolean), engine.Run_Error.None)
+	testing.expect_value(test, engine.verify_output(true, .Toggle), engine.Run_Error.None)
 	testing.expect_value(test, engine.verify_output(1.5, .Number), engine.Run_Error.None)
-	testing.expect_value(test, engine.verify_output("hi", .String), engine.Run_Error.None)
+	testing.expect_value(test, engine.verify_output("hi", .Text), engine.Run_Error.None)
 	testing.expect_value(test, engine.verify_output(nil, .Any), engine.Run_Error.None)
 	testing.expect_value(test, engine.verify_output(true, .Number), engine.Run_Error.Invalid_Output)
-	testing.expect_value(test, engine.verify_output(nil, .Boolean), engine.Run_Error.Invalid_Output)
+	testing.expect_value(test, engine.verify_output(nil, .Toggle), engine.Run_Error.Invalid_Output)
 }
 
 @(test)
@@ -284,7 +284,7 @@ typecheck_rejects_guard_with_bad_message_index :: proc(test: ^testing.T) {
 	// guard's message must point into the string table.
 	nodes := make([]engine.Node, 2)
 	defer delete(nodes)
-	nodes[0] = {kind = .Boolean, a = 1}
+	nodes[0] = {kind = .Toggle, a = 1}
 	nodes[1] = {kind = .Guard, a = 0, b = 4} // no strings exist
 
 	program := engine.Program{root = 1, nodes = nodes}
@@ -300,7 +300,7 @@ typecheck_rejects_matches_with_invalid_pattern :: proc(test: ^testing.T) {
 	string_table[0] = "(unclosed"
 	nodes := make([]engine.Node, 2)
 	defer delete(nodes)
-	nodes[0] = {kind = .String, a = 0}
+	nodes[0] = {kind = .Text, a = 0}
 	nodes[1] = {kind = .Matches, a = 0, b = 0}
 
 	program := engine.Program{root = 1, nodes = nodes, strings = string_table}
@@ -314,7 +314,7 @@ a_failed_guard_records_its_message_on_the_engine :: proc(test: ^testing.T) {
 	string_table[0] = "health must stay positive"
 	nodes := make([]engine.Node, 2)
 	defer delete(nodes)
-	nodes[0] = {kind = .Boolean, a = 0} // false
+	nodes[0] = {kind = .Toggle, a = 0} // false
 	nodes[1] = {kind = .Guard, a = 0, b = 0}
 
 	program := engine.Program{root = 1, nodes = nodes, strings = string_table}

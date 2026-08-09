@@ -1,6 +1,6 @@
 package guard
 
-// matches — value: string component, pattern: literal regex string — outputs
+// matches — value: text component, pattern: literal regex string — outputs
 // a boolean: does the pattern match anywhere in the string? Anchor with ^
 // and $ for a whole-string match. The pattern is checked at author time (a
 // bad regex is a reported problem, with a path) and again at load time, so
@@ -20,12 +20,12 @@ PATTERN_FLAGS :: regex.Flags{.Unicode, .No_Capture}
 schema_guard_matches := schema.Schema {
 	id          = .Matches,
 	name        = "matches",
-	description = "Whether the regular expression matches the string.",
+	description = "Whether the regular expression matches the text.",
 	input       = {
-		{name = "value", description = "The string to test.", shape = .Component, produces = {kind = .String}},
-		{name = "pattern", description = "The regular expression to match with.", shape = .String_Literal},
+		{name = "value", description = "The text to test.", shape = .Component, produces = {kind = .Text}},
+		{name = "pattern", description = "The regular expression to match with.", shape = .Text_Literal},
 	},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_matches,
 	compile     = compile_guard_matches,
 	typecheck   = typecheck_guard_matches,
@@ -38,7 +38,7 @@ schema_guard_matches := schema.Schema {
 validate_guard_matches :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	checked := schema.validate_fields(report, object, path, schema_guard_matches)
 	if checked[1].present && !checked[1].produced.poisoned {
-		pattern := schema.string_of(object, "pattern")
+		pattern := schema.text_of(object, "pattern")
 		expression, compile_error := regex.create(pattern, PATTERN_FLAGS, context.temp_allocator, context.temp_allocator)
 		if compile_error != nil {
 			schema.report_invalid_pattern(report, path, schema_guard_matches.name, "pattern", pattern)
@@ -46,12 +46,12 @@ validate_guard_matches :: proc(report: ^schema.Report, object: json.Object, path
 		}
 		regex.destroy(expression, context.temp_allocator)
 	}
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_matches :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	value := schema.field(builder, object, "value")
-	pattern := schema.string_of(object, "pattern")
+	pattern := schema.text_of(object, "pattern")
 	return schema.push(builder, {kind = schema_guard_matches.id, a = value, b = schema.intern(builder, pattern)})
 }
 
@@ -59,7 +59,7 @@ typecheck_guard_matches :: proc(program: engine.Program, node: engine.Node, inde
 	if node.a >= index {
 		return .Invalid_Child
 	}
-	if types[node.a].kind != .String {
+	if types[node.a].kind != .Text {
 		return .Type_Error
 	}
 	if node.b >= u32(len(program.strings)) {
@@ -70,7 +70,7 @@ typecheck_guard_matches :: proc(program: engine.Program, node: engine.Node, inde
 		return .Invalid_Pattern
 	}
 	regex.destroy(expression, context.temp_allocator)
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -96,5 +96,5 @@ resolve_guard_matches :: proc(running_engine: ^engine.Engine, node: engine.Node)
 }
 
 verify_guard_matches :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

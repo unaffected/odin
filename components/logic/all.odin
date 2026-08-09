@@ -1,6 +1,6 @@
 package logic
 
-// all — conditions: [boolean components] — true when every condition is
+// all — conditions: [toggle components] — true when every condition is
 // true. Short-circuits on the first false condition.
 
 import "core:encoding/json"
@@ -12,8 +12,8 @@ schema_logic_all := schema.Schema {
 	id          = .All,
 	name        = "all",
 	description = "Whether every condition is true; stops at the first false one.",
-	input       = {{name = "conditions", description = "The conditions to check.", shape = .Component_List, produces = {kind = .Boolean}}},
-	output      = {kind = .Boolean},
+	input       = {{name = "conditions", description = "The conditions to check.", shape = .Component_List, produces = {kind = .Toggle}}},
+	output      = {kind = .Toggle},
 	validate    = validate_logic_all,
 	compile     = compile_logic_all,
 	typecheck   = typecheck_logic_all,
@@ -25,7 +25,7 @@ schema_logic_all := schema.Schema {
 
 validate_logic_all :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_logic_all)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_logic_all :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -35,7 +35,7 @@ compile_logic_all :: proc(builder: ^schema.Builder, object: json.Object) -> u32 
 
 typecheck_logic_all :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_boolean_children(program, node, index, types) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -51,5 +51,5 @@ resolve_logic_all :: proc(running_engine: ^engine.Engine, node: engine.Node) -> 
 }
 
 verify_logic_all :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }

@@ -1,9 +1,9 @@
 package collection
 
-// get — value: any component, path: string or array component, fallback?:
-// any component — walks a dot-notation path ("body.0.type") or an array of
-// string/number segments (for keys that contain dots) into the value.
-// Object steps take string segments; array steps take numeric segments
+// get — value: any component, path: text or list component, fallback?:
+// any component — walks a dot-notation path ("body.0.type") or a list of
+// text/number segments (for keys that contain dots) into the value.
+// Dictionary steps take text segments; list steps take numeric segments
 // (or numeric text). Any miss along the way — wrong shape, absent key,
 // index out of bounds — resolves the fallback, or null without one:
 // misses are data, and the guard components verify. node.a = value,
@@ -19,10 +19,10 @@ import "../../engine"
 schema_collection_get := schema.Schema {
 	id          = .Get,
 	name        = "get",
-	description = "Reads the value at a path inside an object or array.",
+	description = "Reads the value at a path inside a dictionary or list.",
 	input       = {
 		{name = "value", description = "The value to read into.", shape = .Component, produces = {kind = .Any}},
-		{name = "path", description = "A dot-notation string, or an array of string and number segments.", shape = .Component, produces = {kind = .Any}},
+		{name = "path", description = "Dot-notation text, or a list of text and number segments.", shape = .Component, produces = {kind = .Any}},
 		{name = "fallback", description = "Resolved when the path misses.", shape = .Component, produces = {kind = .Any}, requirement = .Optional},
 	},
 	output      = {kind = .Any},
@@ -52,7 +52,7 @@ typecheck_collection_get :: proc(program: engine.Program, node: engine.Node, ind
 		return .Invalid_Child
 	}
 	path_kind := types[node.b].kind
-	if path_kind != .String && path_kind != .Array && path_kind != .Any {
+	if path_kind != .Text && path_kind != .List && path_kind != .Any {
 		return .Type_Error
 	}
 	if node.c != engine.NIL_INDEX && node.c >= index {

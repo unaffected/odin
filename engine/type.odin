@@ -8,11 +8,11 @@ package engine
 
 Type_Kind :: enum u8 {
 	Null, // produces no value (null, noop, log)
-	Boolean,
+	Toggle,
 	Number,
-	String,
-	Array,
-	Object,
+	Text,
+	List,
+	Dictionary,
 	Any, // genuinely unknowable statically (e.g. a conditional whose branches disagree)
 }
 
@@ -33,12 +33,12 @@ same_type :: proc(left, right: Type) -> bool {
 		return false
 	}
 	switch left.kind {
-	case .Array:
+	case .List:
 		if (left.items == nil) != (right.items == nil) {
 			return false
 		}
 		return left.items == nil || same_type(left.items^, right.items^)
-	case .Object:
+	case .Dictionary:
 		if len(left.properties) != len(right.properties) {
 			return false
 		}
@@ -49,7 +49,7 @@ same_type :: proc(left, right: Type) -> bool {
 			}
 		}
 		return true
-	case .Null, .Boolean, .Number, .String, .Any:
+	case .Null, .Toggle, .Number, .Text, .Any:
 		return true
 	}
 	return true
@@ -79,14 +79,14 @@ assignable :: proc(expected, actual: Type) -> bool {
 		return false
 	}
 	switch expected.kind {
-	case .Array:
+	case .List:
 		// An actual with unknown items (an empty or mixed array) is accepted;
 		// its elements are re-verified at run time anyway.
 		if expected.items == nil || actual.items == nil {
 			return true
 		}
 		return assignable(expected.items^, actual.items^)
-	case .Object:
+	case .Dictionary:
 		for property in expected.properties {
 			match, found := property_of(actual, property.name)
 			if !found || !assignable(property.type, match.type) {
@@ -94,7 +94,7 @@ assignable :: proc(expected, actual: Type) -> bool {
 			}
 		}
 		return true
-	case .Null, .Boolean, .Number, .String, .Any:
+	case .Null, .Toggle, .Number, .Text, .Any:
 		return true
 	}
 	return true

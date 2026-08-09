@@ -332,9 +332,9 @@ expect_value_result :: proc(test: ^testing.T, source: string, expected: engine.V
 @(test)
 value_components_round_trip :: proc(test: ^testing.T) {
 	expect_value_result(test, `{"type": "number", "value": 42.5}`, 42.5)
-	expect_value_result(test, `{"type": "string", "value": "hello"}`, "hello")
-	expect_value_result(test, `{"type": "boolean", "value": true}`, true)
-	expect_value_result(test, `{"type": "boolean", "value": false}`, false)
+	expect_value_result(test, `{"type": "text", "value": "hello"}`, "hello")
+	expect_value_result(test, `{"type": "toggle", "value": true}`, true)
+	expect_value_result(test, `{"type": "toggle", "value": false}`, false)
 	expect_value_result(test, `{"type": "null"}`, nil)
 	expect_value_result(test, `{"type": "noop"}`, nil)
 	expect_value_result(test,
@@ -377,20 +377,20 @@ sequence_produces_the_value_of_its_last_step :: proc(test: ^testing.T) {
 @(test)
 array_of_literals_round_trips :: proc(test: ^testing.T) {
 	expect_value_result(test,
-		`{"type": "array", "items": [
+		`{"type": "list", "items": [
 			{"type": "number", "value": 42},
-			{"type": "string", "value": "hello"},
-			{"type": "boolean", "value": true},
+			{"type": "text", "value": "hello"},
+			{"type": "toggle", "value": true},
 			{"type": "null"}
 		]}`,
 		[]engine.Value{42.0, "hello", true, nil})
-	expect_value_result(test, `{"type": "array", "items": []}`, []engine.Value{})
+	expect_value_result(test, `{"type": "list", "items": []}`, []engine.Value{})
 }
 
 @(test)
 array_items_are_components_resolved_in_order :: proc(test: ^testing.T) {
 	expect_value_result(test,
-		`{"type": "array", "items": [
+		`{"type": "list", "items": [
 			{"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 3}},
 			{"type": "greater", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 3}}
 		]}`,
@@ -407,10 +407,10 @@ object_of_literals_round_trips :: proc(test: ^testing.T) {
 	}
 	defer delete(expected)
 	expect_value_result(test,
-		`{"type": "object", "entries": {
-			"name": {"type": "string", "value": "ruthless"},
+		`{"type": "dictionary", "entries": {
+			"name": {"type": "text", "value": "ruthless"},
 			"count": {"type": "number", "value": 3},
-			"active": {"type": "boolean", "value": true},
+			"active": {"type": "toggle", "value": true},
 			"extra": {"type": "null"}
 		}}`,
 		expected)
@@ -423,35 +423,35 @@ composites_nest :: proc(test: ^testing.T) {
 	}
 	defer delete(inner)
 	expect_value_result(test,
-		`{"type": "array", "items": [
-			{"type": "array", "items": [{"type": "number", "value": 1}]},
-			{"type": "object", "entries": {"threshold": {"type": "number", "value": 5}}}
+		`{"type": "list", "items": [
+			{"type": "list", "items": [{"type": "number", "value": 1}]},
+			{"type": "dictionary", "entries": {"threshold": {"type": "number", "value": 5}}}
 		]}`,
 		[]engine.Value{[]engine.Value{1.0}, inner})
 }
 
 @(test)
 rejects_array_items_that_are_not_an_array :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "array", "items": 5}`,
-		"$", `The "items" field of "array" must be an array.`)
+	expect_single_problem(test, `{"type": "list", "items": 5}`,
+		"$", `The "items" field of "list" must be a list.`)
 }
 
 @(test)
 rejects_object_entries_that_are_not_an_object :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "object", "entries": []}`,
-		"$", `The "entries" field of "object" must be an object.`)
+	expect_single_problem(test, `{"type": "dictionary", "entries": []}`,
+		"$", `The "entries" field of "dictionary" must be a dictionary.`)
 }
 
 @(test)
 rejects_non_boolean_boolean_value :: proc(test: ^testing.T) {
-	expect_single_problem(test, `{"type": "boolean", "value": 1}`,
-		"$", `The "value" field of "boolean" must be true or false.`)
+	expect_single_problem(test, `{"type": "toggle", "value": 1}`,
+		"$", `The "value" field of "toggle" must be true or false.`)
 }
 
 @(test)
 reports_broken_array_item_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "array", "items": [
+		`{"type": "list", "items": [
 			{"type": "number", "value": 1},
 			{"type": "frobnicate"}
 		]}`,
@@ -461,7 +461,7 @@ reports_broken_array_item_with_path :: proc(test: ^testing.T) {
 @(test)
 reports_broken_object_entry_with_path :: proc(test: ^testing.T) {
 	expect_single_problem(test,
-		`{"type": "object", "entries": {"broken": {"type": "frobnicate"}}}`,
+		`{"type": "dictionary", "entries": {"broken": {"type": "frobnicate"}}}`,
 		"$.entries.broken", `Unknown component "frobnicate".`)
 }
 
@@ -499,7 +499,7 @@ division_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 		"type": "quotient",
 		"left": {"type": "number", "value": 1},
 		"right": {"type": "context_get",
-			"key": {"type": "string", "value": "missing"},
+			"key": {"type": "text", "value": "missing"},
 			"fallback": {"type": "number", "value": 0}}
 	}`, &recorder)
 
@@ -549,7 +549,7 @@ rejects_non_boolean_condition_with_path :: proc(test: ^testing.T) {
 		`{"type": "conditional",
 			"condition": {"type": "number", "value": 1},
 			"on_pass": {"type": "noop"}}`,
-		"$.condition", `The "condition" field of "conditional" must produce a boolean, but "number" produces a number.`)
+		"$.condition", `The "condition" field of "conditional" must produce a toggle, but "number" produces a number.`)
 }
 
 @(test)
@@ -559,7 +559,7 @@ rejects_ill_typed_list_element_with_path :: proc(test: ^testing.T) {
 			{"type": "equals", "left": {"type": "number", "value": 1}, "right": {"type": "number", "value": 1}},
 			{"type": "number", "value": 3}
 		]}`,
-		"$.conditions[1]", `Every "conditions" element of "all" must produce a boolean, but this "number" produces a number.`)
+		"$.conditions[1]", `Every "conditions" element of "all" must produce a toggle, but this "number" produces a number.`)
 }
 
 @(test)

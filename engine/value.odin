@@ -86,20 +86,20 @@ destroy_value :: proc(value: Value, allocator := context.allocator) {
 	}
 }
 
-// The standard JSON name of a value's run-time type; context_type speaks
+// The platform name of a value's run-time type; context_type speaks
 // these, plus "missing" (spoken there, never here) for absent keys.
 type_name_of :: proc(value: Value) -> string {
 	switch _ in value {
 	case bool:
-		return "boolean"
+		return "toggle"
 	case f64:
 		return "number"
 	case string:
-		return "string"
+		return "text"
 	case []Value:
-		return "array"
+		return "list"
 	case map[string]Value:
-		return "object"
+		return "dictionary"
 	}
 	return "null"
 }

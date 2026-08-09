@@ -1,6 +1,6 @@
 package text
 
-// replace — text, match, replacement: string components; all: boolean
+// replace — text, match, replacement: text components; all: boolean
 // literal, default false — outputs text with the first occurrence of match
 // replaced (or every occurrence when all is true), matching JavaScript's
 // String.replace default. node.a = text, node.b = match, node.c =
@@ -17,12 +17,12 @@ schema_text_replace := schema.Schema {
 	name        = "replace",
 	description = "Replaces the first (or every) occurrence of a match inside a text.",
 	input       = {
-		{name = "text", description = "The text to search.", shape = .Component, produces = {kind = .String}},
-		{name = "match", description = "The text to find.", shape = .Component, produces = {kind = .String}},
-		{name = "replacement", description = "The text to substitute.", shape = .Component, produces = {kind = .String}},
-		{name = "all", description = "Replace every occurrence instead of the first.", shape = .Boolean_Literal, requirement = .Optional},
+		{name = "text", description = "The text to search.", shape = .Component, produces = {kind = .Text}},
+		{name = "match", description = "The text to find.", shape = .Component, produces = {kind = .Text}},
+		{name = "replacement", description = "The text to substitute.", shape = .Component, produces = {kind = .Text}},
+		{name = "all", description = "Replace every occurrence instead of the first.", shape = .Toggle_Literal, requirement = .Optional},
 	},
-	output      = {kind = .String},
+	output      = {kind = .Text},
 	validate    = validate_text_replace,
 	compile     = compile_text_replace,
 	typecheck   = typecheck_text_replace,
@@ -34,7 +34,7 @@ schema_text_replace := schema.Schema {
 
 validate_text_replace :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_text_replace)
-	return {type = {kind = .String}}
+	return {type = {kind = .Text}}
 }
 
 compile_text_replace :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -48,7 +48,7 @@ compile_text_replace :: proc(builder: ^schema.Builder, object: json.Object) -> u
 			a = subject,
 			b = match,
 			c = replacement,
-			value = schema.boolean_of(object, "all") ? 1 : 0,
+			value = schema.toggle_of(object, "all") ? 1 : 0,
 		},
 	)
 }
@@ -58,7 +58,7 @@ typecheck_text_replace :: proc(program: engine.Program, node: engine.Node, index
 	if node.value != 0 && node.value != 1 {
 		return .Invalid_Boolean
 	}
-	types[index] = {kind = .String}
+	types[index] = {kind = .Text}
 	return .None
 }
 
@@ -72,5 +72,5 @@ resolve_text_replace :: proc(running_engine: ^engine.Engine, node: engine.Node) 
 }
 
 verify_text_replace :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .String)
+	return engine.verify_output(result, .Text)
 }

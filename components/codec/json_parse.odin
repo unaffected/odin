@@ -1,6 +1,6 @@
 package codec
 
-// json_parse — text: string component, fallback?: any component — parses
+// json_parse — text: text component, fallback?: any component — parses
 // JSON text into a value. Parsing is a codec, not an HTTP feature: webhook
 // payloads, files, and response bodies all pass through here. Unparseable
 // text resolves the fallback, or fails the run without one. node.a = text,
@@ -16,7 +16,7 @@ schema_codec_json_parse := schema.Schema {
 	name        = "json_parse",
 	description = "Parses JSON text into a value.",
 	input       = {
-		{name = "text", description = "The JSON text to parse.", shape = .Component, produces = {kind = .String}},
+		{name = "text", description = "The JSON text to parse.", shape = .Component, produces = {kind = .Text}},
 		{name = "fallback", description = "Resolved when the text is not valid JSON.", shape = .Component, produces = {kind = .Any}, requirement = .Optional},
 	},
 	output      = {kind = .Any},

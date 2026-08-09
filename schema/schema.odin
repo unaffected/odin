@@ -44,9 +44,9 @@ Shape :: enum {
 	Component, // a nested component object
 	Component_List, // an array of nested components
 	Component_Map, // a JSON object of name -> nested component
-	Boolean_Literal, // JSON true or false
+	Toggle_Literal, // JSON true or false
 	Number_Literal, // a JSON number
-	String_Literal, // a JSON string
+	Text_Literal, // a JSON string
 	Choice, // a JSON string drawn from choices
 }
 

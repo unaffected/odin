@@ -1,6 +1,6 @@
 package guard
 
-// is_any — value: any component — outputs a boolean: whether the value exists at all; always true.
+// is_any — value: any component — outputs a toggle: whether the value exists at all; always true.
 
 import "core:encoding/json"
 
@@ -12,7 +12,7 @@ schema_guard_is_any := schema.Schema {
 	name        = "is_any",
 	description = "Whether the value exists at all; always true.",
 	input       = {{name = "value", description = "The value to examine.", shape = .Component, produces = {kind = .Any}}},
-	output      = {kind = .Boolean},
+	output      = {kind = .Toggle},
 	validate    = validate_guard_is_any,
 	compile     = compile_guard_is_any,
 	typecheck   = typecheck_guard_is_any,
@@ -24,7 +24,7 @@ schema_guard_is_any := schema.Schema {
 
 validate_guard_is_any :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
 	schema.validate_fields(report, object, path, schema_guard_is_any)
-	return {type = {kind = .Boolean}}
+	return {type = {kind = .Toggle}}
 }
 
 compile_guard_is_any :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
@@ -34,7 +34,7 @@ compile_guard_is_any :: proc(builder: ^schema.Builder, object: json.Object) -> u
 
 typecheck_guard_is_any :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	engine.typecheck_any_operand(node, index) or_return
-	types[index] = {kind = .Boolean}
+	types[index] = {kind = .Toggle}
 	return .None
 }
 
@@ -45,5 +45,5 @@ resolve_guard_is_any :: proc(running_engine: ^engine.Engine, node: engine.Node) 
 }
 
 verify_guard_is_any :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
-	return engine.verify_output(result, .Boolean)
+	return engine.verify_output(result, .Toggle)
 }
