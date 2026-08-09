@@ -41,6 +41,7 @@ import "dictionary"
 import "effect"
 import "field"
 import "flow"
+import "index"
 import "guard"
 import "list"
 import "logic"
@@ -266,8 +267,21 @@ schema_catalog := [?]schema.Schema {
 	// resource / field / record — user-defined data over the App's data
 	// capability (docs/plans/2026-08-08-resource-field-record-data-components.md).
 	resource.schema_resource_create,
+	resource.schema_resource_get,
+	resource.schema_resource_find,
+	resource.schema_resource_update,
+	resource.schema_resource_delete,
 	field.schema_field_create,
+	field.schema_field_get,
+	field.schema_field_find,
+	field.schema_field_update,
+	field.schema_field_delete,
+	index.schema_index_create,
+	index.schema_index_delete,
 	record.schema_record_create,
 	record.schema_record_get,
 	record.schema_record_find,
+	record.schema_record_update,
+	record.schema_record_delete,
+	record.schema_record_count,
 }

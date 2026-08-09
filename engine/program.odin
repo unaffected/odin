@@ -87,6 +87,19 @@ Kind :: enum u8 {
 	Record_Create,
 	Record_Get,
 	Record_Find,
+	Resource_Get,
+	Resource_Find,
+	Resource_Update,
+	Resource_Delete,
+	Field_Get,
+	Field_Find,
+	Field_Update,
+	Field_Delete,
+	Index_Create,
+	Index_Delete,
+	Record_Update,
+	Record_Delete,
+	Record_Count,
 }
 
 // One compiled task: 8 bytes. A node's operands are the contiguous

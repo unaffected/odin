@@ -230,6 +230,17 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 | validate | `validate.record` | `fields` (toggle tasks) | toggle; collects across fields without bailing |
 | validate | `validate.service` | `resource` (literal), `checks` (dictionary tasks) | toggle (impure: one batched app call per resource) |
 | validate | `validate.dns_resolves`, `validate.reachable` | `value` (text task) | toggle (impure: app answers; fails closed) |
+| resource | `resource.create` | `name` (text task) | `{uuid, name}` (impure: the app's data capability owns storage) |
+| resource | `resource.get`, `resource.find` | `resource` (uuid text task) / nothing | the definition with its fields / list of `{uuid, name}` |
+| resource | `resource.update`, `resource.delete` | `resource`, `name` (rename is metadata-only, never DDL) | updated identity / null |
+| field | `field.create` | `resource`, `name` (text tasks), `kind` (`text`/`toggle`/`number`), `required?` | `{uuid, name, kind, required}` |
+| field | `field.get`, `field.find` | `resource`, `field` (uuid text tasks) | one definition / list of definitions |
+| field | `field.update` | `field`, `name?`, `kind?` (kind change = all-or-nothing copy-rebuild) | null |
+| field | `field.delete` | `field` (uuid text task) | null |
+| index | `index.create`, `index.delete` | `resource`, `name`, `fields` (list task) / `index` | `{uuid, name}` / null — real storage indexes |
+| record | `record.create`, `record.update` | `resource`, `values` (dictionary task), + `record` for update | the stored record `{uuid, values}` |
+| record | `record.get`, `record.find` | `resource`, `record` / `conditions?`, `order_by?`, `limit?`, `offset?` | one record / list of records |
+| record | `record.delete`, `record.count` | `resource`, `record` / `resource` | null / number |
 
 `text.charset`'s hexadecimal class is spelled `hex`, not `hexadecimal` —
 `"class": "hexadecimal"` is refused at author time. The *alias* is named
