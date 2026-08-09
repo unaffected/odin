@@ -3,3 +3,4 @@
 bin/
 ruthless_cli
 .workspaces/
+.DS_Store
