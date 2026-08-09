@@ -13,6 +13,10 @@ import "../engine"
 emit :: proc(builder: ^Builder, value: json.Value) -> u32 {
 	object := value.(json.Object)
 	name := string(object["type"].(json.String))
+	if resolved, is_alias := find_alias(name); is_alias {
+		merged := merge_alias(resolved, object)
+		return resolved.concrete.compile(builder, merged)
+	}
 	schema, _ := find(name)
 	return schema.compile(builder, object)
 }

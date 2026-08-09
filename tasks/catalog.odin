@@ -29,6 +29,8 @@ package tasks
 //   4. Impure? Give it a proc on Host (engine/host.odin) instead of
 //      touching the outside world directly, and leave pure = false.
 
+import "base:runtime"
+
 import "../schema"
 import "../engine"
 
@@ -59,6 +61,24 @@ register :: proc "contextless" () {
 		}
 	}
 	schema.schemas = schema_catalog[:]
+	// resolve_aliases allocates (maps, dynamic arrays), which needs a
+	// context; register must stay "contextless" to satisfy @(init), so a
+	// real context is established locally just for this call.
+	context = runtime.default_context()
+	schema.aliases = alias_catalog[:]
+	schema.resolve_aliases()
+}
+
+// Partial-application aliases: a task declared as another task with inputs
+// pre-bound. Grown in Task 5 as the seven per-kind guards move here.
+@(private)
+alias_catalog := [?]schema.Alias {
+	{
+		name = "number.is_number",
+		description = "Whether the value is a number.",
+		target = "value.is_type",
+		bindings = {{field = "kind", value = "number"}},
+	},
 }
 
 @(private)

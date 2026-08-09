@@ -31,6 +31,9 @@ validate :: proc(report: ^Report, value: json.Value, path: string) -> (produced:
 	task_name := string(type_text)
 	schema, known := find(task_name)
 	if !known {
+		if resolved, is_alias := find_alias(task_name); is_alias {
+			return validate_alias(report, object, path, resolved), task_name
+		}
 		report_unknown_task(report, path, task_name)
 		return POISONED, ""
 	}
