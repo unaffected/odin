@@ -18,6 +18,7 @@ Run_Error :: enum {
 	Missing_Context, // a context task ran on an engine with no run context
 	Reserved_Key, // context_set on a "$"-prefixed key
 	Parse_Failed, // json_parse on unparseable text, with no fallback
+	Verification_Failed, // value.verify: the value did not match its schema (see the findings)
 }
 
 resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error) {

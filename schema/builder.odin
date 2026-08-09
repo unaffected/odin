@@ -65,6 +65,13 @@ push :: proc(builder: ^Builder, kind: engine.Kind, operands: ..u32) -> u32 {
 	return u32(len(builder.nodes) - 1)
 }
 
+// Sets the node form flags of an already-pushed node. Only a task with
+// more than one node form needs this (value.verify: static spec words
+// versus a schema node ref); push leaves flags 0.
+set_flags :: proc(builder: ^Builder, index: u32, flags: u8) {
+	builder.nodes[index].flags = flags
+}
+
 intern :: proc(builder: ^Builder, text: string) -> u32 {
 	if index, interned := builder.string_index[text]; interned {
 		return index

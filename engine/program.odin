@@ -63,11 +63,15 @@ Kind :: enum u8 {
 	Json_Parse,
 	Json_Print,
 	Rule,
+	Verify,
 }
 
 // One compiled task: 8 bytes. A node's operands are the contiguous
 // pool slice operands[first : first + count]; what each position means is
-// the task's contract (see its typecheck proc). flags is reserved.
+// the task's contract (see its typecheck proc). flags selects between a
+// task's node forms — the only user today is Verify, whose flags say
+// whether the schema is a flat spec in the operand words or a node ref
+// (see spec.odin); every other task leaves it 0.
 Node :: struct {
 	kind:  Kind,
 	flags: u8,

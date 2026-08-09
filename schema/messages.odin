@@ -251,6 +251,13 @@ report_collapse_failure :: proc(report: ^Report, error: engine.Run_Error) {
 	)
 }
 
+report_invalid_verify_schema :: proc(report: ^Report, path: string, task: string, field: string) {
+	parameters := make(map[string]string, context.temp_allocator)
+	parameters["task"] = task
+	parameters["field"] = field
+	problem(report, path, "invalid_verify_schema", parameters, "The %q field of %q is not a valid verification schema.", field, task)
+}
+
 report_reserved_key :: proc(report: ^Report, path: string, task: string, key: string) {
 	parameters := make(map[string]string, context.temp_allocator)
 	parameters["task"] = task

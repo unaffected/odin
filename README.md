@@ -47,7 +47,7 @@ engine/      Runtime: program format, loader/typecheck, resolver, output verific
 schema/      Compilation machinery: Schema, Report, messages, validate/emit passes.
 tasks/       THE task catalog — one package per module, one file per task, ids dot-namespaced by module:
   value/        value.noop, value.null, value.toggle, value.number, value.text, value.list, value.dictionary,
-                value.is_type, value.length, value.get
+                value.is_type, value.length, value.get, value.verify
   number/       number.sum, number.product, number.quotient, number.remainder,
                 number.positive, number.negative, number.integer, number.multiple_of
   text/         text.contains, text.starts_with, text.ends_with, text.matches, text.replace
@@ -62,7 +62,7 @@ tasks/       THE task catalog — one package per module, one file per task, ids
                 request.create, request.get, request.post, request.put, request.patch, request.delete
   codec/        codec.json_parse, codec.json_print
   effect/       effect.log, effect.random
-  validate/     (reserved — no tasks yet)
+  validate/     validate.rule, validate.field, validate.record
 compiler/    `compile` — the public document → program entry point.
 cli/         `ruthless compile x.json [-o x.rp]` and `ruthless run x.rp`
 tests/       The whole test suite: runtime, format, and pipeline tests in one package.

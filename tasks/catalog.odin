@@ -99,6 +99,7 @@ schema_catalog := [?]schema.Schema {
 	value.schema_value_is_type,
 	value.schema_value_length,
 	value.schema_value_get,
+	value.schema_value_verify,
 
 	// number — arithmetic and numeric guards.
 	number.schema_number_sum,

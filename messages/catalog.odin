@@ -9,10 +9,29 @@ package messages
 // through render's hardcoded fallback, "The {field} is invalid ({rule})."
 //
 // `defaults` (messages.odin) auto-allocates on first assignment — Odin
-// grows a nil map in place — so there is nothing to initialize here yet.
-// Task 10+ adds direct assignments, e.g.:
-//
-//   defaults["min_length"] = {
-//       message = "The {field} must be at least {min} characters.",
-//       negated = "The {field} must be shorter than {min} characters.",
-//   }
+// grows a nil map in place — so registration is a run of direct
+// assignments, one per rule, made at package init.
+
+import "base:runtime"
+
+@(init)
+register_defaults :: proc "contextless" () {
+	// Assigning into the package-global map allocates, which needs a
+	// context; @(init) procs run without one, so establish the default.
+	context = runtime.default_context()
+
+	// value.verify — the rules engine/spec.odin appends (both check paths
+	// produce these, identically).
+	defaults["type"] = {
+		message = "The {field} must be {expected}, but is {actual}.",
+		negated = "The {field} must not be {expected}.",
+	}
+	defaults["required"] = {
+		message = "The {field} is required.",
+		negated = "The {field} must be absent.",
+	}
+	defaults["schema_invalid"] = {
+		message = "The verification schema itself is not a valid schema.",
+		negated = "The verification schema itself is not a valid schema.",
+	}
+}

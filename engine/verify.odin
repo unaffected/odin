@@ -12,22 +12,7 @@ verify_output :: proc(result: Value, expected: Type_Kind) -> Run_Error {
 	if expected == .Any {
 		return .None
 	}
-	actual: Type_Kind
-	switch _ in result {
-	case bool:
-		actual = .Toggle
-	case f64:
-		actual = .Number
-	case string:
-		actual = .Text
-	case []Value:
-		actual = .List
-	case map[string]Value:
-		actual = .Dictionary
-	case:
-		actual = .Null
-	}
-	if actual != expected {
+	if kind_of_value(result) != expected {
 		return .Invalid_Output
 	}
 	return .None

@@ -111,6 +111,11 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Json_Parse, engine.node_operand(hi))
 	hand_push(hand, .Json_Print, engine.node_operand(two))
 	hand_push(hand, .Rule, engine.node_operand(yes), engine.node_operand(hi), engine.text_operand(message), engine.immediate_operand(0), engine.node_operand(record))
+	// Verify in its dynamic form, whose node.flags is 1: the only node in
+	// the table with a non-zero flags byte, so this program also proves
+	// flags survive encode/load byte for byte.
+	verify := hand_push(hand, .Verify, engine.node_operand(record), engine.node_operand(record))
+	hand.nodes[verify].flags = engine.VERIFY_DYNAMIC_SCHEMA
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {

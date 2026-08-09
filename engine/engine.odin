@@ -13,6 +13,8 @@ package engine
 //   typecheck.odin  load-time typecheck of structure and types
 //   resolve.odin    run-time resolution
 //   verify.odin     run-time verification of task outputs
+//   spec.odin       value.verify's schema checks: the flat spec and the
+//                   dynamic schema walk, and the findings both produce
 //   format.odin     the .rp binary format: encode and load
 //
 // The tasks themselves live in the tasks package — one file per
