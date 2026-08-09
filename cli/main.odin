@@ -80,10 +80,14 @@ run_command :: proc(arguments: []string) {
 		}
 	}
 
+	run_context := machine.make_context()
+	defer machine.destroy_context(&run_context)
 	running_machine := machine.Machine {
-		program = &program,
-		host    = machine.default_host(),
+		program     = &program,
+		host        = cli_host(),
+		run_context = &run_context,
 	}
+	defer delete(running_machine.frames)
 	value, run_error := machine.run(&running_machine)
 	if run_error == .Guard_Failed {
 		fmt.eprintfln("error: guard failed: %s", running_machine.failed_guard_message)
