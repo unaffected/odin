@@ -45,3 +45,22 @@ test_alias_encodes_byte_identical :: proc(t: ^testing.T) {
 	testing.expect(t, ok_a && ok_b)
 	testing.expect(t, slice.equal(aliased.bytes, direct.bytes))
 }
+
+// The golden erasure guarantee, three hops deep: number.whole aliases
+// number.is_number, which aliases value.is_type. All three compile
+// byte-identical.
+@(test)
+test_three_hop_alias_chain_byte_identical :: proc(t: ^testing.T) {
+	chained, report_a, ok_a := compiler.compile(transmute([]byte)string(`{
+		"type": "number.whole", "value": {"type": "context.get", "key": {"type": "value.text", "value": "x"}}
+	}`))
+	defer compiler.destroy_report(&report_a)
+	defer engine.destroy(&chained)
+	direct, report_b, ok_b := compiler.compile(transmute([]byte)string(`{
+		"type": "value.is_type", "kind": "number", "value": {"type": "context.get", "key": {"type": "value.text", "value": "x"}}
+	}`))
+	defer compiler.destroy_report(&report_b)
+	defer engine.destroy(&direct)
+	testing.expect(t, ok_a && ok_b)
+	testing.expect(t, slice.equal(chained.bytes, direct.bytes))
+}

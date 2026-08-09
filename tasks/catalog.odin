@@ -36,6 +36,7 @@ import "../engine"
 
 import "codec"
 import run_context "context"
+import "dictionary"
 import "effect"
 import "flow"
 import "guard"
@@ -65,20 +66,23 @@ register :: proc "contextless" () {
 	// context; register must stay "contextless" to satisfy @(init), so a
 	// real context is established locally just for this call.
 	context = runtime.default_context()
-	schema.aliases = alias_catalog[:]
+	flattened_aliases := make([dynamic]schema.Alias)
+	for list in alias_catalog_lists {
+		append(&flattened_aliases, ..list)
+	}
+	schema.aliases = flattened_aliases[:]
 	schema.resolve_aliases()
 }
 
 // Partial-application aliases: a task declared as another task with inputs
-// pre-bound. Grown in Task 5 as the seven per-kind guards move here.
+// pre-bound. One list per domain module, aggregated here.
 @(private)
-alias_catalog := [?]schema.Alias {
-	{
-		name = "number.is_number",
-		description = "Whether the value is a number.",
-		target = "value.is_type",
-		bindings = {{field = "kind", value = "number"}},
-	},
+alias_catalog_lists := [][]schema.Alias {
+	value.aliases_value,
+	number.aliases_number,
+	text.aliases_text,
+	list.aliases_list,
+	dictionary.aliases_dictionary,
 }
 
 @(private)
@@ -104,6 +108,7 @@ schema_catalog := [?]schema.Schema {
 	number.schema_number_negative,
 	number.schema_number_integer,
 	number.schema_number_multiple_of,
+	number.schema_number_odd,
 
 	// text — string guards and manipulation.
 	text.schema_text_contains,
@@ -130,6 +135,7 @@ schema_catalog := [?]schema.Schema {
 	logic.schema_logic_all,
 	logic.schema_logic_some,
 	logic.schema_logic_none,
+	logic.schema_logic_not,
 
 	// flow — control flow.
 	flow.schema_flow_sequence,
