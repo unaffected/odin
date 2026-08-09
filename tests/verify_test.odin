@@ -126,6 +126,37 @@ sum_over_verified :: proc(schema_source: string) -> string {
 	)
 }
 
+// Both check paths must produce the same findings, in the same order, with
+// the same parameters — that is the whole contract between the flat spec
+// and the dynamic walk. expected_count guards against a vacuous pass: two
+// empty bags are trivially identical.
+@(private = "file")
+expect_identical_findings :: proc(
+	t: ^testing.T,
+	static_findings: []engine.Finding,
+	dynamic_findings: []engine.Finding,
+	expected_count: int,
+	location := #caller_location,
+) {
+	testing.expect_value(t, len(static_findings), expected_count, loc = location)
+	testing.expect_value(t, len(dynamic_findings), expected_count, loc = location)
+	if len(static_findings) != expected_count || len(dynamic_findings) != expected_count {
+		return
+	}
+	for expected, position in static_findings {
+		actual := dynamic_findings[position]
+		testing.expect_value(t, actual.path, expected.path, loc = location)
+		testing.expect_value(t, actual.rule, expected.rule, loc = location)
+		testing.expect_value(t, actual.negated, expected.negated, loc = location)
+		testing.expect_value(t, len(actual.parameters), len(expected.parameters), loc = location)
+		for name, value in expected.parameters {
+			counterpart, present := actual.parameters[name]
+			testing.expectf(t, present, "the dynamic path must carry parameter %q", name, loc = location)
+			testing.expectf(t, engine.equal_values(counterpart, value), "parameter %q must match", name, loc = location)
+		}
+	}
+}
+
 @(test)
 test_verify_passes_value_through :: proc(t: ^testing.T) {
 	canned := Canned_Response {
@@ -332,10 +363,9 @@ test_verify_dynamic_schema_from_context :: proc(t: ^testing.T) {
 	testing.expect_value(t, dynamic_error, engine.Run_Error.Verification_Failed)
 	testing.expect_value(t, dynamic_program.nodes[dynamic_program.root].flags, u8(1))
 
-	testing.expect_value(t, len(dynamic_running.findings), len(static_running.findings))
-	if len(dynamic_running.findings) != len(static_running.findings) {
-		return
-	}
+	// Two findings, not zero: the identical-bags claim must not pass vacuously.
+	expect_identical_findings(t, static_running.findings[:], dynamic_running.findings[:], 2)
+
 	// A dynamic schema that is not a schema is the one failure only this
 	// path can have: it says so at the verify path and fails the run.
 	broken_seed := make(map[string]engine.Value, context.temp_allocator)
@@ -349,17 +379,148 @@ test_verify_dynamic_schema_from_context :: proc(t: ^testing.T) {
 		testing.expect_value(t, broken_running.findings[0].path, "$")
 		testing.expect_value(t, broken_running.findings[0].rule, "schema_invalid")
 	}
+}
 
-	for expected, position in static_running.findings {
-		actual := dynamic_running.findings[position]
-		testing.expect_value(t, actual.path, expected.path)
-		testing.expect_value(t, actual.rule, expected.rule)
-		testing.expect_value(t, actual.negated, expected.negated)
-		testing.expect_value(t, len(actual.parameters), len(expected.parameters))
-		for name, value in expected.parameters {
-			counterpart, present := actual.parameters[name]
-			testing.expectf(t, present, "the dynamic path must carry parameter %q", name)
-			testing.expectf(t, engine.equal_values(counterpart, value), "parameter %q must match", name)
+// An order: an object whose "items" is an array of objects, each requiring a
+// number "quantity". Nested cursor arithmetic (a list's item spec, walked
+// once per element) and the "$.items.N.field" path grammar in one schema.
+@(private = "file")
+ORDER_SCHEMA :: `{"type": "value.dictionary", "entries": {
+	"type": {"type": "value.text", "value": "object"},
+	"properties": {"type": "value.dictionary", "entries": {
+		"items": {"type": "value.dictionary", "entries": {
+			"type": {"type": "value.text", "value": "array"},
+			"items": {"type": "value.dictionary", "entries": {
+				"type": {"type": "value.text", "value": "object"},
+				"properties": {"type": "value.dictionary", "entries": {
+					"quantity": {"type": "value.dictionary", "entries": {"type": {"type": "value.text", "value": "number"}}}}},
+				"required": {"type": "value.list", "items": [{"type": "value.text", "value": "quantity"}]}}}}}}},
+	"required": {"type": "value.list", "items": [{"type": "value.text", "value": "items"}]}}}`
+
+// The same order schema as a run-time value, for the dynamic path.
+@(private = "file")
+order_schema_value :: proc() -> engine.Value {
+	number_schema := make(map[string]engine.Value, context.temp_allocator)
+	number_schema["type"] = "number"
+	line_properties := make(map[string]engine.Value, context.temp_allocator)
+	line_properties["quantity"] = number_schema
+	line_required := make([]engine.Value, 1, context.temp_allocator)
+	line_required[0] = "quantity"
+	line_schema := make(map[string]engine.Value, context.temp_allocator)
+	line_schema["type"] = "object"
+	line_schema["properties"] = line_properties
+	line_schema["required"] = line_required
+
+	items_schema := make(map[string]engine.Value, context.temp_allocator)
+	items_schema["type"] = "array"
+	items_schema["items"] = line_schema
+	order_properties := make(map[string]engine.Value, context.temp_allocator)
+	order_properties["items"] = items_schema
+	order_required := make([]engine.Value, 1, context.temp_allocator)
+	order_required[0] = "items"
+	order_schema := make(map[string]engine.Value, context.temp_allocator)
+	order_schema["type"] = "object"
+	order_schema["properties"] = order_properties
+	order_schema["required"] = order_required
+	return order_schema
+}
+
+@(test)
+test_verify_checks_list_items_on_both_paths :: proc(t: ^testing.T) {
+	// Three order lines: the first is fine, the second's quantity is text,
+	// the third has no quantity at all. Every element is checked against the
+	// one item spec, and the findings name the element by index.
+	STATIC :: `{"type": "value.verify",
+		"value": {"type": "context.get", "key": {"type": "value.text", "value": "order"}},
+		"schema": ` + ORDER_SCHEMA + `}`
+	DYNAMIC :: `{"type": "value.verify",
+		"value": {"type": "context.get", "key": {"type": "value.text", "value": "order"}},
+		"schema": {"type": "context.get", "key": {"type": "value.text", "value": "order_schema"}}}`
+
+	good_line := make(map[string]engine.Value, context.temp_allocator)
+	good_line["quantity"] = f64(1)
+	text_line := make(map[string]engine.Value, context.temp_allocator)
+	text_line["quantity"] = "two"
+	empty_line := make(map[string]engine.Value, context.temp_allocator)
+	lines := make([]engine.Value, 3, context.temp_allocator)
+	lines[0] = good_line
+	lines[1] = text_line
+	lines[2] = empty_line
+	order := make(map[string]engine.Value, context.temp_allocator)
+	order["items"] = lines
+
+	seed := make(map[string]engine.Value, context.temp_allocator)
+	seed["order"] = order
+	seed["order_schema"] = order_schema_value()
+
+	static_running, static_program, _, static_error := run_with_context(t, STATIC, seed)
+	defer destroy_run(&static_running, &static_program)
+	testing.expect_value(t, static_error, engine.Run_Error.Verification_Failed)
+	testing.expect_value(t, static_program.nodes[static_program.root].flags, u8(0))
+	if len(static_running.findings) == 2 {
+		testing.expect_value(t, static_running.findings[0].path, "$.items.1.quantity")
+		testing.expect_value(t, static_running.findings[0].rule, "type")
+		testing.expect_value(t, static_running.findings[0].parameters["expected"].(string), "number")
+		testing.expect_value(t, static_running.findings[0].parameters["actual"].(string), "text")
+		testing.expect_value(t, static_running.findings[1].path, "$.items.2.quantity")
+		testing.expect_value(t, static_running.findings[1].rule, "required")
+	}
+
+	dynamic_running, dynamic_program, _, dynamic_error := run_with_context(t, DYNAMIC, seed)
+	defer destroy_run(&dynamic_running, &dynamic_program)
+	testing.expect_value(t, dynamic_error, engine.Run_Error.Verification_Failed)
+	testing.expect_value(t, dynamic_program.nodes[dynamic_program.root].flags, u8(1))
+
+	expect_identical_findings(t, static_running.findings[:], dynamic_running.findings[:], 2)
+}
+
+@(test)
+test_verify_rejects_required_naming_an_undeclared_property :: proc(t: ^testing.T) {
+	// A schema that requires what it never describes is a broken schema, not
+	// a gate that happens to pass: without this, {"type": "object",
+	// "required": ["name"]} would verify every object alive. Both paths say
+	// so — the static one at author time, the dynamic one at run time.
+	BROKEN_SCHEMA :: `{"type": "value.dictionary", "entries": {
+		"type": {"type": "value.text", "value": "object"},
+		"required": {"type": "value.list", "items": [{"type": "value.text", "value": "name"}]}}}`
+	STATIC :: `{"type": "value.verify",
+		"value": {"type": "context.get", "key": {"type": "value.text", "value": "person"}},
+		"schema": ` + BROKEN_SCHEMA + `}`
+	DYNAMIC :: `{"type": "value.verify",
+		"value": {"type": "context.get", "key": {"type": "value.text", "value": "person"}},
+		"schema": {"type": "context.get", "key": {"type": "value.text", "value": "person_schema"}}}`
+
+	static_source: string = STATIC
+	program, report, ok := compiler.compile(transmute([]byte)static_source)
+	defer compiler.destroy_report(&report)
+	testing.expect(t, !ok, "a required name with no property spec must fail authoring")
+	if ok {
+		engine.destroy(&program)
+	} else {
+		testing.expect_value(t, len(report.problems), 1)
+		if len(report.problems) == 1 {
+			testing.expect_value(t, report.problems[0].rule, "invalid_verify_schema")
 		}
+	}
+
+	// The dynamic path cannot see it until the schema arrives, so it fails
+	// the run with schema_invalid at the verify path — never a silent pass.
+	person := make(map[string]engine.Value, context.temp_allocator)
+	required := make([]engine.Value, 1, context.temp_allocator)
+	required[0] = "name"
+	person_schema := make(map[string]engine.Value, context.temp_allocator)
+	person_schema["type"] = "object"
+	person_schema["required"] = required
+	seed := make(map[string]engine.Value, context.temp_allocator)
+	seed["person"] = person
+	seed["person_schema"] = person_schema
+
+	running, dynamic_program, _, error := run_with_context(t, DYNAMIC, seed)
+	defer destroy_run(&running, &dynamic_program)
+	testing.expect_value(t, error, engine.Run_Error.Verification_Failed)
+	testing.expect_value(t, len(running.findings), 1)
+	if len(running.findings) == 1 {
+		testing.expect_value(t, running.findings[0].path, "$")
+		testing.expect_value(t, running.findings[0].rule, "schema_invalid")
 	}
 }

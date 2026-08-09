@@ -8,6 +8,23 @@ package engine
 // `items`. Unknown keys are ignored, so a richer schema still verifies
 // against the part this round understands.
 //
+// Two rules about what a schema means here, both deliberate and both
+// upheld identically by the static and the dynamic path:
+//
+//   Open world. A property the value carries and the schema does not name
+//   is accepted, with no finding. A schema says what must be true, not
+//   what may exist — extra keys in a host's answer are normal, and a
+//   verify that rejected them would break on every upstream addition.
+//
+//   `required` may only name a declared property. `{"type": "object",
+//   "required": ["name"]}` with no `properties` entry for "name" is a
+//   broken schema, not a gate: the flat spec carries the required flag on
+//   a property's own spec node, so a name with nothing to hang it on would
+//   silently verify everything. The static path rejects it at author time
+//   (invalid_verify_schema); the dynamic path appends a schema_invalid
+//   finding and fails the run. The same holds for a `required` entry that
+//   is not text.
+//
 // --- the flat spec ---
 //
 // An authored schema whose whole subtree is literal compiles away: no
@@ -248,7 +265,7 @@ check_dynamic_schema :: proc(engine: ^Engine, schema_value: Value, value: Value,
 			return false
 		}
 		required, required_is_a_list := schema_required(definition)
-		if !required_is_a_list {
+		if !required_is_a_list || !required_names_are_declared(properties, required) {
 			append_finding(engine, path, "schema_invalid", false, nil)
 			return false
 		}
@@ -304,8 +321,8 @@ type_of_schema_value :: proc(schema_value: Value, allocator := context.temp_allo
 		if !properties_are_a_dictionary {
 			return {}, false
 		}
-		_, required_is_a_list := schema_required(definition)
-		if !required_is_a_list {
+		required, required_is_a_list := schema_required(definition)
+		if !required_is_a_list || !required_names_are_declared(properties, required) {
 			return {}, false
 		}
 		names := sorted_names(properties)
@@ -375,8 +392,8 @@ schema_properties :: proc(definition: map[string]Value) -> (properties: map[stri
 }
 
 // The schema's `required` names: empty when absent, ok false when present
-// but not a list. Non-text entries are ignored — `required` names
-// properties, and a property name is text.
+// but not a list of text — `required` names properties, and a property name
+// is text, so a non-text entry means the schema is not a schema.
 schema_required :: proc(definition: map[string]Value) -> (names: []string, ok: bool) {
 	declared, present := definition["required"]
 	if !present {
@@ -388,11 +405,27 @@ schema_required :: proc(definition: map[string]Value) -> (names: []string, ok: b
 	}
 	gathered := make([dynamic]string, 0, len(elements), context.temp_allocator)
 	for element in elements {
-		if name, is_text := element.(string); is_text {
-			append(&gathered, name)
+		name, is_text := element.(string)
+		if !is_text {
+			return nil, false
 		}
+		append(&gathered, name)
 	}
 	return gathered[:], true
+}
+
+// Every required name must be a property the schema declares. Without this
+// a schema could require what it never describes — the flat spec hangs the
+// required flag on a property entry, so a name with no entry would silently
+// gate nothing, and `{"type": "object", "required": ["name"]}` would accept
+// every object. It is not a mismatch in the value; it is a broken schema.
+required_names_are_declared :: proc(properties: map[string]Value, required: []string) -> bool {
+	for name in required {
+		if name not_in properties {
+			return false
+		}
+	}
+	return true
 }
 
 // --- shared ---
