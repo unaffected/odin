@@ -4,6 +4,114 @@ A workflow/expression engine. Workflows are authored as JSON, compiled once
 into a compact binary, and the binary is what the app consumes — in a game
 loop or an API worker.
 
+Compact is not a figure of speech: `examples/fizzbuzz.json` is 1,033 bytes
+of JSON; the compiled `fizzbuzz.rp` is 117 bytes — smaller than the JSON
+*zipped* (724 bytes), and zipping the binary only inflates it. The `.zip`
+files in `examples/` exist to make that comparison honest.
+
+## Getting started
+
+Build the CLI and run the test suite:
+
+```sh
+odin build cli -out:bin/ruthless
+odin test tests
+```
+
+Compile a document and run the program:
+
+```sh
+$ ./bin/ruthless compile examples/fizzbuzz.json
+compiled examples/fizzbuzz.json -> examples/fizzbuzz.rp (3 nodes, 117 bytes)
+
+$ ./bin/ruthless run examples/fizzbuzz.rp
+15
+```
+
+`run` also accepts a `.json` document directly and compiles it in memory.
+Full usage:
+
+```
+ruthless compile <schema.json> [-o <program.rp>] [--provenance <program.prov>]
+ruthless run <program.rp | schema.json> [--provenance <program.prov>] [--workspace <workspace.db>] [--json]
+```
+
+### Piping output
+
+`--json` prints the produced value as JSON on stdout; logs go to stderr, so
+the output pipes clean:
+
+```sh
+$ ./bin/ruthless run examples/inventory.rp --json | jq .
+[
+  {
+    "uuid": "019fe73c-4cde-7fa3-9d0f-19907ab5d010",
+    "values": {
+      "name": "gadget",
+      "quantity": 12
+    }
+  }
+]
+```
+
+### Data workflows
+
+Programs that use the data tasks (`resource.*`, `field.*`, `index.*`,
+`record.*`) run against a SQLite workspace file. The CLI opens one only
+when the program actually contains a data task — default
+`.workspaces/workspace.db` in the current directory, created on first use;
+`--workspace <path>` picks another file. `examples/inventory.rp` above is
+exactly that: it creates a resource, defines fields and an index, inserts
+records, and returns a `record.find`.
+
+### Error reporting
+
+Author-time problems come back all at once, each with its JSON path:
+
+```
+error: broken.json: the schema has 2 problems.
+
+  $.steps[0]
+    The "message" field of "effect.log" is missing.
+
+  $.steps[1].left
+    The "left" field of "number.sum" must produce a number, but "value.text" produces text.
+```
+
+At run time, pass `--provenance` (written at compile time) to have failures
+blamed on the authored task and document path instead of a bare node index.
+
+## Writing documents
+
+A document is a tree of tasks. Every field that takes a value takes a
+*task* — a plain JSON literal is just the case where that task is
+`value.number` or `value.text`, and any item can be computed:
+
+```json
+{"type": "value.list", "items": [
+  {"type": "value.number", "value": 1},
+  {"type": "number.sum", "left": {"type": "value.number", "value": 2}, "right": {"type": "value.number", "value": 3}}
+]}
+```
+
+Predicates output toggles and compose through `logic`; enforcement is
+`flow.guard`, and size rules are composed, not enumerated — `value.length`
+turns text, a list, or a dictionary into a number, and the number guards do
+the rest:
+
+```json
+{"type": "flow.guard",
+ "condition": {"type": "guard.between_or_equal",
+   "value": {"type": "value.length", "value": {"type": "value.text", "value": "ruthless"}},
+   "minimum": {"type": "value.number", "value": 3},
+   "maximum": {"type": "value.number", "value": 20}},
+ "message": "the username must be 3 to 20 characters"}
+```
+
+The `examples/` directory covers the range: `threshold` (arithmetic and
+logic), `fizzbuzz` (conditionals), `damage` (impure effects), `signup`
+(validation), `health-check` (requests), `inventory` (data).
+
 ## Vocabulary
 
 | Term | Meaning |
@@ -13,164 +121,11 @@ loop or an API worker.
 | **Report** | Every problem a document has, collected in one pass, each with its JSON path. |
 | **Program** | The compiled binary artifact (`.rp`): flat node table + string table. |
 | **Engine** | Runs a program and produces a **Value** (null, toggle, number, text, list, or dictionary). |
-| **App** | The procs the application supplies for impure tasks (log, http, record-service checks, DNS/reachability). |
+| **App** | The procs the application supplies for impure tasks (log, http, data storage, record-service checks, DNS/reachability). |
+| **Workspace** | A self-describing SQLite file the data tasks run against. |
 | **Finding** | One structured validation result — `path`, `rule`, `negated`, `parameters`. Locale-free data; the `messages` package renders it into a sentence. |
 | **Alias** | A task declared as another task with inputs pre-bound (`number.is_number` = `value.is_type` + `kind: "number"`). Compiles away completely — byte-identical to the primitive. |
 | **Provenance** | The authored task id and document path per emitted node. A side artifact of the authoring build; absent from serving binaries. |
-
-## Lifecycle
-
-Every task implements the same five stages, and each stage is one proc.
-Validation guards a task's **inputs**; verification guards its
-**outputs** — which matters most where the output can be unexpected, i.e.
-every answer a app gives an impure task:
-
-| Stage | Proc | When | Question it answers |
-|-------|------|------|---------------------|
-| **validate** | `validate_<name>` | author time | Do the inputs match the input schema? |
-| **compile** | `compile_<name>` | author time | What nodes does this task emit? |
-| **typecheck** | `typecheck_<name>` | load time | Does this binary uphold every invariant? |
-| **resolve** | `resolve_<name>` | run time | What value does this task output? |
-| **verify** | `verify_<name>` | run time | Does the output match the output schema? |
-
-## Types
-
-Output types are structural and use the platform names: `Null`, `Toggle`,
-`Number`, `Text`, `List`, `Dictionary` — plus `Any` for the cases that are
-genuinely unknowable statically. A list knows its element type (the join of
-what its items output — `[number, sum]` is a list of numbers, never a list
-of "anything"); a dictionary knows the name and type of every property.
-`Any` appears only where types truly diverge, such as a conditional whose
-branches disagree — it is never a shortcut.
-
-## Layout
-
-```
-engine/      Runtime: program format, loader/typecheck, resolver, output verification. What a game links.
-schema/      Compilation machinery: Schema, Report, messages, validate/emit passes.
-messages/    The rendering layer: findings -> sentences, with overrides, locales and labels.
-tasks/       THE task catalog — one package per module, one file per task, ids dot-namespaced by module.
-             Each module's aliases.odin declares its partial-application aliases as data:
-  value/        value.noop, value.null, value.toggle, value.number, value.text, value.list, value.dictionary,
-                value.is_type, value.length, value.get, value.verify, value.in_set, value.empty, value.not_empty
-                aliases: value.is_null, value.is_toggle
-  number/       number.sum, number.product, number.quotient, number.remainder,
-                number.positive, number.negative, number.integer, number.multiple_of,
-                number.finite, number.odd, number.sign, number.leap_year
-                aliases: number.is_number, number.whole, number.even
-  text/         text.contains, text.starts_with, text.ends_with, text.matches, text.replace,
-                text.casing, text.charset, text.trimmed, text.checksum, text.parse_date, text.not_blank,
-                text.credit_card, text.iban, text.isbn, text.imei, text.ip, text.ip_v6, text.domain,
-                text.country_code, text.currency_code, text.language_code, text.postal_code, text.json,
-                text.cpf, text.cnpj, text.bsn, text.pesel, text.nip, text.nif
-                aliases: text.email, text.uuid, text.slug, text.url, text.tld, text.ip_v4, text.ip_cidr,
-                text.hex_color, text.mac_address, text.semantic_version, text.phone, text.bic, text.time,
-                text.roman_numeral, text.subdivision_code, text.yes, text.no, text.length, text.is_text,
-                text.alpha, text.alphanumeric, text.digit, text.hexadecimal, text.base64, text.lowercase,
-                text.uppercase, text.title_case, text.vowel, text.consonant, text.punctuation,
-                text.whitespace, text.printable, text.graphical, text.control
-  list/         list.reduce, list.map, list.filter, list.each, list.sorted, list.unique,
-                list.contains_all, list.contains_any
-                aliases: list.get, list.is_list, list.length
-  dictionary/   aliases only: dictionary.get, dictionary.is_dictionary, dictionary.length
-  guard/        guard.equal, guard.greater, guard.greater_or_equal, guard.less, guard.less_or_equal,
-                guard.between, guard.between_or_equal
-  logic/        logic.all, logic.some, logic.none, logic.not
-  flow/         flow.sequence, flow.conditional, flow.guard
-  context/      context.get, context.set, context.exists, context.type
-  request/      request.send, request.header_get, request.header_set,
-                request.create, request.get, request.post, request.put, request.patch, request.delete
-  codec/        codec.json_parse, codec.json_print
-  effect/       effect.log, effect.random
-  validate/     validate.rule, validate.field, validate.record,
-                validate.service, validate.dns_resolves, validate.reachable
-compiler/    `compile` — the public document → program entry point.
-cli/         `ruthless compile x.json [-o x.rp] [--provenance p.json]` and `ruthless run x.rp`
-tests/       The whole test suite: runtime, format, and pipeline tests in one package.
-examples/    Sample documents
-docs/        The platform guides:
-               validation.md               validation, verification and rendering, author-facing
-               resource-rules-contract.md  the fixed resource <-> rules integration contract
-               validator-dispositions.md   every Respect Validation rule, mapped or rejected
-```
-
-The architecture is built to scale to hundreds of tasks:
-
-- **One file per task, everything together.** `tasks/number/sum.odin`
-  holds `number.sum`'s Schema and its five lifecycle procs. The whole
-  task, one file; a new module is a new directory.
-- **Module-qualified proc names.** Every lifecycle proc is
-  `<stage>_<module>_<name>` (`resolve_guard_equal`,
-  `compile_number_sum`, `validate_flow_guard`), and schema
-  variables follow (`schema_guard_equal`) — collision-proof and
-  grep-exact across hundreds of tasks.
-- **Declarative, MCP-shaped schemas.** A task states its id, name,
-  description, input schema, and output schema as data. The shared validator
-  in `schema/validate.odin` enforces the input schema, so a typical
-  `validate_<name>` is one line.
-- **One voice for every message.** All error prose lives in
-  `schema/messages.odin`; task code never formats a sentence.
-- **One registration point.** `tasks/catalog.odin` registers every
-  task into the engine's runtime catalog (an exhaustive enumerated
-  array — forgetting one is a compile error) and the schema package's
-  schema catalog, via an `@(init)` proc that runs at program start.
-  Importing `tasks` — the compiler does, so the CLI and tests get it
-  transitively — is what registers them; a build that links only the engine
-  stays safe, because unregistered kinds fail typecheck.
-
-## Safety model
-
-Checks happen at three layers — inputs at author time, structure at load
-time, outputs at run time:
-
-1. **Author time (validate the inputs).** Pass one walks the whole tree
-   against each task's input schema — unknown tasks, missing and
-   unknown fields, wrong field shapes, and static type checks (`number.sum`
-   operands must produce numbers, a `flow.conditional`'s condition must
-   produce a toggle, ...). Every problem lands in the Report, not just the
-   first, and a task that already failed is poisoned so one mistake reads
-   as one problem:
-
-   ```
-   error: broken.json: the schema has 2 problems.
-
-     $.steps[0]
-       The "message" field of "effect.log" is missing.
-
-     $.steps[1].left
-       The "left" field of "number.sum" must produce a number, but "value.text" produces text.
-   ```
-
-   Pass two (emit) runs only on a clean report, so it cannot fail.
-2. **Load time (typecheck the artifact).** The engine never trusts program
-   bytes. `engine.load` checks magic/version, bounds-checks every index, and
-   re-establishes every node's output type. Nodes are stored in postorder and
-   every child index must be strictly less than its parent's, so cycles and
-   infinite resolution are impossible by construction.
-3. **Run time (resolve, then verify the outputs).** Resolution returns
-   `(Value, Run_Error)` — no panics. After every resolution the engine runs
-   the task's `verify` proc, checking the value actually produced
-   against the output schema. Division/modulo by zero is an error, and every
-   impure task calls through the `App`, whose answer is checked before
-   resolution continues — a app that says it drew random(1, 6) and answers
-   999 is a failed effect, not a value.
-
-## Impure tasks
-
-The engine itself does no I/O or nondeterminism. Impure tasks (`effect.log`,
-`effect.random`, `request.send`, `validate.service`,
-`validate.dns_resolves`, `validate.reachable`) call a proc on `engine.App`
-that the app provides:
-
-```odin
-value, error := engine.run(&program, engine.App{user = &my_state, log = my_log_proc})
-```
-
-The engine validates the task's inputs before calling the app and
-verifies the app's answer after. Future impure tasks (`request.send`
-already does; `db`, ...) each get a proc here — which is also what makes
-them mockable: the test suite runs workflows against a recording app and
-asserts on the calls, the same way the PHP prototype used Mockery.
 
 ## Task catalog
 
@@ -248,6 +203,9 @@ asserts on the calls, the same way the PHP prototype used Mockery.
 so authors write either `{"type": "text.hexadecimal", "value": ...}` or
 `{"type": "text.charset", "value": ..., "class": "hex"}`.
 
+Semantics note vs the PHP prototype: `number.remainder` is a float modulo
+(`fmod`), not PHP's integer-truncating `%`.
+
 ### Validation, the engine's way
 
 Every validation rule is a task. Predicates (the `guard` module) output
@@ -255,20 +213,7 @@ toggles and compose through `logic` — `logic.all` is allOf, `logic.some` is
 anyOf, `logic.none` is noneOf, exactly the Respect Validation composition
 model. Enforcement is `flow.guard`: true passes and outputs null, false
 stops the run with `Run_Error.Guard_Failed` and records the message on
-`Engine.failed_guard_message` for the app or CLI to report. Size rules are
-composed, not enumerated: `value.length` turns text, a list, or a
-dictionary into a number, and the number guards do the rest —
-`guard.between` over `value.length` instead of a family of
-`length_between` tasks:
-
-```json
-{"type": "flow.guard",
- "condition": {"type": "guard.between_or_equal",
-   "value": {"type": "value.length", "value": {"type": "value.text", "value": "ruthless"}},
-   "minimum": {"type": "value.number", "value": 3},
-   "maximum": {"type": "value.number", "value": 20}},
- "message": "the username must be 3 to 20 characters"}
-```
+`Engine.failed_guard_message` for the app or CLI to report.
 
 Stopping the run is only one of the two answers. The other is **collecting**:
 `validate.rule` turns a failing predicate into an `engine.Finding` (`path`,
@@ -295,19 +240,158 @@ Three guides go deeper:
 - [`docs/validator-dispositions.md`](docs/validator-dispositions.md) — every
   Respect Validation rule, mapped to its task or recorded as rejected.
 
-List items and dictionary entries are tasks all the way down — a plain
-JSON document is just the case where every one is a literal, and any item
-can be computed:
+## How it works
 
-```json
-{"type": "value.list", "items": [
-  {"type": "value.number", "value": 1},
-  {"type": "number.sum", "left": {"type": "value.number", "value": 2}, "right": {"type": "value.number", "value": 3}}
-]}
+### Lifecycle
+
+Every task implements the same five stages, and each stage is one proc.
+Validation guards a task's **inputs**; verification guards its
+**outputs** — which matters most where the output can be unexpected, i.e.
+every answer an app gives an impure task:
+
+| Stage | Proc | When | Question it answers |
+|-------|------|------|---------------------|
+| **validate** | `validate_<name>` | author time | Do the inputs match the input schema? |
+| **compile** | `compile_<name>` | author time | What nodes does this task emit? |
+| **typecheck** | `typecheck_<name>` | load time | Does this binary uphold every invariant? |
+| **resolve** | `resolve_<name>` | run time | What value does this task output? |
+| **verify** | `verify_<name>` | run time | Does the output match the output schema? |
+
+### Types
+
+Output types are structural and use the platform names: `Null`, `Toggle`,
+`Number`, `Text`, `List`, `Dictionary` — plus `Any` for the cases that are
+genuinely unknowable statically. A list knows its element type (the join of
+what its items output — `[number, sum]` is a list of numbers, never a list
+of "anything"); a dictionary knows the name and type of every property.
+`Any` appears only where types truly diverge, such as a conditional whose
+branches disagree — it is never a shortcut.
+
+### Safety model
+
+Checks happen at three layers — inputs at author time, structure at load
+time, outputs at run time:
+
+1. **Author time (validate the inputs).** Pass one walks the whole tree
+   against each task's input schema — unknown tasks, missing and
+   unknown fields, wrong field shapes, and static type checks (`number.sum`
+   operands must produce numbers, a `flow.conditional`'s condition must
+   produce a toggle, ...). Every problem lands in the Report, not just the
+   first, and a task that already failed is poisoned so one mistake reads
+   as one problem. Pass two (emit) runs only on a clean report, so it
+   cannot fail.
+2. **Load time (typecheck the artifact).** The engine never trusts program
+   bytes. `engine.load` checks magic/version, bounds-checks every index, and
+   re-establishes every node's output type. Nodes are stored in postorder and
+   every child index must be strictly less than its parent's, so cycles and
+   infinite resolution are impossible by construction.
+3. **Run time (resolve, then verify the outputs).** Resolution returns
+   `(Value, Run_Error)` — no panics. After every resolution the engine runs
+   the task's `verify` proc, checking the value actually produced
+   against the output schema. Division/modulo by zero is an error, and every
+   impure task calls through the `App`, whose answer is checked before
+   resolution continues — an app that says it drew random(1, 6) and answers
+   999 is a failed effect, not a value.
+
+### Impure tasks
+
+The engine itself does no I/O or nondeterminism. Impure tasks (`effect.log`,
+`effect.random`, `request.send`, `validate.service`,
+`validate.dns_resolves`, `validate.reachable`, and the data tasks) call a
+proc on `engine.App` that the app provides:
+
+```odin
+value, error := engine.run(&program, engine.App{user = &my_state, log = my_log_proc})
 ```
 
-Semantics note vs the PHP prototype: `number.remainder` is a float modulo
-(`fmod`), not PHP's integer-truncating `%`.
+The engine validates the task's inputs before calling the app and
+verifies the app's answer after. The data tasks go through `App.data`, and
+`workspace.data_bridge(opened)` is the one-line registration that backs
+them with a SQLite workspace — the CLI and the test suite both use it.
+Each proc is also what makes an impure task mockable: the test suite runs
+workflows against a recording app and asserts on the calls, the same way
+the PHP prototype used Mockery.
+
+### Layout
+
+```
+engine/      Runtime: program format, loader/typecheck, resolver, output verification. What a game links.
+schema/      Compilation machinery: Schema, Report, messages, validate/emit passes.
+messages/    The rendering layer: findings -> sentences, with overrides, locales and labels.
+workspace/   The SQLite workspace: create/open/close, metadata catalog, and data_bridge -> engine.Data.
+sqlite/      Minimal SQLite binding the workspace sits on.
+tasks/       THE task catalog — one package per module, one file per task, ids dot-namespaced by module.
+             Each module's aliases.odin declares its partial-application aliases as data:
+  value/        value.noop, value.null, value.toggle, value.number, value.text, value.list, value.dictionary,
+                value.is_type, value.length, value.get, value.verify, value.in_set, value.empty, value.not_empty
+                aliases: value.is_null, value.is_toggle
+  number/       number.sum, number.product, number.quotient, number.remainder,
+                number.positive, number.negative, number.integer, number.multiple_of,
+                number.finite, number.odd, number.sign, number.leap_year
+                aliases: number.is_number, number.whole, number.even
+  text/         text.contains, text.starts_with, text.ends_with, text.matches, text.replace,
+                text.casing, text.charset, text.trimmed, text.checksum, text.parse_date, text.not_blank,
+                text.credit_card, text.iban, text.isbn, text.imei, text.ip, text.ip_v6, text.domain,
+                text.country_code, text.currency_code, text.language_code, text.postal_code, text.json,
+                text.cpf, text.cnpj, text.bsn, text.pesel, text.nip, text.nif
+                aliases: text.email, text.uuid, text.slug, text.url, text.tld, text.ip_v4, text.ip_cidr,
+                text.hex_color, text.mac_address, text.semantic_version, text.phone, text.bic, text.time,
+                text.roman_numeral, text.subdivision_code, text.yes, text.no, text.length, text.is_text,
+                text.alpha, text.alphanumeric, text.digit, text.hexadecimal, text.base64, text.lowercase,
+                text.uppercase, text.title_case, text.vowel, text.consonant, text.punctuation,
+                text.whitespace, text.printable, text.graphical, text.control
+  list/         list.reduce, list.map, list.filter, list.each, list.sorted, list.unique,
+                list.contains_all, list.contains_any
+                aliases: list.get, list.is_list, list.length
+  dictionary/   aliases only: dictionary.get, dictionary.is_dictionary, dictionary.length
+  guard/        guard.equal, guard.greater, guard.greater_or_equal, guard.less, guard.less_or_equal,
+                guard.between, guard.between_or_equal
+  logic/        logic.all, logic.some, logic.none, logic.not
+  flow/         flow.sequence, flow.conditional, flow.guard
+  context/      context.get, context.set, context.exists, context.type
+  request/      request.send, request.header_get, request.header_set,
+                request.create, request.get, request.post, request.put, request.patch, request.delete
+  codec/        codec.json_parse, codec.json_print
+  effect/       effect.log, effect.random
+  validate/     validate.rule, validate.field, validate.record,
+                validate.service, validate.dns_resolves, validate.reachable
+  resource/     resource.create, resource.get, resource.find, resource.update, resource.delete
+  field/        field.create, field.get, field.find, field.update, field.delete
+  index/        index.create, index.delete
+  record/       record.create, record.get, record.find, record.update, record.delete, record.count
+compiler/    `compile` — the public document → program entry point.
+cli/         `ruthless compile` and `ruthless run` — see Getting started.
+tests/       The whole test suite: runtime, format, and pipeline tests in one package.
+examples/    Sample documents
+docs/        The platform guides:
+               validation.md               validation, verification and rendering, author-facing
+               resource-rules-contract.md  the fixed resource <-> rules integration contract
+               validator-dispositions.md   every Respect Validation rule, mapped or rejected
+```
+
+The architecture is built to scale to hundreds of tasks:
+
+- **One file per task, everything together.** `tasks/number/sum.odin`
+  holds `number.sum`'s Schema and its five lifecycle procs. The whole
+  task, one file; a new module is a new directory.
+- **Module-qualified proc names.** Every lifecycle proc is
+  `<stage>_<module>_<name>` (`resolve_guard_equal`,
+  `compile_number_sum`, `validate_flow_guard`), and schema
+  variables follow (`schema_guard_equal`) — collision-proof and
+  grep-exact across hundreds of tasks.
+- **Declarative, MCP-shaped schemas.** A task states its id, name,
+  description, input schema, and output schema as data. The shared validator
+  in `schema/validate.odin` enforces the input schema, so a typical
+  `validate_<name>` is one line.
+- **One voice for every message.** All error prose lives in
+  `schema/messages.odin`; task code never formats a sentence.
+- **One registration point.** `tasks/catalog.odin` registers every
+  task into the engine's runtime catalog (an exhaustive enumerated
+  array — forgetting one is a compile error) and the schema package's
+  schema catalog, via an `@(init)` proc that runs at program start.
+  Importing `tasks` — the compiler does, so the CLI and tests get it
+  transitively — is what registers them; a build that links only the engine
+  stays safe, because unregistered kinds fail typecheck.
 
 ### Adding a task
 
@@ -330,7 +414,7 @@ mechanical — one file and two registration lines:
 A future value type (a date, a vector, an ObjectId, ...) is the same recipe
 plus one member in `engine.Type_Kind`.
 
-## Binary format (`.rp`)
+### Binary format (`.rp`)
 
 Version 5: sectioned pools, zero-copy on load. Little-endian throughout;
 the consts section is padded to 8-byte alignment.
@@ -359,12 +443,3 @@ typechecks, and then casts `nodes`/`operands`/`consts` straight into the
 buffer — the only allocation is the small `strings` slice into the blob.
 Corrupt bytes fail closed with nothing leaked; an unaligned buffer is
 copied into an aligned allocation (still at most one copy total).
-
-## Develop
-
-```sh
-odin test tests                         # full test suite
-odin build cli -out:bin/ruthless        # build the CLI
-./bin/ruthless compile examples/threshold.json
-./bin/ruthless run examples/threshold.rp
-```
