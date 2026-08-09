@@ -4,10 +4,10 @@ package arithmetic
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_arithmetic_sum := blueprint.Specification {
+schema_arithmetic_sum := schema.Schema {
 	id          = .Sum,
 	name        = "sum",
 	description = "Adds two numbers.",
@@ -25,29 +25,29 @@ specification_arithmetic_sum := blueprint.Specification {
 	layout      = .Two,
 }
 
-validate_arithmetic_sum :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_arithmetic_sum)
+validate_arithmetic_sum :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_arithmetic_sum)
 	return {type = {kind = .Number}}
 }
 
-compile_arithmetic_sum :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	left := blueprint.emit_field(builder, object, "left")
-	right := blueprint.emit_field(builder, object, "right")
-	return blueprint.push(builder, {kind = specification_arithmetic_sum.id, a = left, b = right})
+compile_arithmetic_sum :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	left := schema.field(builder, object, "left")
+	right := schema.field(builder, object, "right")
+	return schema.push(builder, {kind = schema_arithmetic_sum.id, a = left, b = right})
 }
 
-typecheck_arithmetic_sum :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_number_operands(node, index, types) or_return
+typecheck_arithmetic_sum :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_number_operands(node, index, types) or_return
 	types[index] = {kind = .Number}
 	return .None
 }
 
-resolve_arithmetic_sum :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	left := machine.resolve_number_operand(running_machine, node.a) or_return
-	right := machine.resolve_number_operand(running_machine, node.b) or_return
+resolve_arithmetic_sum :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	left := engine.resolve_number_operand(running_engine, node.a) or_return
+	right := engine.resolve_number_operand(running_engine, node.b) or_return
 	return left + right, .None
 }
 
-verify_arithmetic_sum :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Number)
+verify_arithmetic_sum :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Number)
 }

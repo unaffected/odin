@@ -1,11 +1,11 @@
-package blueprint
+package schema
 
 // The whole of a component, in one record, in the component's own file:
 // what it is (id, name, description, input, output — shaped like an MCP
 // tool definition), its five lifecycle procs — validate (inputs, author
 // time), compile (author time), typecheck (load time), resolve (run time),
-// verify (outputs, run time) — and its machine facts (pure, layout). The
-// components package derives every engine table from the one specification
+// verify (outputs, run time) — and its engine facts (pure, layout). The
+// components package derives every engine table from the one schema
 // list, so registering a component is exactly one line there.
 //
 // A composite component has no Kind and no runtime: it sets id = .Invalid,
@@ -14,28 +14,28 @@ package blueprint
 
 import "core:encoding/json"
 
-import "../machine"
+import "../engine"
 
-Specification :: struct {
-	id:          machine.Kind, // the stable identifier; what compile emits and the binary stores (.Invalid for composites)
-	name:        string, // the blueprint "type" name
+Schema :: struct {
+	id:          engine.Kind, // the stable identifier; what compile emits and the binary stores (.Invalid for composites)
+	name:        string, // the schema "type" name
 	description: string, // one sentence: what the component does
 	input:       []Field, // the input schema
-	output:      machine.Type, // the output schema; .Any only when genuinely unknowable
+	output:      engine.Type, // the output schema; .Any only when genuinely unknowable
 	validate:    proc(report: ^Report, object: json.Object, path: string) -> Produced,
 	compile:     proc(builder: ^Builder, object: json.Object) -> u32,
-	typecheck:   proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error,
-	resolve:     proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error),
-	verify:      proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error,
+	typecheck:   proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error,
+	resolve:     proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error),
+	verify:      proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error,
 	pure:        bool, // may the collapse pass pre-calculate it? false is the safe default
-	layout:      machine.Reference_Layout, // which of node.a/b/c are child-node references
+	layout:      engine.Reference_Layout, // which of node.a/b/c are child-node references
 }
 
 Field :: struct {
 	name:        string,
 	description: string, // one sentence: what the field means
 	shape:       Shape,
-	produces:    machine.Type, // Component/Component_List/Component_Map: what the child must output
+	produces:    engine.Type, // Component/Component_List/Component_Map: what the child must output
 	requirement: Requirement,
 	choices:     []string, // Choice: the allowed strings
 }
@@ -59,7 +59,7 @@ Requirement :: enum {
 // that already failed validation; type checks against a poisoned component
 // stay silent, so one authoring mistake reads as one problem.
 Produced :: struct {
-	type:     machine.Type,
+	type:     engine.Type,
 	poisoned: bool,
 }
 
@@ -67,12 +67,12 @@ POISONED :: Produced {
 	poisoned = true,
 }
 
-// The specification catalog: blueprint "type" name → Specification. Populated
+// The schema catalog: schema "type" name → Schema. Populated
 // by the components package via its @(init) registration.
-specifications: []Specification
+schemas: []Schema
 
-specification_for :: proc(name: string) -> (specification: Specification, known: bool) {
-	for candidate in specifications {
+find :: proc(name: string) -> (schema: Schema, known: bool) {
+	for candidate in schemas {
 		if candidate.name == name {
 			return candidate, true
 		}

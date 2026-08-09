@@ -7,10 +7,10 @@ package guard
 import "core:encoding/json"
 import "core:math"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_guard_divisible := blueprint.Specification {
+schema_guard_divisible := schema.Schema {
 	id          = .Divisible,
 	name        = "divisible",
 	description = "Whether the divisor divides the value evenly; a zero divisor is an error.",
@@ -28,32 +28,32 @@ specification_guard_divisible := blueprint.Specification {
 	layout      = .Two,
 }
 
-validate_guard_divisible :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_guard_divisible)
+validate_guard_divisible :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_guard_divisible)
 	return {type = {kind = .Boolean}}
 }
 
-compile_guard_divisible :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	divisor := blueprint.emit_field(builder, object, "divisor")
-	return blueprint.push(builder, {kind = specification_guard_divisible.id, a = value, b = divisor})
+compile_guard_divisible :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	divisor := schema.field(builder, object, "divisor")
+	return schema.push(builder, {kind = schema_guard_divisible.id, a = value, b = divisor})
 }
 
-typecheck_guard_divisible :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_number_operands(node, index, types) or_return
+typecheck_guard_divisible :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_number_operands(node, index, types) or_return
 	types[index] = {kind = .Boolean}
 	return .None
 }
 
-resolve_guard_divisible :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	value := machine.resolve_number_operand(running_machine, node.a) or_return
-	divisor := machine.resolve_number_operand(running_machine, node.b) or_return
+resolve_guard_divisible :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	value := engine.resolve_number_operand(running_engine, node.a) or_return
+	divisor := engine.resolve_number_operand(running_engine, node.b) or_return
 	if divisor == 0 {
 		return nil, .Division_By_Zero
 	}
 	return math.mod(value, divisor) == 0, .None
 }
 
-verify_guard_divisible :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_guard_divisible :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

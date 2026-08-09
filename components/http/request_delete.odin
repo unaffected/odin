@@ -6,9 +6,9 @@ package http
 
 import "core:encoding/json"
 
-import "../../blueprint"
+import "../../schema"
 
-specification_http_request_delete := blueprint.Specification {
+schema_http_request_delete := schema.Schema {
 	id          = .Invalid, // composite: compiles away
 	name        = "request_delete",
 	description = "Sends a DELETE request to a URL and outputs the response value.",
@@ -21,11 +21,11 @@ specification_http_request_delete := blueprint.Specification {
 	compile     = compile_http_request_delete,
 }
 
-validate_http_request_delete :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_http_request_delete)
+validate_http_request_delete :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_http_request_delete)
 	return {type = {kind = .Any}}
 }
 
-compile_http_request_delete :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
+compile_http_request_delete :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	return emit_request_method(builder, object, "DELETE")
 }

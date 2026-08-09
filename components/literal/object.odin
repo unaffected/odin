@@ -9,10 +9,10 @@ package literal
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_literal_object := blueprint.Specification {
+schema_literal_object := schema.Schema {
 	id          = .Object,
 	name        = "object",
 	description = "A literal object; each entry's value is a component.",
@@ -27,30 +27,30 @@ specification_literal_object := blueprint.Specification {
 	layout      = .Pair_Pool,
 }
 
-validate_literal_object :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	checked := blueprint.validate_fields(report, object, path, specification_literal_object)
+validate_literal_object :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	checked := schema.validate_fields(report, object, path, schema_literal_object)
 	entries := checked[0]
 	if !entries.present || entries.produced.poisoned {
-		return blueprint.POISONED
+		return schema.POISONED
 	}
-	properties := make([]machine.Property, len(entries.entries), context.temp_allocator)
+	properties := make([]engine.Property, len(entries.entries), context.temp_allocator)
 	for entry, position in entries.entries {
-		type := entry.produced.poisoned ? machine.Type{kind = .Any} : entry.produced.type
+		type := entry.produced.poisoned ? engine.Type{kind = .Any} : entry.produced.type
 		properties[position] = {name = entry.name, type = type}
 	}
 	return {type = {kind = .Object, properties = properties}}
 }
 
-compile_literal_object :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	offset, count := blueprint.emit_map_field(builder, object, "entries")
-	return blueprint.push(builder, {kind = specification_literal_object.id, a = offset, b = count})
+compile_literal_object :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	offset, count := schema.map_field(builder, object, "entries")
+	return schema.push(builder, {kind = schema_literal_object.id, a = offset, b = count})
 }
 
-typecheck_literal_object :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_literal_object :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if u64(node.a) + 2 * u64(node.b) > u64(len(program.children)) {
 		return .Invalid_List
 	}
-	properties := make([]machine.Property, node.b, context.temp_allocator)
+	properties := make([]engine.Property, node.b, context.temp_allocator)
 	for position in 0 ..< node.b {
 		name_index := program.children[node.a + 2 * position]
 		child := program.children[node.a + 2 * position + 1]
@@ -66,23 +66,23 @@ typecheck_literal_object :: proc(program: machine.Program, node: machine.Node, i
 	return .None
 }
 
-resolve_literal_object :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	pairs := machine.entries_of(running_machine, node) or_return
-	entries := make(map[string]machine.Value, allocator = context.temp_allocator)
+resolve_literal_object :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	pairs := engine.entries_of(running_engine, node) or_return
+	entries := make(map[string]engine.Value, allocator = context.temp_allocator)
 	for position in 0 ..< node.b {
 		name_index := pairs[2 * position]
 		child := pairs[2 * position + 1]
-		if name_index >= u32(len(running_machine.program.strings)) {
+		if name_index >= u32(len(running_engine.program.strings)) {
 			return nil, .Invalid_Node
 		}
-		name := running_machine.program.strings[name_index]
-		entries[name] = machine.resolve(running_machine, child) or_return
+		name := running_engine.program.strings[name_index]
+		entries[name] = engine.resolve(running_engine, child) or_return
 	}
 	return entries, .None
 }
 
-verify_literal_object :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	entries, is_object := result.(map[string]machine.Value)
+verify_literal_object :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	entries, is_object := result.(map[string]engine.Value)
 	if !is_object {
 		return .Invalid_Output
 	}

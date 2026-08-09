@@ -1,6 +1,6 @@
-package blueprint
+package schema
 
-// Pass two of compilation. emit walks a blueprint that validation has already
+// Pass two of compilation. emit walks a schema that validation has already
 // cleared and builds the program — nodes, child pool, interned strings. There
 // are no error paths here: on a clean report every component is known, every
 // field is present, and every shape is right.
@@ -8,25 +8,25 @@ package blueprint
 import "core:encoding/json"
 import "core:slice"
 
-import "../machine"
+import "../engine"
 
 emit :: proc(builder: ^Builder, value: json.Value) -> u32 {
 	object := value.(json.Object)
 	name := string(object["type"].(json.String))
-	specification, _ := specification_for(name)
-	return specification.compile(builder, object)
+	schema, _ := find(name)
+	return schema.compile(builder, object)
 }
 
 // --- field readers for component compile procs ---
 
-emit_field :: proc(builder: ^Builder, object: json.Object, field: string) -> u32 {
+field :: proc(builder: ^Builder, object: json.Object, field: string) -> u32 {
 	return emit(builder, object[field])
 }
 
-emit_optional_field :: proc(builder: ^Builder, object: json.Object, field: string) -> u32 {
+optional_field :: proc(builder: ^Builder, object: json.Object, field: string) -> u32 {
 	value, present := object[field]
 	if !present {
-		return machine.NIL_INDEX
+		return engine.NIL_INDEX
 	}
 	return emit(builder, value)
 }
@@ -34,7 +34,7 @@ emit_optional_field :: proc(builder: ^Builder, object: json.Object, field: strin
 // Emits every element of an array field and appends their indices to the
 // child pool as one contiguous block. Indices are gathered first because
 // emitting an element may itself grow the pool.
-emit_list_field :: proc(builder: ^Builder, object: json.Object, field: string) -> (offset: u32, count: u32) {
+list_field :: proc(builder: ^Builder, object: json.Object, field: string) -> (offset: u32, count: u32) {
 	array := object[field].(json.Array)
 	indices := make([dynamic]u32, 0, len(array), context.temp_allocator)
 	for element in array {
@@ -47,9 +47,9 @@ emit_list_field :: proc(builder: ^Builder, object: json.Object, field: string) -
 
 // Emits every entry of an object field and appends (key string index, child
 // index) pairs to the child pool as one contiguous block. Entries are emitted
-// in sorted key order so the same blueprint always compiles to the same
+// in sorted key order so the same schema always compiles to the same
 // bytes — JSON object iteration order is not deterministic.
-emit_map_field :: proc(builder: ^Builder, object: json.Object, field: string) -> (offset: u32, count: u32) {
+map_field :: proc(builder: ^Builder, object: json.Object, field: string) -> (offset: u32, count: u32) {
 	entry_map := object[field].(json.Object)
 	names := make([dynamic]string, 0, len(entry_map), context.temp_allocator)
 	for name in entry_map {

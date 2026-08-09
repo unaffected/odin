@@ -1,22 +1,22 @@
-package blueprint
+package schema
 
 // Builder accumulates the program — nodes, child pool, interned strings —
-// while emit walks a validated blueprint.
+// while emit walks a validated schema.
 
 import "base:runtime"
 import "core:strings"
 
-import "../machine"
+import "../engine"
 
 Builder :: struct {
 	allocator:    runtime.Allocator,
-	nodes:        [dynamic]machine.Node,
+	nodes:        [dynamic]engine.Node,
 	children:     [dynamic]u32,
 	strings:      [dynamic]string,
 	string_index: map[string]u32,
 }
 
-push :: proc(builder: ^Builder, node: machine.Node) -> u32 {
+push :: proc(builder: ^Builder, node: engine.Node) -> u32 {
 	append(&builder.nodes, node)
 	return u32(len(builder.nodes) - 1)
 }

@@ -1,7 +1,7 @@
-package blueprint
+package schema
 
 // Pass one of compilation. validate walks the raw JSON tree, checking every
-// component's inputs against its Specification and collecting every problem
+// component's inputs against its Schema and collecting every problem
 // into the report — never just the first. It returns what the component
 // outputs so parents can type-check their children; poisoned means the
 // component already failed, which silences downstream checks (cascade
@@ -10,7 +10,7 @@ package blueprint
 import "core:encoding/json"
 import "core:fmt"
 
-import "../machine"
+import "../engine"
 
 validate :: proc(report: ^Report, value: json.Value, path: string) -> (produced: Produced, name: string) {
 	object, is_object := value.(json.Object)
@@ -29,15 +29,15 @@ validate :: proc(report: ^Report, value: json.Value, path: string) -> (produced:
 		return POISONED, ""
 	}
 	component_name := string(type_text)
-	specification, known := specification_for(component_name)
+	schema, known := find(component_name)
 	if !known {
 		report_unknown_component(report, path, component_name)
 		return POISONED, ""
 	}
-	return specification.validate(report, object, path), component_name
+	return schema.validate(report, object, path), component_name
 }
 
-// What validate_fields concluded about one field, in specification order.
+// What validate_fields concluded about one field, in schema order.
 // Component validate procs read these to compute what they output.
 Checked_Field :: struct {
 	present:  bool,
@@ -51,60 +51,60 @@ Checked_Entry :: struct {
 	produced: Produced,
 }
 
-// Validates every field on the object against the specification: unknown
+// Validates every field on the object against the schema: unknown
 // fields, missing fields, field shapes, and — for component fields — what
-// each child outputs. Returns one Checked_Field per specification field.
-validate_fields :: proc(report: ^Report, object: json.Object, path: string, specification: Specification) -> []Checked_Field {
+// each child outputs. Returns one Checked_Field per schema field.
+validate_fields :: proc(report: ^Report, object: json.Object, path: string, schema: Schema) -> []Checked_Field {
 	outer: for key in object {
 		if key == "type" {
 			continue
 		}
-		for field in specification.input {
+		for field in schema.input {
 			if key == field.name {
 				continue outer
 			}
 		}
-		report_unknown_field(report, path, specification.name, key)
+		report_unknown_field(report, path, schema.name, key)
 	}
 
-	checked := make([]Checked_Field, len(specification.input), context.temp_allocator)
-	for field, position in specification.input {
+	checked := make([]Checked_Field, len(schema.input), context.temp_allocator)
+	for field, position in schema.input {
 		value, present := object[field.name]
 		if !present {
 			if field.requirement == .Required {
-				report_missing_field(report, path, specification.name, field.name)
+				report_missing_field(report, path, schema.name, field.name)
 				checked[position] = {produced = POISONED}
 			}
 			continue
 		}
-		checked[position] = validate_field(report, value, path, specification, field)
+		checked[position] = validate_field(report, value, path, schema, field)
 	}
 	return checked
 }
 
 @(private)
-validate_field :: proc(report: ^Report, value: json.Value, path: string, specification: Specification, field: Field) -> Checked_Field {
+validate_field :: proc(report: ^Report, value: json.Value, path: string, schema: Schema, field: Field) -> Checked_Field {
 	switch field.shape {
 	case .Component:
 		field_path := fmt.tprintf("%s.%s", path, field.name)
 		produced, child_name := validate(report, value, field_path)
-		if !produced.poisoned && !machine.assignable(field.produces, produced.type) {
-			report_must_produce(report, field_path, specification.name, field.name, field.produces, child_name, produced)
+		if !produced.poisoned && !engine.assignable(field.produces, produced.type) {
+			report_must_produce(report, field_path, schema.name, field.name, field.produces, child_name, produced)
 		}
 		return {present = true, produced = produced}
 
 	case .Component_List:
 		array, is_array := value.(json.Array)
 		if !is_array {
-			report_field_not_array(report, path, specification.name, field.name)
+			report_field_not_array(report, path, schema.name, field.name)
 			return {present = true, produced = POISONED}
 		}
 		elements := make([]Produced, len(array), context.temp_allocator)
 		for element, position in array {
 			element_path := fmt.tprintf("%s.%s[%d]", path, field.name, position)
 			produced, child_name := validate(report, element, element_path)
-			if !produced.poisoned && !machine.assignable(field.produces, produced.type) {
-				report_element_must_produce(report, element_path, specification.name, field.name, field.produces, child_name, produced)
+			if !produced.poisoned && !engine.assignable(field.produces, produced.type) {
+				report_element_must_produce(report, element_path, schema.name, field.name, field.produces, child_name, produced)
 			}
 			elements[position] = produced
 		}
@@ -113,7 +113,7 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, specifi
 	case .Component_Map:
 		entry_map, is_object := value.(json.Object)
 		if !is_object {
-			report_field_not_object(report, path, specification.name, field.name)
+			report_field_not_object(report, path, schema.name, field.name)
 			return {present = true, produced = POISONED}
 		}
 		entries := make([]Checked_Entry, len(entry_map), context.temp_allocator)
@@ -121,8 +121,8 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, specifi
 		for name, entry in entry_map {
 			entry_path := fmt.tprintf("%s.%s.%s", path, field.name, name)
 			produced, child_name := validate(report, entry, entry_path)
-			if !produced.poisoned && !machine.assignable(field.produces, produced.type) {
-				report_entry_must_produce(report, entry_path, specification.name, field.name, field.produces, child_name, produced)
+			if !produced.poisoned && !engine.assignable(field.produces, produced.type) {
+				report_entry_must_produce(report, entry_path, schema.name, field.name, field.produces, child_name, produced)
 			}
 			entries[position] = {name = name, produced = produced}
 			position += 1
@@ -133,7 +133,7 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, specifi
 		if _, is_boolean := value.(json.Boolean); is_boolean {
 			return {present = true}
 		}
-		report_field_not_boolean(report, path, specification.name, field.name)
+		report_field_not_boolean(report, path, schema.name, field.name)
 		return {present = true, produced = POISONED}
 
 	case .Number_Literal:
@@ -143,20 +143,20 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, specifi
 		if _, is_integer := value.(json.Integer); is_integer {
 			return {present = true}
 		}
-		report_field_not_number(report, path, specification.name, field.name)
+		report_field_not_number(report, path, schema.name, field.name)
 		return {present = true, produced = POISONED}
 
 	case .String_Literal:
 		if _, is_text := value.(json.String); is_text {
 			return {present = true}
 		}
-		report_field_not_string(report, path, specification.name, field.name)
+		report_field_not_string(report, path, schema.name, field.name)
 		return {present = true, produced = POISONED}
 
 	case .Choice:
 		text, is_text := value.(json.String)
 		if !is_text {
-			report_field_not_string(report, path, specification.name, field.name)
+			report_field_not_string(report, path, schema.name, field.name)
 			return {present = true, produced = POISONED}
 		}
 		for choice in field.choices {
@@ -164,7 +164,7 @@ validate_field :: proc(report: ^Report, value: json.Value, path: string, specifi
 				return {present = true}
 			}
 		}
-		report_field_not_choice(report, path, specification.name, field.name, string(text), field.choices)
+		report_field_not_choice(report, path, schema.name, field.name, string(text), field.choices)
 		return {present = true, produced = POISONED}
 	}
 	return {}

@@ -1,6 +1,6 @@
-package machine
+package engine
 
-// Host supplies every impure capability a program may touch. The machine
+// Host supplies every impure capability a program may touch. The engine
 // validates a component's inputs before calling into the host and verifies
 // the host's answer afterward. New impure components (http, db, ...) get a
 // proc here rather than doing I/O themselves — which is also what makes them
@@ -14,7 +14,7 @@ Host :: struct {
 	log:     proc(user: rawptr, level: Log_Level, message: string) -> bool,
 	random:  proc(user: rawptr, min, max: f64) -> (f64, bool),
 	// Transport only: perform the HTTP exchange and answer with the raw
-	// response. The machine builds the request value, checks it, and shapes
+	// response. The engine builds the request value, checks it, and shapes
 	// the response; parsing bodies is the author's job (json_parse). Results
 	// are allocated in context.temp_allocator. default_host leaves this nil —
 	// Odin core has no TLS — so programs that reach the network need a

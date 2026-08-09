@@ -5,10 +5,10 @@ package flow
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_flow_sequence := blueprint.Specification {
+schema_flow_sequence := schema.Schema {
 	id          = .Sequence,
 	name        = "sequence",
 	description = "Runs its steps in order and outputs the last step's value.",
@@ -23,11 +23,11 @@ specification_flow_sequence := blueprint.Specification {
 	layout      = .Pool,
 }
 
-validate_flow_sequence :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	checked := blueprint.validate_fields(report, object, path, specification_flow_sequence)
+validate_flow_sequence :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	checked := schema.validate_fields(report, object, path, schema_flow_sequence)
 	steps := checked[0]
 	if !steps.present || steps.produced.poisoned {
-		return blueprint.POISONED
+		return schema.POISONED
 	}
 	if len(steps.elements) == 0 {
 		return {type = {kind = .Null}}
@@ -35,16 +35,16 @@ validate_flow_sequence :: proc(report: ^blueprint.Report, object: json.Object, p
 	return steps.elements[len(steps.elements) - 1]
 }
 
-compile_flow_sequence :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	offset, count := blueprint.emit_list_field(builder, object, "steps")
-	return blueprint.push(builder, {kind = specification_flow_sequence.id, a = offset, b = count})
+compile_flow_sequence :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	offset, count := schema.list_field(builder, object, "steps")
+	return schema.push(builder, {kind = schema_flow_sequence.id, a = offset, b = count})
 }
 
-typecheck_flow_sequence :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_flow_sequence :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if u64(node.a) + u64(node.b) > u64(len(program.children)) {
 		return .Invalid_List
 	}
-	last := machine.Type {
+	last := engine.Type {
 		kind = .Null,
 	}
 	for child in program.children[node.a:node.a + node.b] {
@@ -57,16 +57,16 @@ typecheck_flow_sequence :: proc(program: machine.Program, node: machine.Node, in
 	return .None
 }
 
-resolve_flow_sequence :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	steps := machine.children_of(running_machine, node) or_return
-	last: machine.Value
+resolve_flow_sequence :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	steps := engine.children_of(running_engine, node) or_return
+	last: engine.Value
 	for step in steps {
-		last = machine.resolve(running_machine, step) or_return
+		last = engine.resolve(running_engine, step) or_return
 	}
 	return last, .None
 }
 
-verify_flow_sequence :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
+verify_flow_sequence :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
 	// The output is the last step's value, and that step already verified it.
-	return machine.verify_output(result, .Any)
+	return engine.verify_output(result, .Any)
 }

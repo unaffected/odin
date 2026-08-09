@@ -14,10 +14,10 @@ package http
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_http_request_send := blueprint.Specification {
+schema_http_request_send := schema.Schema {
 	id          = .Request_Send,
 	name        = "request_send",
 	description = "Sends an HTTP request value through the host and outputs the response value.",
@@ -32,25 +32,25 @@ specification_http_request_send := blueprint.Specification {
 	layout      = .One,
 }
 
-validate_http_request_send :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_http_request_send)
+validate_http_request_send :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_http_request_send)
 	return {type = {kind = .Any}}
 }
 
-compile_http_request_send :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	request := blueprint.emit_field(builder, object, "request")
-	return blueprint.push(builder, {kind = specification_http_request_send.id, a = request})
+compile_http_request_send :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	request := schema.field(builder, object, "request")
+	return schema.push(builder, {kind = schema_http_request_send.id, a = request})
 }
 
-typecheck_http_request_send :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_any_operand(node, index) or_return
+typecheck_http_request_send :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_any_operand(node, index) or_return
 	types[index] = {kind = .Any}
 	return .None
 }
 
-resolve_http_request_send :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	subject := machine.resolve(running_machine, node.a) or_return
-	message, message_is_object := subject.(map[string]machine.Value)
+resolve_http_request_send :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	subject := engine.resolve(running_engine, node.a) or_return
+	message, message_is_object := subject.(map[string]engine.Value)
 	if !message_is_object {
 		return nil, .Type_Mismatch
 	}
@@ -63,7 +63,7 @@ resolve_http_request_send :: proc(running_machine: ^machine.Machine, node: machi
 
 	headers := make(map[string]string, allocator = context.temp_allocator)
 	if headers_value, headers_present := message["headers"]; headers_present && headers_value != nil {
-		header_entries, headers_are_object := headers_value.(map[string]machine.Value)
+		header_entries, headers_are_object := headers_value.(map[string]engine.Value)
 		if !headers_are_object {
 			return nil, .Type_Mismatch
 		}
@@ -85,7 +85,7 @@ resolve_http_request_send :: proc(running_machine: ^machine.Machine, node: machi
 		body = text
 	}
 
-	host := running_machine.host
+	host := running_engine.host
 	if host.request == nil {
 		return nil, .Effect_Failed
 	}
@@ -94,19 +94,19 @@ resolve_http_request_send :: proc(running_machine: ^machine.Machine, node: machi
 		return nil, .Effect_Failed
 	}
 
-	header_values := make(map[string]machine.Value, allocator = context.temp_allocator)
+	header_values := make(map[string]engine.Value, allocator = context.temp_allocator)
 	for name, header_value in response_headers {
 		header_values[name] = header_value
 	}
-	response := make(map[string]machine.Value, allocator = context.temp_allocator)
+	response := make(map[string]engine.Value, allocator = context.temp_allocator)
 	response["status"] = f64(status)
 	response["headers"] = header_values
 	response["body"] = response_body
 	return response, .None
 }
 
-verify_http_request_send :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	response, response_is_object := result.(map[string]machine.Value)
+verify_http_request_send :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	response, response_is_object := result.(map[string]engine.Value)
 	if !response_is_object {
 		return .Invalid_Output
 	}

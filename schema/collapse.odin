@@ -1,8 +1,8 @@
-package blueprint
+package schema
 
 // Collapse: the pass between emit and encode that pre-calculates pure
 // branches — part of the reason the binary format exists. A node whose
-// component is pure (Specification.pure) and whose referenced children all
+// component is pure (Schema.pure) and whose referenced children all
 // fold is evaluated ONCE here, by its own resolve proc, and rebuilt as the
 // literal encoding of its value; a conditional whose condition folds picks
 // its branch at compile time; everything unreachable afterward vanishes
@@ -14,19 +14,19 @@ package blueprint
 
 import "core:slice"
 
-import "../machine"
+import "../engine"
 
 collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 	node_count := u32(len(builder.nodes))
-	view := machine.Program {
+	view := engine.Program {
 		root     = root,
 		nodes    = builder.nodes[:],
 		children = builder.children[:],
 		strings  = builder.strings[:],
 	}
-	// Pure components touch neither host nor context, so a bare machine
+	// Pure components touch neither host nor context, so a bare engine
 	// over the original tables evaluates them.
-	evaluation := machine.Machine {
+	evaluation := engine.Engine {
 		program = &view,
 	}
 
@@ -34,7 +34,7 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 	// when its component is pure and every child it references folds.
 	foldable := make([]bool, node_count, context.temp_allocator)
 	for node, position in builder.nodes {
-		if !machine.catalog[node.kind].pure {
+		if !engine.catalog[node.kind].pure {
 			continue
 		}
 		all_fold := true
@@ -56,7 +56,7 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 		if node.kind != .Conditional || foldable[position] || !foldable[node.a] {
 			continue
 		}
-		condition, condition_error := machine.resolve(&evaluation, node.a)
+		condition, condition_error := engine.resolve(&evaluation, node.a)
 		if condition_error != .None {
 			report_collapse_failure(report, condition_error)
 			return root
@@ -79,7 +79,7 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 			continue
 		}
 		if picked[position] {
-			if picked_target[position] != machine.NIL_INDEX {
+			if picked_target[position] != engine.NIL_INDEX {
 				needed[picked_target[position]] = true
 			}
 			continue
@@ -91,7 +91,7 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 
 	// Pass four: rebuild in the original postorder — fold to a literal,
 	// alias to the picked branch, or copy with references remapped.
-	rebuilt_nodes := make([dynamic]machine.Node, builder.allocator)
+	rebuilt_nodes := make([dynamic]engine.Node, builder.allocator)
 	rebuilt_children := make([dynamic]u32, builder.allocator)
 	remap := make([]u32, node_count, context.temp_allocator)
 
@@ -100,8 +100,8 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 			continue
 		}
 		if picked[position] {
-			if picked_target[position] == machine.NIL_INDEX {
-				append(&rebuilt_nodes, machine.Node{kind = .Null})
+			if picked_target[position] == engine.NIL_INDEX {
+				append(&rebuilt_nodes, engine.Node{kind = .Null})
 				remap[position] = u32(len(rebuilt_nodes) - 1)
 			} else {
 				remap[position] = remap[picked_target[position]]
@@ -109,7 +109,7 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 			continue
 		}
 		if foldable[position] {
-			value, fold_error := machine.resolve(&evaluation, u32(position))
+			value, fold_error := engine.resolve(&evaluation, u32(position))
 			if fold_error != .None {
 				report_collapse_failure(report, fold_error)
 				delete(rebuilt_nodes)
@@ -121,7 +121,7 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 		}
 
 		rewritten := node
-		switch machine.reference_layouts[node.kind] {
+		switch engine.reference_layouts[node.kind] {
 		case .Leaf:
 		case .One:
 			rewritten.a = remap[node.a]
@@ -134,13 +134,13 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 			rewritten.c = remap[node.c]
 		case .One_Optional:
 			rewritten.a = remap[node.a]
-			if node.b != machine.NIL_INDEX {
+			if node.b != engine.NIL_INDEX {
 				rewritten.b = remap[node.b]
 			}
 		case .Two_Optional:
 			rewritten.a = remap[node.a]
 			rewritten.b = remap[node.b]
-			if node.c != machine.NIL_INDEX {
+			if node.c != engine.NIL_INDEX {
 				rewritten.c = remap[node.c]
 			}
 		case .Pool:
@@ -174,8 +174,8 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 // The child-node indices a node references, per its layout. Pair pools
 // interleave string indices, so those gather into a temp slice.
 @(private = "file")
-references_of :: proc(program: machine.Program, node: machine.Node) -> []u32 {
-	switch machine.reference_layouts[node.kind] {
+references_of :: proc(program: engine.Program, node: engine.Node) -> []u32 {
+	switch engine.reference_layouts[node.kind] {
 	case .Leaf:
 		return nil
 	case .One:
@@ -194,7 +194,7 @@ references_of :: proc(program: machine.Program, node: machine.Node) -> []u32 {
 		references[2] = node.c
 		return references
 	case .One_Optional:
-		count := node.b == machine.NIL_INDEX ? 1 : 2
+		count := node.b == engine.NIL_INDEX ? 1 : 2
 		references := make([]u32, count, context.temp_allocator)
 		references[0] = node.a
 		if count == 2 {
@@ -202,7 +202,7 @@ references_of :: proc(program: machine.Program, node: machine.Node) -> []u32 {
 		}
 		return references
 	case .Two_Optional:
-		count := node.c == machine.NIL_INDEX ? 2 : 3
+		count := node.c == engine.NIL_INDEX ? 2 : 3
 		references := make([]u32, count, context.temp_allocator)
 		references[0] = node.a
 		references[1] = node.b
@@ -225,25 +225,25 @@ references_of :: proc(program: machine.Program, node: machine.Node) -> []u32 {
 // Emits a value as literal nodes — children first, so the postorder
 // invariant holds by construction. Strings intern into the builder's
 // shared table; object entries land in sorted key order, matching
-// emit_map_field's determinism rule.
+// map_field's determinism rule.
 @(private = "file")
-emit_literal :: proc(nodes: ^[dynamic]machine.Node, children: ^[dynamic]u32, builder: ^Builder, value: machine.Value) -> u32 {
+emit_literal :: proc(nodes: ^[dynamic]engine.Node, children: ^[dynamic]u32, builder: ^Builder, value: engine.Value) -> u32 {
 	switch content in value {
 	case bool:
-		append(nodes, machine.Node{kind = .Boolean, a = content ? 1 : 0})
+		append(nodes, engine.Node{kind = .Boolean, a = content ? 1 : 0})
 	case f64:
-		append(nodes, machine.Node{kind = .Number, value = content})
+		append(nodes, engine.Node{kind = .Number, value = content})
 	case string:
-		append(nodes, machine.Node{kind = .String, a = intern(builder, content)})
-	case []machine.Value:
+		append(nodes, engine.Node{kind = .String, a = intern(builder, content)})
+	case []engine.Value:
 		gathered := make([dynamic]u32, 0, len(content), context.temp_allocator)
 		for element in content {
 			append(&gathered, emit_literal(nodes, children, builder, element))
 		}
 		offset := u32(len(children))
 		append(children, ..gathered[:])
-		append(nodes, machine.Node{kind = .Array, a = offset, b = u32(len(content))})
-	case map[string]machine.Value:
+		append(nodes, engine.Node{kind = .Array, a = offset, b = u32(len(content))})
+	case map[string]engine.Value:
 		names := make([dynamic]string, 0, len(content), context.temp_allocator)
 		for name in content {
 			append(&names, name)
@@ -256,9 +256,9 @@ emit_literal :: proc(nodes: ^[dynamic]machine.Node, children: ^[dynamic]u32, bui
 		}
 		offset := u32(len(children))
 		append(children, ..pairs[:])
-		append(nodes, machine.Node{kind = .Object, a = offset, b = u32(len(names))})
+		append(nodes, engine.Node{kind = .Object, a = offset, b = u32(len(names))})
 	case:
-		append(nodes, machine.Node{kind = .Null})
+		append(nodes, engine.Node{kind = .Null})
 	}
 	return u32(len(nodes) - 1)
 }

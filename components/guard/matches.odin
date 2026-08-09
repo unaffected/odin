@@ -10,14 +10,14 @@ package guard
 import "core:encoding/json"
 import "core:text/regex"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
 // One set of flags everywhere: what validates is exactly what runs.
 // No_Capture because only the yes/no answer is ever used.
 PATTERN_FLAGS :: regex.Flags{.Unicode, .No_Capture}
 
-specification_guard_matches := blueprint.Specification {
+schema_guard_matches := schema.Schema {
 	id          = .Matches,
 	name        = "matches",
 	description = "Whether the regular expression matches the string.",
@@ -35,27 +35,27 @@ specification_guard_matches := blueprint.Specification {
 	layout      = .One,
 }
 
-validate_guard_matches :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	checked := blueprint.validate_fields(report, object, path, specification_guard_matches)
+validate_guard_matches :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	checked := schema.validate_fields(report, object, path, schema_guard_matches)
 	if checked[1].present && !checked[1].produced.poisoned {
-		pattern := blueprint.string_of(object, "pattern")
+		pattern := schema.string_of(object, "pattern")
 		expression, compile_error := regex.create(pattern, PATTERN_FLAGS, context.temp_allocator, context.temp_allocator)
 		if compile_error != nil {
-			blueprint.report_invalid_pattern(report, path, specification_guard_matches.name, "pattern", pattern)
-			return blueprint.POISONED
+			schema.report_invalid_pattern(report, path, schema_guard_matches.name, "pattern", pattern)
+			return schema.POISONED
 		}
 		regex.destroy(expression, context.temp_allocator)
 	}
 	return {type = {kind = .Boolean}}
 }
 
-compile_guard_matches :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	pattern := blueprint.string_of(object, "pattern")
-	return blueprint.push(builder, {kind = specification_guard_matches.id, a = value, b = blueprint.intern(builder, pattern)})
+compile_guard_matches :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	pattern := schema.string_of(object, "pattern")
+	return schema.push(builder, {kind = schema_guard_matches.id, a = value, b = schema.intern(builder, pattern)})
 }
 
-typecheck_guard_matches :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_guard_matches :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if node.a >= index {
 		return .Invalid_Child
 	}
@@ -74,20 +74,20 @@ typecheck_guard_matches :: proc(program: machine.Program, node: machine.Node, in
 	return .None
 }
 
-resolve_guard_matches :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	value := machine.resolve_string_operand(running_machine, node.a) or_return
-	if node.b >= u32(len(running_machine.program.strings)) {
+resolve_guard_matches :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	value := engine.resolve_string_operand(running_engine, node.a) or_return
+	if node.b >= u32(len(running_engine.program.strings)) {
 		return nil, .Invalid_Node
 	}
 	expression, compile_error := regex.create(
-		running_machine.program.strings[node.b],
+		running_engine.program.strings[node.b],
 		PATTERN_FLAGS,
 		context.temp_allocator,
 		context.temp_allocator,
 	)
 	if compile_error != nil {
 		// Typecheck compiled this same pattern at load time, so this is a
-		// corrupted machine state, not a user mistake.
+		// corrupted engine state, not a user mistake.
 		return nil, .Invalid_Node
 	}
 	defer regex.destroy(expression, context.temp_allocator)
@@ -95,6 +95,6 @@ resolve_guard_matches :: proc(running_machine: ^machine.Machine, node: machine.N
 	return matched, .None
 }
 
-verify_guard_matches :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_guard_matches :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

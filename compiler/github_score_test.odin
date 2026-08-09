@@ -3,13 +3,13 @@ package compiler
 // The end-to-end workflow the context/http/codec/collection work exists
 // for: seed scores and a username, build the request URL with replace,
 // fetch events, parse the body, and reduce event types into one score.
-// The blueprint under test is the shipped example, embedded at compile
+// The schema under test is the shipped example, embedded at compile
 // time so the test and the example can never drift.
 
 import "core:strings"
 import "core:testing"
 
-import "../machine"
+import "../engine"
 
 @(private = "file")
 GITHUB_SCORE_BLUEPRINT := #load("../examples/github-score.json", string)
@@ -58,21 +58,21 @@ github_event_score_workflow_end_to_end :: proc(test: ^testing.T) {
 	if !ok {
 		return
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
-	binary := machine.encode(program)
+	binary := engine.encode(program)
 	defer delete(binary)
-	loaded, load_error := machine.load(binary)
-	testing.expect_value(test, load_error, machine.Load_Error.None)
-	defer machine.destroy(&loaded)
+	loaded, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.None)
+	defer engine.destroy(&loaded)
 
 	server: Fixture_Server
-	host := machine.Host {
+	host := engine.Host {
 		user    = &server,
 		request = serve_fixture_events,
 	}
-	value, run_error := machine.run(&loaded, host)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	value, run_error := engine.run(&loaded, host)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 9)
 	testing.expect_value(test, server.requested_url, "https://api.github.com/users/cklmercer/events")
 }

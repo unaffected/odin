@@ -9,10 +9,10 @@ package http
 import "core:encoding/json"
 import "core:strings"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_http_header_set := blueprint.Specification {
+schema_http_header_set := schema.Schema {
 	id          = .Header_Set,
 	name        = "header_set",
 	description = "Outputs a copy of a request or response with a header set.",
@@ -31,19 +31,19 @@ specification_http_header_set := blueprint.Specification {
 	layout      = .Three,
 }
 
-validate_http_header_set :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_http_header_set)
+validate_http_header_set :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_http_header_set)
 	return {type = {kind = .Any}}
 }
 
-compile_http_header_set :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	message := blueprint.emit_field(builder, object, "message")
-	name := blueprint.emit_field(builder, object, "name")
-	value := blueprint.emit_field(builder, object, "value")
-	return blueprint.push(builder, {kind = specification_http_header_set.id, a = message, b = name, c = value})
+compile_http_header_set :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	message := schema.field(builder, object, "message")
+	name := schema.field(builder, object, "name")
+	value := schema.field(builder, object, "value")
+	return schema.push(builder, {kind = schema_http_header_set.id, a = message, b = name, c = value})
 }
 
-typecheck_http_header_set :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_http_header_set :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if node.a >= index || node.b >= index || node.c >= index {
 		return .Invalid_Child
 	}
@@ -57,22 +57,22 @@ typecheck_http_header_set :: proc(program: machine.Program, node: machine.Node, 
 	return .None
 }
 
-resolve_http_header_set :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	subject := machine.resolve(running_machine, node.a) or_return
-	message, message_is_object := subject.(map[string]machine.Value)
+resolve_http_header_set :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	subject := engine.resolve(running_engine, node.a) or_return
+	message, message_is_object := subject.(map[string]engine.Value)
 	if !message_is_object {
 		return nil, .Type_Mismatch
 	}
-	name := machine.resolve_string_operand(running_machine, node.b) or_return
-	value := machine.resolve_string_operand(running_machine, node.c) or_return
+	name := engine.resolve_string_operand(running_engine, node.b) or_return
+	value := engine.resolve_string_operand(running_engine, node.c) or_return
 
-	updated := make(map[string]machine.Value, allocator = context.temp_allocator)
+	updated := make(map[string]engine.Value, allocator = context.temp_allocator)
 	for property, property_value in message {
 		updated[property] = property_value
 	}
-	headers := make(map[string]machine.Value, allocator = context.temp_allocator)
+	headers := make(map[string]engine.Value, allocator = context.temp_allocator)
 	if headers_value, headers_present := message["headers"]; headers_present && headers_value != nil {
-		existing, headers_are_object := headers_value.(map[string]machine.Value)
+		existing, headers_are_object := headers_value.(map[string]engine.Value)
 		if !headers_are_object {
 			return nil, .Type_Mismatch
 		}
@@ -88,6 +88,6 @@ resolve_http_header_set :: proc(running_machine: ^machine.Machine, node: machine
 	return updated, .None
 }
 
-verify_http_header_set :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Object)
+verify_http_header_set :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Object)
 }

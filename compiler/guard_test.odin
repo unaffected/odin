@@ -3,15 +3,15 @@ package compiler
 // The validation suite: the guard domain (predicates), collection/length
 // (the measuring component the size rules compose from), and flow/guard
 // (enforcement). Every test runs the full production pipeline: compile
-// blueprint -> encode -> load binary -> run.
+// schema -> encode -> load binary -> run.
 
 import "core:fmt"
 import "core:strings"
 import "core:testing"
 
-import "../machine"
+import "../engine"
 
-// Full pipeline against a bare host, keeping the machine so tests can read
+// Full pipeline against a bare host, keeping the engine so tests can read
 // failed_guard_message. Returned values are deep-cloned into the temp
 // allocator so the caller never dangles.
 @(private = "file")
@@ -19,44 +19,44 @@ guard_pipeline :: proc(
 	test: ^testing.T,
 	source: string,
 	location := #caller_location,
-) -> (value: machine.Value, run_error: machine.Run_Error, failed_guard_message: string) {
+) -> (value: engine.Value, run_error: engine.Run_Error, failed_guard_message: string) {
 	program, report, ok := compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
 	destroy_report(&report)
 	if !ok {
 		return nil, .None, ""
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
-	binary := machine.encode(program)
+	binary := engine.encode(program)
 	defer delete(binary)
 
-	loaded, load_error := machine.load(binary)
-	testing.expect_value(test, load_error, machine.Load_Error.None, loc = location)
+	loaded, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.None, loc = location)
 	if load_error != .None {
 		return nil, .None, ""
 	}
-	defer machine.destroy(&loaded)
+	defer engine.destroy(&loaded)
 
-	run_context := machine.make_context()
-	defer machine.destroy_context(&run_context)
-	running_machine := machine.Machine {
+	run_context := engine.make_context()
+	defer engine.destroy_context(&run_context)
+	running_engine := engine.Engine {
 		program     = &loaded,
-		host        = machine.default_host(),
+		host        = engine.default_host(),
 		run_context = &run_context,
 	}
-	defer delete(running_machine.frames)
-	value, run_error = machine.run(&running_machine)
-	value = machine.clone_value(value, context.temp_allocator)
-	failed_guard_message = strings.clone(running_machine.failed_guard_message, context.temp_allocator)
+	defer delete(running_engine.frames)
+	value, run_error = engine.run(&running_engine)
+	value = engine.clone_value(value, context.temp_allocator)
+	failed_guard_message = strings.clone(running_engine.failed_guard_message, context.temp_allocator)
 	return
 }
 
 @(private = "file")
-expect_guard_result :: proc(test: ^testing.T, source: string, expected: machine.Value, location := #caller_location) {
+expect_guard_result :: proc(test: ^testing.T, source: string, expected: engine.Value, location := #caller_location) {
 	value, run_error, _ := guard_pipeline(test, source, location)
-	testing.expect_value(test, run_error, machine.Run_Error.None, loc = location)
-	testing.expectf(test, machine.equal_values(value, expected), "expected %v, got %v", expected, value, loc = location)
+	testing.expect_value(test, run_error, engine.Run_Error.None, loc = location)
+	testing.expectf(test, engine.equal_values(value, expected), "expected %v, got %v", expected, value, loc = location)
 }
 
 @(private = "file")
@@ -65,7 +65,7 @@ expect_guard_problem :: proc(test: ^testing.T, source: string, path: string, fra
 	testing.expect(test, !ok, "expected compile to fail", loc = location)
 	if ok {
 		destroy_report(&report)
-		machine.destroy(&program)
+		engine.destroy(&program)
 		return
 	}
 	defer destroy_report(&report)
@@ -187,7 +187,7 @@ divisible_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 		`{"type": "divisible", "value": `+NUMBER_FIVE+`, "divisor": {"type": "context_get",
 			"key": {"type": "string", "value": "missing"},
 			"fallback": {"type": "number", "value": 0}}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.Division_By_Zero)
+	testing.expect_value(test, run_error, engine.Run_Error.Division_By_Zero)
 }
 
 // --- string guards ---
@@ -290,7 +290,7 @@ a_failing_guard_stops_the_run_and_surfaces_its_message :: proc(test: ^testing.T)
 			{"type": "string", "value": "unreachable"}
 		]
 	}`)
-	testing.expect_value(test, run_error, machine.Run_Error.Guard_Failed)
+	testing.expect_value(test, run_error, engine.Run_Error.Guard_Failed)
 	testing.expect_value(test, failed_guard_message, "the value must be positive")
 	testing.expect(test, value == nil, "a failed run must not produce a value")
 }

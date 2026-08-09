@@ -5,10 +5,10 @@ package guard
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_guard_between := blueprint.Specification {
+schema_guard_between := schema.Schema {
 	id          = .Between,
 	name        = "between",
 	description = "Whether the value lies strictly between the bounds.",
@@ -27,31 +27,31 @@ specification_guard_between := blueprint.Specification {
 	layout      = .Three,
 }
 
-validate_guard_between :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_guard_between)
+validate_guard_between :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_guard_between)
 	return {type = {kind = .Boolean}}
 }
 
-compile_guard_between :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	minimum := blueprint.emit_field(builder, object, "minimum")
-	maximum := blueprint.emit_field(builder, object, "maximum")
-	return blueprint.push(builder, {kind = specification_guard_between.id, a = value, b = minimum, c = maximum})
+compile_guard_between :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	minimum := schema.field(builder, object, "minimum")
+	maximum := schema.field(builder, object, "maximum")
+	return schema.push(builder, {kind = schema_guard_between.id, a = value, b = minimum, c = maximum})
 }
 
-typecheck_guard_between :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_number_operand_trio(node, index, types) or_return
+typecheck_guard_between :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_number_operand_trio(node, index, types) or_return
 	types[index] = {kind = .Boolean}
 	return .None
 }
 
-resolve_guard_between :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	value := machine.resolve_number_operand(running_machine, node.a) or_return
-	minimum := machine.resolve_number_operand(running_machine, node.b) or_return
-	maximum := machine.resolve_number_operand(running_machine, node.c) or_return
+resolve_guard_between :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	value := engine.resolve_number_operand(running_engine, node.a) or_return
+	minimum := engine.resolve_number_operand(running_engine, node.b) or_return
+	maximum := engine.resolve_number_operand(running_engine, node.c) or_return
 	return minimum < value && value < maximum, .None
 }
 
-verify_guard_between :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_guard_between :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

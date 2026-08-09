@@ -6,10 +6,10 @@ package guard
 import "core:encoding/json"
 import "core:strings"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_guard_starts_with := blueprint.Specification {
+schema_guard_starts_with := schema.Schema {
 	id          = .Starts_With,
 	name        = "starts_with",
 	description = "Whether the string starts with the prefix.",
@@ -27,29 +27,29 @@ specification_guard_starts_with := blueprint.Specification {
 	layout      = .Two,
 }
 
-validate_guard_starts_with :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_guard_starts_with)
+validate_guard_starts_with :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_guard_starts_with)
 	return {type = {kind = .Boolean}}
 }
 
-compile_guard_starts_with :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	prefix := blueprint.emit_field(builder, object, "prefix")
-	return blueprint.push(builder, {kind = specification_guard_starts_with.id, a = value, b = prefix})
+compile_guard_starts_with :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	prefix := schema.field(builder, object, "prefix")
+	return schema.push(builder, {kind = schema_guard_starts_with.id, a = value, b = prefix})
 }
 
-typecheck_guard_starts_with :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_string_operands(node, index, types) or_return
+typecheck_guard_starts_with :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_string_operands(node, index, types) or_return
 	types[index] = {kind = .Boolean}
 	return .None
 }
 
-resolve_guard_starts_with :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	value := machine.resolve_string_operand(running_machine, node.a) or_return
-	prefix := machine.resolve_string_operand(running_machine, node.b) or_return
+resolve_guard_starts_with :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	value := engine.resolve_string_operand(running_engine, node.a) or_return
+	prefix := engine.resolve_string_operand(running_engine, node.b) or_return
 	return strings.has_prefix(value, prefix), .None
 }
 
-verify_guard_starts_with :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_guard_starts_with :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

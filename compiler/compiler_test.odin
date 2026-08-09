@@ -3,13 +3,13 @@ package compiler
 
 // Ports of the PHP prototype's engine + serializer test suites, plus
 // validation tests the prototype never had. Every workflow test runs the full
-// production pipeline: compile blueprint -> encode -> load binary -> run.
+// production pipeline: compile schema -> encode -> load binary -> run.
 
 import "core:fmt"
 import "core:strings"
 import "core:testing"
 
-import "../machine"
+import "../engine"
 
 // --- test host: records log effects instead of performing them ---
 
@@ -19,7 +19,7 @@ Recorder :: struct {
 }
 
 @(private = "file")
-record_log :: proc(user: rawptr, level: machine.Log_Level, message: string) -> bool {
+record_log :: proc(user: rawptr, level: engine.Log_Level, message: string) -> bool {
 	recorder := (^Recorder)(user)
 	append(&recorder.entries, fmt.aprintf("%v:%s", level, message))
 	return true
@@ -58,36 +58,36 @@ pipeline :: proc(
 	source: string,
 	recorder: ^Recorder,
 	location := #caller_location,
-) -> (value: machine.Value, run_error: machine.Run_Error) {
+) -> (value: engine.Value, run_error: engine.Run_Error) {
 	program, report, ok := compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
 	destroy_report(&report)
 	if !ok {
 		return nil, .None
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
-	binary := machine.encode(program)
+	binary := engine.encode(program)
 	defer delete(binary)
 
-	loaded, load_error := machine.load(binary)
-	testing.expect_value(test, load_error, machine.Load_Error.None, loc = location)
+	loaded, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.None, loc = location)
 	if load_error != .None {
 		return nil, .None
 	}
-	defer machine.destroy(&loaded)
+	defer engine.destroy(&loaded)
 
-	host := machine.Host {
+	host := engine.Host {
 		user   = recorder,
 		log    = record_log,
 		random = midpoint_random,
 	}
-	value, run_error = machine.run(&loaded, host)
-	value = machine.clone_value(value, context.temp_allocator)
+	value, run_error = engine.run(&loaded, host)
+	value = engine.clone_value(value, context.temp_allocator)
 	return
 }
 
-// The blueprint must be rejected with exactly one problem — the report never
+// The schema must be rejected with exactly one problem — the report never
 // lets a single authoring mistake cascade into several sentences.
 @(private = "file")
 expect_single_problem :: proc(test: ^testing.T, source: string, path: string, fragment: string, location := #caller_location) {
@@ -95,7 +95,7 @@ expect_single_problem :: proc(test: ^testing.T, source: string, path: string, fr
 	testing.expect(test, !ok, "expected compile to fail", loc = location)
 	if ok {
 		destroy_report(&report)
-		machine.destroy(&program)
+		engine.destroy(&program)
 		return
 	}
 	defer destroy_report(&report)
@@ -130,7 +130,7 @@ runs_a_sequence_gated_by_a_compound_condition :: proc(test: ^testing.T) {
 		]}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:setup", "Info:process", "Info:teardown"})
 }
 
@@ -149,7 +149,7 @@ takes_the_fail_branch_when_any_condition_fails_in_all :: proc(test: ^testing.T) 
 		"on_fail": {"type": "log", "message": "failed"}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:failed"})
 }
 
@@ -170,7 +170,7 @@ nests_conditionals_inside_a_sequence :: proc(test: ^testing.T) {
 		]
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:A", "Info:C", "Info:D"})
 }
 
@@ -194,7 +194,7 @@ nests_conditionals_inside_conditionals :: proc(test: ^testing.T) {
 		"on_fail": {"type": "log", "message": "fallback"}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:outer", "Info:inner"})
 }
 
@@ -213,7 +213,7 @@ some_gates_execution_when_at_least_one_condition_matches :: proc(test: ^testing.
 		"on_pass": {"type": "log", "message": "executed"}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:executed"})
 }
 
@@ -232,7 +232,7 @@ none_gates_execution_when_no_condition_matches :: proc(test: ^testing.T) {
 		"on_fail": {"type": "log", "message": "danger"}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:safe"})
 }
 
@@ -269,7 +269,7 @@ multi_branch_workflow_with_computed_expressions :: proc(test: ^testing.T) {
 		]
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:medium", "Info:small"})
 }
 
@@ -303,7 +303,7 @@ handles_a_deeply_nested_tree :: proc(test: ^testing.T) {
 		]
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Info:1", "Info:2", "Info:3", "Info:4"})
 }
 
@@ -314,19 +314,19 @@ log_supports_levels :: proc(test: ^testing.T) {
 
 	_, run_error := pipeline(test, `{"type": "log", "message": "hello", "level": "error"}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	expect_logs(test, recorder, {"Error:hello"})
 }
 
 // --- values round-tripped through the binary (ported from serializer.php) ---
 
 @(private = "file")
-expect_value_result :: proc(test: ^testing.T, source: string, expected: machine.Value, location := #caller_location) {
+expect_value_result :: proc(test: ^testing.T, source: string, expected: engine.Value, location := #caller_location) {
 	recorder: Recorder
 	defer destroy_recorder(&recorder)
 	value, run_error := pipeline(test, source, &recorder, location)
-	testing.expect_value(test, run_error, machine.Run_Error.None, loc = location)
-	testing.expectf(test, machine.equal_values(value, expected), "expected %v, got %v", expected, value, loc = location)
+	testing.expect_value(test, run_error, engine.Run_Error.None, loc = location)
+	testing.expectf(test, engine.equal_values(value, expected), "expected %v, got %v", expected, value, loc = location)
 }
 
 @(test)
@@ -367,8 +367,8 @@ sequence_produces_the_value_of_its_last_step :: proc(test: ^testing.T) {
 		"right": {"type": "number", "value": 6}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
-	testing.expectf(test, machine.equal_values(value, 10.0), "expected 10, got %v", value)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
+	testing.expectf(test, engine.equal_values(value, 10.0), "expected 10, got %v", value)
 	expect_logs(test, recorder, {"Info:computing"})
 }
 
@@ -383,8 +383,8 @@ array_of_literals_round_trips :: proc(test: ^testing.T) {
 			{"type": "boolean", "value": true},
 			{"type": "null"}
 		]}`,
-		[]machine.Value{42.0, "hello", true, nil})
-	expect_value_result(test, `{"type": "array", "items": []}`, []machine.Value{})
+		[]engine.Value{42.0, "hello", true, nil})
+	expect_value_result(test, `{"type": "array", "items": []}`, []engine.Value{})
 }
 
 @(test)
@@ -394,12 +394,12 @@ array_items_are_components_resolved_in_order :: proc(test: ^testing.T) {
 			{"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 3}},
 			{"type": "greater", "left": {"type": "number", "value": 10}, "right": {"type": "number", "value": 3}}
 		]}`,
-		[]machine.Value{5.0, true})
+		[]engine.Value{5.0, true})
 }
 
 @(test)
 object_of_literals_round_trips :: proc(test: ^testing.T) {
-	expected := map[string]machine.Value {
+	expected := map[string]engine.Value {
 		"name"   = "ruthless",
 		"count"  = 3.0,
 		"active" = true,
@@ -418,7 +418,7 @@ object_of_literals_round_trips :: proc(test: ^testing.T) {
 
 @(test)
 composites_nest :: proc(test: ^testing.T) {
-	inner := map[string]machine.Value {
+	inner := map[string]engine.Value {
 		"threshold" = 5.0,
 	}
 	defer delete(inner)
@@ -427,7 +427,7 @@ composites_nest :: proc(test: ^testing.T) {
 			{"type": "array", "items": [{"type": "number", "value": 1}]},
 			{"type": "object", "entries": {"threshold": {"type": "number", "value": 5}}}
 		]}`,
-		[]machine.Value{[]machine.Value{1.0}, inner})
+		[]engine.Value{[]engine.Value{1.0}, inner})
 }
 
 @(test)
@@ -477,8 +477,8 @@ random_draws_from_a_computed_range :: proc(test: ^testing.T) {
 		"max": {"type": "sum", "left": {"type": "number", "value": 2}, "right": {"type": "number", "value": 4}}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.None)
-	testing.expectf(test, machine.equal_values(value, 3.5), "expected 3.5, got %v", value)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
+	testing.expectf(test, engine.equal_values(value, 3.5), "expected 3.5, got %v", value)
 }
 
 @(test)
@@ -503,10 +503,10 @@ division_by_zero_is_an_error_not_a_crash :: proc(test: ^testing.T) {
 			"fallback": {"type": "number", "value": 0}}
 	}`, &recorder)
 
-	testing.expect_value(test, run_error, machine.Run_Error.Division_By_Zero)
+	testing.expect_value(test, run_error, engine.Run_Error.Division_By_Zero)
 }
 
-// --- blueprint validation ---
+// --- schema validation ---
 
 @(test)
 rejects_unknown_component_type :: proc(test: ^testing.T) {
@@ -584,7 +584,7 @@ collects_every_problem_in_one_pass :: proc(test: ^testing.T) {
 	testing.expect(test, !ok, "expected compile to fail")
 	if ok {
 		destroy_report(&report)
-		machine.destroy(&program)
+		engine.destroy(&program)
 		return
 	}
 	defer destroy_report(&report)

@@ -4,10 +4,10 @@ package literal
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_literal_noop := blueprint.Specification {
+schema_literal_noop := schema.Schema {
 	id          = .Noop,
 	name        = "noop",
 	description = "Does nothing and outputs null.",
@@ -21,24 +21,24 @@ specification_literal_noop := blueprint.Specification {
 	layout      = .Leaf,
 }
 
-validate_literal_noop :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_literal_noop)
+validate_literal_noop :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_literal_noop)
 	return {type = {kind = .Null}}
 }
 
-compile_literal_noop :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	return blueprint.push(builder, {kind = specification_literal_noop.id})
+compile_literal_noop :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	return schema.push(builder, {kind = schema_literal_noop.id})
 }
 
-typecheck_literal_noop :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_literal_noop :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	types[index] = {kind = .Null}
 	return .None
 }
 
-resolve_literal_noop :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
+resolve_literal_noop :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	return nil, .None
 }
 
-verify_literal_noop :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Null)
+verify_literal_noop :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Null)
 }

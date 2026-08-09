@@ -5,10 +5,10 @@ package literal
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_literal_string := blueprint.Specification {
+schema_literal_string := schema.Schema {
 	id          = .String,
 	name        = "string",
 	description = "A literal string value.",
@@ -23,17 +23,17 @@ specification_literal_string := blueprint.Specification {
 	layout      = .Leaf,
 }
 
-validate_literal_string :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_literal_string)
+validate_literal_string :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_literal_string)
 	return {type = {kind = .String}}
 }
 
-compile_literal_string :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.string_of(object, "value")
-	return blueprint.push(builder, {kind = specification_literal_string.id, a = blueprint.intern(builder, value)})
+compile_literal_string :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.string_of(object, "value")
+	return schema.push(builder, {kind = schema_literal_string.id, a = schema.intern(builder, value)})
 }
 
-typecheck_literal_string :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_literal_string :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if node.a >= u32(len(program.strings)) {
 		return .Invalid_String
 	}
@@ -41,13 +41,13 @@ typecheck_literal_string :: proc(program: machine.Program, node: machine.Node, i
 	return .None
 }
 
-resolve_literal_string :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	if node.a >= u32(len(running_machine.program.strings)) {
+resolve_literal_string :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	if node.a >= u32(len(running_engine.program.strings)) {
 		return nil, .Invalid_Node
 	}
-	return running_machine.program.strings[node.a], .None
+	return running_engine.program.strings[node.a], .None
 }
 
-verify_literal_string :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .String)
+verify_literal_string :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .String)
 }

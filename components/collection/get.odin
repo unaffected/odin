@@ -13,10 +13,10 @@ import "core:encoding/json"
 import "core:strconv"
 import "core:strings"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_collection_get := blueprint.Specification {
+schema_collection_get := schema.Schema {
 	id          = .Get,
 	name        = "get",
 	description = "Reads the value at a path inside an object or array.",
@@ -35,19 +35,19 @@ specification_collection_get := blueprint.Specification {
 	layout      = .Two_Optional,
 }
 
-validate_collection_get :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_collection_get)
+validate_collection_get :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_collection_get)
 	return {type = {kind = .Any}}
 }
 
-compile_collection_get :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	segments := blueprint.emit_field(builder, object, "path")
-	fallback := blueprint.emit_optional_field(builder, object, "fallback")
-	return blueprint.push(builder, {kind = specification_collection_get.id, a = value, b = segments, c = fallback})
+compile_collection_get :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	segments := schema.field(builder, object, "path")
+	fallback := schema.optional_field(builder, object, "fallback")
+	return schema.push(builder, {kind = schema_collection_get.id, a = value, b = segments, c = fallback})
 }
 
-typecheck_collection_get :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_collection_get :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
@@ -55,29 +55,29 @@ typecheck_collection_get :: proc(program: machine.Program, node: machine.Node, i
 	if path_kind != .String && path_kind != .Array && path_kind != .Any {
 		return .Type_Error
 	}
-	if node.c != machine.NIL_INDEX && node.c >= index {
+	if node.c != engine.NIL_INDEX && node.c >= index {
 		return .Invalid_Child
 	}
 	types[index] = {kind = .Any}
 	return .None
 }
 
-resolve_collection_get :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	subject := machine.resolve(running_machine, node.a) or_return
-	path_value := machine.resolve(running_machine, node.b) or_return
+resolve_collection_get :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	subject := engine.resolve(running_engine, node.a) or_return
+	path_value := engine.resolve(running_engine, node.b) or_return
 
-	segments: []machine.Value
+	segments: []engine.Value
 	switch source in path_value {
 	case string:
 		parts := strings.split(source, ".", context.temp_allocator)
-		listed := make([]machine.Value, len(parts), context.temp_allocator)
+		listed := make([]engine.Value, len(parts), context.temp_allocator)
 		for part, position in parts {
 			listed[position] = part
 		}
 		segments = listed
-	case []machine.Value:
+	case []engine.Value:
 		segments = source
-	case bool, f64, map[string]machine.Value:
+	case bool, f64, map[string]engine.Value:
 		return nil, .Type_Mismatch
 	case:
 		return nil, .Type_Mismatch
@@ -87,10 +87,10 @@ resolve_collection_get :: proc(running_machine: ^machine.Machine, node: machine.
 	for segment in segments {
 		stepped, found := step_into(current, segment)
 		if !found {
-			if node.c == machine.NIL_INDEX {
+			if node.c == engine.NIL_INDEX {
 				return nil, .None
 			}
-			return machine.resolve(running_machine, node.c)
+			return engine.resolve(running_engine, node.c)
 		}
 		current = stepped
 	}
@@ -98,16 +98,16 @@ resolve_collection_get :: proc(running_machine: ^machine.Machine, node: machine.
 }
 
 @(private)
-step_into :: proc(current: machine.Value, segment: machine.Value) -> (stepped: machine.Value, found: bool) {
+step_into :: proc(current: engine.Value, segment: engine.Value) -> (stepped: engine.Value, found: bool) {
 	switch place in current {
-	case map[string]machine.Value:
+	case map[string]engine.Value:
 		name, segment_is_text := segment.(string)
 		if !segment_is_text {
 			return nil, false
 		}
 		value, present := place[name]
 		return value, present
-	case []machine.Value:
+	case []engine.Value:
 		position, resolved := element_position(segment, len(place))
 		if !resolved {
 			return nil, false
@@ -120,7 +120,7 @@ step_into :: proc(current: machine.Value, segment: machine.Value) -> (stepped: m
 }
 
 @(private)
-element_position :: proc(segment: machine.Value, count: int) -> (position: int, resolved: bool) {
+element_position :: proc(segment: engine.Value, count: int) -> (position: int, resolved: bool) {
 	switch index in segment {
 	case f64:
 		position = int(index)
@@ -130,7 +130,7 @@ element_position :: proc(segment: machine.Value, count: int) -> (position: int, 
 			return 0, false
 		}
 		position = parsed
-	case bool, []machine.Value, map[string]machine.Value:
+	case bool, []engine.Value, map[string]engine.Value:
 		return 0, false
 	case:
 		return 0, false
@@ -138,6 +138,6 @@ element_position :: proc(segment: machine.Value, count: int) -> (position: int, 
 	return position, position >= 0 && position < count
 }
 
-verify_collection_get :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Any)
+verify_collection_get :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Any)
 }

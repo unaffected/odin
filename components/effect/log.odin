@@ -6,10 +6,10 @@ package effect
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_effect_log := blueprint.Specification {
+schema_effect_log := schema.Schema {
 	id          = .Log,
 	name        = "log",
 	description = "Asks the host to log a message; outputs null.",
@@ -27,14 +27,14 @@ specification_effect_log := blueprint.Specification {
 	layout      = .Leaf,
 }
 
-validate_effect_log :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_effect_log)
+validate_effect_log :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_effect_log)
 	return {type = {kind = .Null}}
 }
 
-compile_effect_log :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	message := blueprint.string_of(object, "message")
-	level := machine.Log_Level.Info
+compile_effect_log :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	message := schema.string_of(object, "message")
+	level := engine.Log_Level.Info
 	if value, present := object["level"]; present {
 		switch string(value.(json.String)) {
 		case "debug":
@@ -47,35 +47,35 @@ compile_effect_log :: proc(builder: ^blueprint.Builder, object: json.Object) -> 
 			level = .Error
 		}
 	}
-	return blueprint.push(builder, {kind = specification_effect_log.id, a = blueprint.intern(builder, message), b = u32(level)})
+	return schema.push(builder, {kind = schema_effect_log.id, a = schema.intern(builder, message), b = u32(level)})
 }
 
-typecheck_effect_log :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_effect_log :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if node.a >= u32(len(program.strings)) {
 		return .Invalid_String
 	}
-	if node.b > u32(max(machine.Log_Level)) {
+	if node.b > u32(max(engine.Log_Level)) {
 		return .Invalid_Level
 	}
 	types[index] = {kind = .Null}
 	return .None
 }
 
-resolve_effect_log :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
+resolve_effect_log :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	// Validate the inputs before asking the host for the effect.
-	if node.a >= u32(len(running_machine.program.strings)) || node.b > u32(max(machine.Log_Level)) {
+	if node.a >= u32(len(running_engine.program.strings)) || node.b > u32(max(engine.Log_Level)) {
 		return nil, .Invalid_Node
 	}
-	host := running_machine.host
+	host := running_engine.host
 	if host.log == nil {
 		return nil, .Effect_Failed
 	}
-	if !host.log(host.user, machine.Log_Level(node.b), running_machine.program.strings[node.a]) {
+	if !host.log(host.user, engine.Log_Level(node.b), running_engine.program.strings[node.a]) {
 		return nil, .Effect_Failed
 	}
 	return nil, .None
 }
 
-verify_effect_log :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Null)
+verify_effect_log :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Null)
 }

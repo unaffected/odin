@@ -6,7 +6,7 @@ package compiler
 import "core:strings"
 import "core:testing"
 
-import "../machine"
+import "../engine"
 
 @(private = "file")
 Recorded_Request :: struct {
@@ -48,29 +48,29 @@ record_request :: proc(
 run_with_host :: proc(
 	test: ^testing.T,
 	source: string,
-	host: machine.Host,
+	host: engine.Host,
 	location := #caller_location,
-) -> (value: machine.Value, run_error: machine.Run_Error) {
+) -> (value: engine.Value, run_error: engine.Run_Error) {
 	program, report, ok := compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
 	destroy_report(&report)
 	if !ok {
 		return nil, .None
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
-	binary := machine.encode(program)
+	binary := engine.encode(program)
 	defer delete(binary)
 
-	loaded, load_error := machine.load(binary)
-	testing.expect_value(test, load_error, machine.Load_Error.None, loc = location)
+	loaded, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.None, loc = location)
 	if load_error != .None {
 		return nil, .None
 	}
-	defer machine.destroy(&loaded)
+	defer engine.destroy(&loaded)
 
-	value, run_error = machine.run(&loaded, host)
-	value = machine.clone_value(value, context.temp_allocator)
+	value, run_error = engine.run(&loaded, host)
+	value = engine.clone_value(value, context.temp_allocator)
 	return
 }
 
@@ -84,14 +84,14 @@ REQUEST_OBJECT :: `{"type": "object", "entries": {
 @(test)
 request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
 	recording: Recorded_Request
-	host := machine.Host {
+	host := engine.Host {
 		user    = &recording,
 		request = record_request,
 	}
 	value, run_error := run_with_host(test, `{"type": "request_send", "request": ` + REQUEST_OBJECT + `}`, host)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 
-	response := value.(map[string]machine.Value)
+	response := value.(map[string]engine.Value)
 	testing.expect_value(test, response["status"].(f64), 200)
 	testing.expect_value(test, response["body"].(string), `[{"type": "PushEvent"}]`)
 	testing.expect_value(test, recording.method, "GET")
@@ -101,14 +101,14 @@ request_send_calls_the_host_and_shapes_the_response :: proc(test: ^testing.T) {
 
 @(test)
 request_send_without_a_capable_host_fails_cleanly :: proc(test: ^testing.T) {
-	_, run_error := run_with_host(test, `{"type": "request_send", "request": ` + REQUEST_OBJECT + `}`, machine.Host{})
-	testing.expect_value(test, run_error, machine.Run_Error.Effect_Failed)
+	_, run_error := run_with_host(test, `{"type": "request_send", "request": ` + REQUEST_OBJECT + `}`, engine.Host{})
+	testing.expect_value(test, run_error, engine.Run_Error.Effect_Failed)
 }
 
 @(test)
 header_get_matches_case_insensitively :: proc(test: ^testing.T) {
 	recording: Recorded_Request
-	host := machine.Host {
+	host := engine.Host {
 		user    = &recording,
 		request = record_request,
 	}
@@ -116,7 +116,7 @@ header_get_matches_case_insensitively :: proc(test: ^testing.T) {
 		"type": "header_get",
 		"message": {"type": "request_send", "request": ` + REQUEST_OBJECT + `},
 		"name": {"type": "string", "value": "content-type"}}`, host)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "application/json")
 }
 
@@ -128,8 +128,8 @@ header_set_normalizes_and_replaces :: proc(test: ^testing.T) {
 			"message": ` + REQUEST_OBJECT + `,
 			"name": {"type": "string", "value": "Accept"},
 			"value": {"type": "string", "value": "text/html"}},
-		"name": {"type": "string", "value": "ACCEPT"}}`, machine.Host{})
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+		"name": {"type": "string", "value": "ACCEPT"}}`, engine.Host{})
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "text/html")
 }
 
@@ -149,19 +149,19 @@ request_get_compiles_to_request_send_over_an_object :: proc(test: ^testing.T) {
 	if !ok {
 		return
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
 	root := program.nodes[program.root]
-	testing.expect_value(test, root.kind, machine.Kind.Request_Send)
+	testing.expect_value(test, root.kind, engine.Kind.Request_Send)
 	request := program.nodes[root.a]
-	testing.expect_value(test, request.kind, machine.Kind.Object)
+	testing.expect_value(test, request.kind, engine.Kind.Object)
 	testing.expect_value(test, request.b, u32(4))
 }
 
 @(test)
 request_post_sends_method_and_body :: proc(test: ^testing.T) {
 	recording: Recorded_Request
-	host := machine.Host {
+	host := engine.Host {
 		user    = &recording,
 		request = record_request,
 	}
@@ -169,7 +169,7 @@ request_post_sends_method_and_body :: proc(test: ^testing.T) {
 		"type": "request_post",
 		"url": {"type": "string", "value": "https://example.test/items"},
 		"body": {"type": "json_print", "value": {"type": "object", "entries": {"name": {"type": "string", "value": "odin"}}}}}`, host)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, recording.method, "POST")
 	testing.expect_value(test, recording.body, `{"name":"odin"}`)
 }
@@ -181,8 +181,8 @@ request_create_builds_without_sending :: proc(test: ^testing.T) {
 		"value": {"type": "request_create",
 			"method": "PUT",
 			"url": {"type": "string", "value": "https://example.test/items/1"}},
-		"path": {"type": "string", "value": "method"}}`, machine.Host{})
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+		"path": {"type": "string", "value": "method"}}`, engine.Host{})
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "PUT")
 }
 

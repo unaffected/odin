@@ -1,4 +1,4 @@
-package machine
+package engine
 
 // The binary program format (.rp): encode writes it, load reads and
 // typechecks it. Layout, all integers little-endian:

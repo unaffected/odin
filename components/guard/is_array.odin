@@ -4,10 +4,10 @@ package guard
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_guard_is_array := blueprint.Specification {
+schema_guard_is_array := schema.Schema {
 	id          = .Is_Array,
 	name        = "is_array",
 	description = "Whether the value is an array.",
@@ -22,28 +22,28 @@ specification_guard_is_array := blueprint.Specification {
 	layout      = .One,
 }
 
-validate_guard_is_array :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_guard_is_array)
+validate_guard_is_array :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_guard_is_array)
 	return {type = {kind = .Boolean}}
 }
 
-compile_guard_is_array :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	return blueprint.push(builder, {kind = specification_guard_is_array.id, a = value})
+compile_guard_is_array :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	return schema.push(builder, {kind = schema_guard_is_array.id, a = value})
 }
 
-typecheck_guard_is_array :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_any_operand(node, index) or_return
+typecheck_guard_is_array :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_any_operand(node, index) or_return
 	types[index] = {kind = .Boolean}
 	return .None
 }
 
-resolve_guard_is_array :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	value := machine.resolve(running_machine, node.a) or_return
-	_, is_array_value := value.([]machine.Value)
+resolve_guard_is_array :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	value := engine.resolve(running_engine, node.a) or_return
+	_, is_array_value := value.([]engine.Value)
 	return is_array_value, .None
 }
 
-verify_guard_is_array :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_guard_is_array :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

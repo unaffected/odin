@@ -5,10 +5,10 @@ package logic
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_logic_none := blueprint.Specification {
+schema_logic_none := schema.Schema {
 	id          = .None,
 	name        = "none",
 	description = "Whether no condition is true; stops at the first true one.",
@@ -23,26 +23,26 @@ specification_logic_none := blueprint.Specification {
 	layout      = .Pool,
 }
 
-validate_logic_none :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_logic_none)
+validate_logic_none :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_logic_none)
 	return {type = {kind = .Boolean}}
 }
 
-compile_logic_none :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	offset, count := blueprint.emit_list_field(builder, object, "conditions")
-	return blueprint.push(builder, {kind = specification_logic_none.id, a = offset, b = count})
+compile_logic_none :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	offset, count := schema.list_field(builder, object, "conditions")
+	return schema.push(builder, {kind = schema_logic_none.id, a = offset, b = count})
 }
 
-typecheck_logic_none :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_boolean_children(program, node, index, types) or_return
+typecheck_logic_none :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_boolean_children(program, node, index, types) or_return
 	types[index] = {kind = .Boolean}
 	return .None
 }
 
-resolve_logic_none :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	conditions := machine.children_of(running_machine, node) or_return
+resolve_logic_none :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	conditions := engine.children_of(running_engine, node) or_return
 	for condition in conditions {
-		passed := machine.resolve_boolean_operand(running_machine, condition) or_return
+		passed := engine.resolve_boolean_operand(running_engine, condition) or_return
 		if passed {
 			return false, .None
 		}
@@ -50,6 +50,6 @@ resolve_logic_none :: proc(running_machine: ^machine.Machine, node: machine.Node
 	return true, .None
 }
 
-verify_logic_none :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_logic_none :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

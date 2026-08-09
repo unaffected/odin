@@ -1,6 +1,6 @@
-package machine
+package engine
 
-// A Program is the compiled binary form of a blueprint: a flat, postorder
+// A Program is the compiled binary form of a schema: a flat, postorder
 // table of fixed-size nodes plus a child-index pool and a string table.
 // Children always appear before their parents, so every child index is
 // strictly less than its parent's index: cycles are impossible by
@@ -10,7 +10,7 @@ package machine
 NIL_INDEX :: max(u32)
 
 // Every component kind the engine knows how to run. A component's Kind is its
-// stable identifier — the Specification carries it as `id`, and it is what
+// stable identifier — the Schema carries it as `id`, and it is what
 // the binary format stores for each node.
 //
 // To add a component, see catalog.odin.
@@ -128,7 +128,7 @@ Reference_Layout :: enum u8 {
 	Pair_Pool, // a = child pool offset, b = entry count (the pool holds 2*b indices)
 }
 
-// Filled from the specification list when the components package
+// Filled from the schema list when the components package
 // registers — unregistered kinds stay .Leaf, which references nothing.
 reference_layouts: [Kind]Reference_Layout
 

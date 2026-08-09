@@ -1,4 +1,4 @@
-package machine
+package engine
 
 // The run Context: shared, mutable, string-keyed state a program — or a
 // middleware pipeline of programs — reads and writes through the context
@@ -6,9 +6,9 @@ package machine
 // afterward; a pipeline owner instead creates one Context, seeds it, runs
 // several programs against it, and destroys it once at the end.
 //
-// Keys beginning with RESERVED_PREFIX belong to the machine. The
+// Keys beginning with RESERVED_PREFIX belong to the engine. The
 // CALLBACK_NAMESPACE is virtual: it is never stored here — reads resolve
-// against the machine's callback frame stack (see lookup_callback).
+// against the engine's callback frame stack (see lookup_callback).
 
 import "base:runtime"
 import "core:strings"
@@ -49,7 +49,7 @@ store :: proc(run_context: ^Context, key: string, value: Value) {
 
 // One callback invocation's named parameters. The component that pushes a
 // frame decides what it contains — reduce names accumulator/element/index;
-// a future map or filter names whatever it needs — and the machine never
+// a future map or filter names whatever it needs — and the engine never
 // knows any name but "parent", which hops one frame outward. Entries are
 // temp-allocated by the pushing component and popped on the way out, so
 // nesting stacks and no path leaks a frame.
@@ -65,12 +65,12 @@ Callback_Frame :: []Frame_Entry
 // ("$callback.parent.element" is the enclosing loop's element). found is
 // false outside any callback, past the outermost frame, or for a name the
 // current frame does not carry.
-lookup_callback :: proc(machine: ^Machine, key: string) -> (value: Value, found: bool) {
-	if len(machine.frames) == 0 || !strings.has_prefix(key, CALLBACK_NAMESPACE) {
+lookup_callback :: proc(engine: ^Engine, key: string) -> (value: Value, found: bool) {
+	if len(engine.frames) == 0 || !strings.has_prefix(key, CALLBACK_NAMESPACE) {
 		return nil, false
 	}
 	rest := key[len(CALLBACK_NAMESPACE):]
-	depth := len(machine.frames) - 1
+	depth := len(engine.frames) - 1
 	for strings.has_prefix(rest, ".parent") {
 		rest = rest[len(".parent"):]
 		depth -= 1
@@ -82,7 +82,7 @@ lookup_callback :: proc(machine: ^Machine, key: string) -> (value: Value, found:
 		return nil, false
 	}
 	name := rest[1:]
-	for entry in machine.frames[depth] {
+	for entry in engine.frames[depth] {
 		if entry.name == name {
 			return entry.value, true
 		}

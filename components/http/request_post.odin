@@ -7,9 +7,9 @@ package http
 
 import "core:encoding/json"
 
-import "../../blueprint"
+import "../../schema"
 
-specification_http_request_post := blueprint.Specification {
+schema_http_request_post := schema.Schema {
 	id          = .Invalid, // composite: compiles away
 	name        = "request_post",
 	description = "Sends a POST request with a body and outputs the response value.",
@@ -23,11 +23,11 @@ specification_http_request_post := blueprint.Specification {
 	compile     = compile_http_request_post,
 }
 
-validate_http_request_post :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_http_request_post)
+validate_http_request_post :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_http_request_post)
 	return {type = {kind = .Any}}
 }
 
-compile_http_request_post :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
+compile_http_request_post :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
 	return emit_request_method(builder, object, "POST")
 }

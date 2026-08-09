@@ -1,7 +1,7 @@
-package machine
+package engine
 
-// The machine is the runtime half of the engine. It loads programs — the
-// compiled binary form of a blueprint — verifies them, and runs them.
+// The engine is the runtime half of the platform. It loads programs — the
+// compiled binary form of a schema — verifies them, and runs them.
 //
 // Layout of this package:
 //
@@ -19,7 +19,7 @@ package machine
 // component, grouped by domain. Import it (the compiler does) to register
 // them.
 
-Machine :: struct {
+Engine :: struct {
 	program:              ^Program,
 	host:                 Host,
 	run_context:          ^Context, // nil is allowed: context components then fail with .Missing_Context
@@ -30,31 +30,31 @@ Machine :: struct {
 	failed_guard_message: string,
 }
 
-// run accepts either a configured Machine or a bare program with a host.
+// run accepts either a configured Engine or a bare program with a host.
 run :: proc {
-	run_machine,
+	run_engine,
 	run_program,
 }
 
-run_machine :: proc(machine: ^Machine) -> (result: Value, error: Run_Error) {
-	if machine.program == nil || len(machine.program.nodes) == 0 {
+run_engine :: proc(engine: ^Engine) -> (result: Value, error: Run_Error) {
+	if engine.program == nil || len(engine.program.nodes) == 0 {
 		return nil, .Invalid_Node
 	}
-	machine.failed_guard_message = ""
-	return resolve(machine, machine.program.root)
+	engine.failed_guard_message = ""
+	return resolve(engine, engine.program.root)
 }
 
 // run_program is the whole-lifecycle entry: a fresh context per run,
-// destroyed afterward. A middleware pipeline instead configures a Machine
-// with a shared context and calls run_machine per program.
+// destroyed afterward. A middleware pipeline instead configures a Engine
+// with a shared context and calls run_engine per program.
 run_program :: proc(program: ^Program, host: Host) -> (result: Value, error: Run_Error) {
 	fresh := make_context()
 	defer destroy_context(&fresh)
-	machine := Machine {
+	engine := Engine {
 		program     = program,
 		host        = host,
 		run_context = &fresh,
 	}
-	defer delete(machine.frames)
-	return run_machine(&machine)
+	defer delete(engine.frames)
+	return run_engine(&engine)
 }

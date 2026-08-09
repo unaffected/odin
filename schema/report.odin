@@ -1,9 +1,9 @@
-package blueprint
+package schema
 
 // A Report is the message bag for one compilation: every problem found in a
-// blueprint, each carrying the JSON path that caused it. Validation never
+// schema, each carrying the JSON path that caused it. Validation never
 // stops at the first problem — the report collects them all, in document
-// order, so an author fixes a blueprint in one round trip.
+// order, so an author fixes a schema in one round trip.
 
 import "base:runtime"
 

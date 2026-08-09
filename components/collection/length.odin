@@ -9,10 +9,10 @@ package collection
 import "core:encoding/json"
 import "core:unicode/utf8"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_collection_length := blueprint.Specification {
+schema_collection_length := schema.Schema {
 	id          = .Length,
 	name        = "length",
 	description = "The length of a string, array, or object.",
@@ -27,25 +27,25 @@ specification_collection_length := blueprint.Specification {
 	layout      = .One,
 }
 
-validate_collection_length :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	checked := blueprint.validate_fields(report, object, path, specification_collection_length)
+validate_collection_length :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	checked := schema.validate_fields(report, object, path, schema_collection_length)
 	if checked[0].present && !checked[0].produced.poisoned {
 		#partial switch checked[0].produced.type.kind {
 		case .Null, .Boolean, .Number:
-			blueprint.report_not_measurable(report, path, specification_collection_length.name, "value", checked[0].produced.type)
-			return blueprint.POISONED
+			schema.report_not_measurable(report, path, schema_collection_length.name, "value", checked[0].produced.type)
+			return schema.POISONED
 		}
 	}
 	return {type = {kind = .Number}}
 }
 
-compile_collection_length :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	return blueprint.push(builder, {kind = specification_collection_length.id, a = value})
+compile_collection_length :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	return schema.push(builder, {kind = schema_collection_length.id, a = value})
 }
 
-typecheck_collection_length :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_any_operand(node, index) or_return
+typecheck_collection_length :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_any_operand(node, index) or_return
 	#partial switch types[node.a].kind {
 	case .Null, .Boolean, .Number:
 		return .Type_Error
@@ -54,14 +54,14 @@ typecheck_collection_length :: proc(program: machine.Program, node: machine.Node
 	return .None
 }
 
-resolve_collection_length :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	value := machine.resolve(running_machine, node.a) or_return
+resolve_collection_length :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	value := engine.resolve(running_engine, node.a) or_return
 	switch measured in value {
 	case string:
 		return f64(utf8.rune_count_in_string(measured)), .None
-	case []machine.Value:
+	case []engine.Value:
 		return f64(len(measured)), .None
-	case map[string]machine.Value:
+	case map[string]engine.Value:
 		return f64(len(measured)), .None
 	case bool, f64:
 		return nil, .Type_Mismatch
@@ -69,6 +69,6 @@ resolve_collection_length :: proc(running_machine: ^machine.Machine, node: machi
 	return nil, .Type_Mismatch
 }
 
-verify_collection_length :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Number)
+verify_collection_length :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Number)
 }

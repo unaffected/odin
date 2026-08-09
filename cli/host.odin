@@ -10,10 +10,10 @@ import "core:os"
 import "core:strconv"
 import "core:strings"
 
-import "../machine"
+import "../engine"
 
-cli_host :: proc() -> machine.Host {
-	host := machine.default_host()
+cli_host :: proc() -> engine.Host {
+	host := engine.default_host()
 	host.request = curl_request
 	return host
 }

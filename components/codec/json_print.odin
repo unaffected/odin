@@ -10,10 +10,10 @@ import "core:slice"
 import "core:strconv"
 import "core:strings"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_codec_json_print := blueprint.Specification {
+schema_codec_json_print := schema.Schema {
 	id          = .Json_Print,
 	name        = "json_print",
 	description = "Writes a value as JSON text.",
@@ -28,31 +28,31 @@ specification_codec_json_print := blueprint.Specification {
 	layout      = .One,
 }
 
-validate_codec_json_print :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_codec_json_print)
+validate_codec_json_print :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_codec_json_print)
 	return {type = {kind = .String}}
 }
 
-compile_codec_json_print :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value := blueprint.emit_field(builder, object, "value")
-	return blueprint.push(builder, {kind = specification_codec_json_print.id, a = value})
+compile_codec_json_print :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value := schema.field(builder, object, "value")
+	return schema.push(builder, {kind = schema_codec_json_print.id, a = value})
 }
 
-typecheck_codec_json_print :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_any_operand(node, index) or_return
+typecheck_codec_json_print :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_any_operand(node, index) or_return
 	types[index] = {kind = .String}
 	return .None
 }
 
-resolve_codec_json_print :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	value := machine.resolve(running_machine, node.a) or_return
+resolve_codec_json_print :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	value := engine.resolve(running_engine, node.a) or_return
 	builder := strings.builder_make(context.temp_allocator)
 	write_json(&builder, value)
 	return strings.to_string(builder), .None
 }
 
 @(private)
-write_json :: proc(builder: ^strings.Builder, value: machine.Value) {
+write_json :: proc(builder: ^strings.Builder, value: engine.Value) {
 	switch content in value {
 	case bool:
 		strings.write_string(builder, content ? "true" : "false")
@@ -69,7 +69,7 @@ write_json :: proc(builder: ^strings.Builder, value: machine.Value) {
 		strings.write_string(builder, printed)
 	case string:
 		write_json_text(builder, content)
-	case []machine.Value:
+	case []engine.Value:
 		strings.write_byte(builder, '[')
 		for element, position in content {
 			if position > 0 {
@@ -78,7 +78,7 @@ write_json :: proc(builder: ^strings.Builder, value: machine.Value) {
 			write_json(builder, element)
 		}
 		strings.write_byte(builder, ']')
-	case map[string]machine.Value:
+	case map[string]engine.Value:
 		names := make([dynamic]string, 0, len(content), context.temp_allocator)
 		for name in content {
 			append(&names, name)
@@ -131,6 +131,6 @@ write_json_text :: proc(builder: ^strings.Builder, text: string) {
 	strings.write_byte(builder, '"')
 }
 
-verify_codec_json_print :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .String)
+verify_codec_json_print :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .String)
 }

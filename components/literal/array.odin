@@ -8,10 +8,10 @@ package literal
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_literal_array := blueprint.Specification {
+schema_literal_array := schema.Schema {
 	id          = .Array,
 	name        = "array",
 	description = "A literal array; each item is a component resolved in order.",
@@ -26,11 +26,11 @@ specification_literal_array := blueprint.Specification {
 	layout      = .Pool,
 }
 
-validate_literal_array :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	checked := blueprint.validate_fields(report, object, path, specification_literal_array)
+validate_literal_array :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	checked := schema.validate_fields(report, object, path, schema_literal_array)
 	items := checked[0]
 	if !items.present || items.produced.poisoned {
-		return blueprint.POISONED
+		return schema.POISONED
 	}
 	return {type = {kind = .Array, items = join_of_elements(items.elements)}}
 }
@@ -38,7 +38,7 @@ validate_literal_array :: proc(report: ^blueprint.Report, object: json.Object, p
 // The element type shared by every item, or nil (unknown) when the array is
 // empty or its items genuinely disagree. Any poisoned item poisons the join.
 @(private = "file")
-join_of_elements :: proc(elements: []blueprint.Produced) -> ^machine.Type {
+join_of_elements :: proc(elements: []schema.Produced) -> ^engine.Type {
 	if len(elements) == 0 {
 		return nil
 	}
@@ -47,7 +47,7 @@ join_of_elements :: proc(elements: []blueprint.Produced) -> ^machine.Type {
 		if element.poisoned {
 			return nil
 		}
-		joined = machine.join(joined, element.type)
+		joined = engine.join(joined, element.type)
 	}
 	if joined.kind == .Any {
 		return nil
@@ -55,16 +55,16 @@ join_of_elements :: proc(elements: []blueprint.Produced) -> ^machine.Type {
 	return new_clone(joined, context.temp_allocator)
 }
 
-compile_literal_array :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	offset, count := blueprint.emit_list_field(builder, object, "items")
-	return blueprint.push(builder, {kind = specification_literal_array.id, a = offset, b = count})
+compile_literal_array :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	offset, count := schema.list_field(builder, object, "items")
+	return schema.push(builder, {kind = schema_literal_array.id, a = offset, b = count})
 }
 
-typecheck_literal_array :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_literal_array :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if u64(node.a) + u64(node.b) > u64(len(program.children)) {
 		return .Invalid_List
 	}
-	items: ^machine.Type
+	items: ^engine.Type
 	for child, position in program.children[node.a:node.a + node.b] {
 		if child >= index {
 			return .Invalid_Child
@@ -72,7 +72,7 @@ typecheck_literal_array :: proc(program: machine.Program, node: machine.Node, in
 		if position == 0 {
 			items = new_clone(types[child], context.temp_allocator)
 		} else if items != nil {
-			joined := machine.join(items^, types[child])
+			joined := engine.join(items^, types[child])
 			if joined.kind == .Any {
 				items = nil
 			} else {
@@ -84,17 +84,17 @@ typecheck_literal_array :: proc(program: machine.Program, node: machine.Node, in
 	return .None
 }
 
-resolve_literal_array :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	items := machine.children_of(running_machine, node) or_return
-	elements := make([]machine.Value, len(items), context.temp_allocator)
+resolve_literal_array :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	items := engine.children_of(running_engine, node) or_return
+	elements := make([]engine.Value, len(items), context.temp_allocator)
 	for item, position in items {
-		elements[position] = machine.resolve(running_machine, item) or_return
+		elements[position] = engine.resolve(running_engine, item) or_return
 	}
 	return elements, .None
 }
 
-verify_literal_array :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	elements, is_array := result.([]machine.Value)
+verify_literal_array :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	elements, is_array := result.([]engine.Value)
 	if !is_array {
 		return .Invalid_Output
 	}

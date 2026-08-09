@@ -2,13 +2,13 @@ package compiler
 
 // The workflow-component suite: dynamic .Any assignability, the context
 // components, get, replace, reduce, and the codec components. Every test
-// runs the full production pipeline: compile blueprint -> encode -> load
+// runs the full production pipeline: compile schema -> encode -> load
 // binary -> run.
 
 import "core:strings"
 import "core:testing"
 
-import "../machine"
+import "../engine"
 
 // Full pipeline against the given host. Returned values are deep-cloned
 // into the temp allocator so the caller never dangles.
@@ -16,29 +16,29 @@ import "../machine"
 run_with_host :: proc(
 	test: ^testing.T,
 	source: string,
-	host: machine.Host,
+	host: engine.Host,
 	location := #caller_location,
-) -> (value: machine.Value, run_error: machine.Run_Error) {
+) -> (value: engine.Value, run_error: engine.Run_Error) {
 	program, report, ok := compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
 	destroy_report(&report)
 	if !ok {
 		return nil, .None
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
-	binary := machine.encode(program)
+	binary := engine.encode(program)
 	defer delete(binary)
 
-	loaded, load_error := machine.load(binary)
-	testing.expect_value(test, load_error, machine.Load_Error.None, loc = location)
+	loaded, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.None, loc = location)
 	if load_error != .None {
 		return nil, .None
 	}
-	defer machine.destroy(&loaded)
+	defer engine.destroy(&loaded)
 
-	value, run_error = machine.run(&loaded, host)
-	value = machine.clone_value(value, context.temp_allocator)
+	value, run_error = engine.run(&loaded, host)
+	value = engine.clone_value(value, context.temp_allocator)
 	return
 }
 
@@ -47,18 +47,18 @@ run_source :: proc(
 	test: ^testing.T,
 	source: string,
 	location := #caller_location,
-) -> (value: machine.Value, run_error: machine.Run_Error) {
-	return run_with_host(test, source, machine.Host{}, location)
+) -> (value: engine.Value, run_error: engine.Run_Error) {
+	return run_with_host(test, source, engine.Host{}, location)
 }
 
-// The blueprint must fail compilation with a problem mentioning fragment.
+// The schema must fail compilation with a problem mentioning fragment.
 @(private = "file")
 expect_problem :: proc(test: ^testing.T, source: string, fragment: string, location := #caller_location) {
 	program, report, ok := compile(transmute([]byte)source)
 	testing.expect(test, !ok, "expected compile to fail", loc = location)
 	if ok {
 		destroy_report(&report)
-		machine.destroy(&program)
+		engine.destroy(&program)
 		return
 	}
 	defer destroy_report(&report)
@@ -85,7 +85,7 @@ any_actual_feeds_typed_input :: proc(test: ^testing.T) {
 			"on_fail": {"type": "string", "value": "x"}},
 		"right": {"type": "number", "value": 3}
 	}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 5)
 }
 
@@ -101,7 +101,7 @@ any_actual_still_fails_at_run_time_when_wrong :: proc(test: ^testing.T) {
 			"fallback": {"type": "string", "value": "x"}},
 		"right": {"type": "number", "value": 3}
 	}`)
-	testing.expect_value(test, run_error, machine.Run_Error.Type_Mismatch)
+	testing.expect_value(test, run_error, engine.Run_Error.Type_Mismatch)
 }
 
 // --- context components ---
@@ -115,7 +115,7 @@ context_set_then_get_round_trips :: proc(test: ^testing.T) {
 				"value": {"type": "string", "value": "hello"}},
 			{"type": "context_get", "key": {"type": "string", "value": "greeting"}}
 		]}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "hello")
 }
 
@@ -125,12 +125,12 @@ context_get_missing_key_resolves_fallback_then_null :: proc(test: ^testing.T) {
 		"type": "context_get",
 		"key": {"type": "string", "value": "absent"},
 		"fallback": {"type": "number", "value": 7}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 7)
 
 	bare, bare_error := run_source(test, `{
 		"type": "context_get", "key": {"type": "string", "value": "absent"}}`)
-	testing.expect_value(test, bare_error, machine.Run_Error.None)
+	testing.expect_value(test, bare_error, engine.Run_Error.None)
 	testing.expect(test, bare == nil, "a missing key without fallback is null")
 }
 
@@ -145,7 +145,7 @@ context_set_rejects_static_reserved_key :: proc(test: ^testing.T) {
 @(test)
 context_set_rejects_computed_reserved_key_at_run_time :: proc(test: ^testing.T) {
 	// The key is computed (a conditional), so validation cannot see it;
-	// the machine catches it while running.
+	// the engine catches it while running.
 	_, run_error := run_source(test, `{
 		"type": "context_set",
 		"key": {"type": "conditional",
@@ -153,7 +153,7 @@ context_set_rejects_computed_reserved_key_at_run_time :: proc(test: ^testing.T) 
 			"on_pass": {"type": "string", "value": "$sneaky"},
 			"on_fail": {"type": "string", "value": "fine"}},
 		"value": {"type": "number", "value": 1}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.Reserved_Key)
+	testing.expect_value(test, run_error, engine.Run_Error.Reserved_Key)
 }
 
 @(test)
@@ -165,17 +165,17 @@ context_exists_and_type_answer :: proc(test: ^testing.T) {
 				"value": {"type": "number", "value": 3}},
 			{"type": "context_type", "key": {"type": "string", "value": "count"}}
 		]}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "number")
 
 	missing, missing_error := run_source(test, `{
 		"type": "context_type", "key": {"type": "string", "value": "absent"}}`)
-	testing.expect_value(test, missing_error, machine.Run_Error.None)
+	testing.expect_value(test, missing_error, engine.Run_Error.None)
 	testing.expect_value(test, missing.(string), "missing")
 
 	absent, absent_error := run_source(test, `{
 		"type": "context_exists", "key": {"type": "string", "value": "absent"}}`)
-	testing.expect_value(test, absent_error, machine.Run_Error.None)
+	testing.expect_value(test, absent_error, engine.Run_Error.None)
 	testing.expect_value(test, absent.(bool), false)
 }
 
@@ -191,7 +191,7 @@ get_walks_objects_and_arrays :: proc(test: ^testing.T) {
 				{"type": "object", "entries": {"name": {"type": "string", "value": "found"}}}
 			]}}},
 		"path": {"type": "string", "value": "items.1.name"}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "found")
 }
 
@@ -202,14 +202,14 @@ get_misses_resolve_fallback_then_null :: proc(test: ^testing.T) {
 		"value": {"type": "object", "entries": {"present": {"type": "number", "value": 1}}},
 		"path": {"type": "string", "value": "absent.deeper"},
 		"fallback": {"type": "string", "value": "safe"}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "safe")
 
 	bare, bare_error := run_source(test, `{
 		"type": "get",
 		"value": {"type": "number", "value": 5},
 		"path": {"type": "string", "value": "anything"}}`)
-	testing.expect_value(test, bare_error, machine.Run_Error.None)
+	testing.expect_value(test, bare_error, engine.Run_Error.None)
 	testing.expect(test, bare == nil, "a miss without fallback is null")
 }
 
@@ -219,7 +219,7 @@ get_accepts_segment_arrays_for_dotted_keys :: proc(test: ^testing.T) {
 		"type": "get",
 		"value": {"type": "object", "entries": {"weird.key": {"type": "number", "value": 9}}},
 		"path": {"type": "array", "items": [{"type": "string", "value": "weird.key"}]}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 9)
 }
 
@@ -232,7 +232,7 @@ replace_first_occurrence_by_default :: proc(test: ^testing.T) {
 		"text": {"type": "string", "value": "a-a-a"},
 		"match": {"type": "string", "value": "a"},
 		"replacement": {"type": "string", "value": "b"}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "b-a-a")
 }
 
@@ -244,7 +244,7 @@ replace_every_occurrence_with_all :: proc(test: ^testing.T) {
 		"match": {"type": "string", "value": "a"},
 		"replacement": {"type": "string", "value": "b"},
 		"all": true}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "b-b-b")
 }
 
@@ -255,7 +255,7 @@ replace_builds_urls :: proc(test: ^testing.T) {
 		"text": {"type": "string", "value": "https://api.github.com/users/{user}/events"},
 		"match": {"type": "string", "value": "{user}"},
 		"replacement": {"type": "string", "value": "cklmercer"}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "https://api.github.com/users/cklmercer/events")
 }
 
@@ -273,7 +273,7 @@ reduce_sums_a_list :: proc(test: ^testing.T) {
 		"callback": {"type": "sum",
 			"left": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}},
 			"right": {"type": "context_get", "key": {"type": "string", "value": "$callback.element"}}}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 6)
 }
 
@@ -297,7 +297,7 @@ reduce_nested_callbacks_reach_parents_without_polluting :: proc(test: ^testing.T
 				"right": {"type": "sum",
 					"left": {"type": "context_get", "key": {"type": "string", "value": "$callback.parent.element"}},
 					"right": {"type": "context_get", "key": {"type": "string", "value": "$callback.element"}}}}}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 66)
 }
 
@@ -314,7 +314,7 @@ reduce_exposes_index :: proc(test: ^testing.T) {
 		"callback": {"type": "sum",
 			"left": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}},
 			"right": {"type": "context_get", "key": {"type": "string", "value": "$callback.index"}}}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 3)
 }
 
@@ -325,7 +325,7 @@ reduce_rejects_a_non_array_list :: proc(test: ^testing.T) {
 		"list": {"type": "context_get", "key": {"type": "string", "value": "absent"}},
 		"initial": {"type": "number", "value": 0},
 		"callback": {"type": "context_get", "key": {"type": "string", "value": "$callback.accumulator"}}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.Type_Mismatch)
+	testing.expect_value(test, run_error, engine.Run_Error.Type_Mismatch)
 }
 
 // --- codec ---
@@ -337,7 +337,7 @@ json_parse_reads_structured_text :: proc(test: ^testing.T) {
 		"value": {"type": "json_parse",
 			"text": {"type": "string", "value": "{\"items\": [{\"kind\": \"PushEvent\"}]}"}},
 		"path": {"type": "string", "value": "items.0.kind"}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "PushEvent")
 }
 
@@ -352,13 +352,13 @@ json_parse_failure_resolves_fallback_then_errors :: proc(test: ^testing.T) {
 		"type": "json_parse",
 		"text": ` + BROKEN_TEXT + `,
 		"fallback": {"type": "string", "value": "safe"}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), "safe")
 
 	_, bare_error := run_source(test, `{
 		"type": "json_parse",
 		"text": ` + BROKEN_TEXT + `}`)
-	testing.expect_value(test, bare_error, machine.Run_Error.Parse_Failed)
+	testing.expect_value(test, bare_error, engine.Run_Error.Parse_Failed)
 }
 
 @(test)
@@ -371,6 +371,6 @@ json_print_is_deterministic :: proc(test: ^testing.T) {
 			"flag": {"type": "boolean", "value": true},
 			"nothing": {"type": "null"},
 			"items": {"type": "array", "items": [{"type": "number", "value": 2}]}}}}`)
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(string), `{"apple":"a\"b","flag":true,"items":[2],"nothing":null,"zebra":1}`)
 }

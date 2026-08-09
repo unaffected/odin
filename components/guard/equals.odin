@@ -6,10 +6,10 @@ package guard
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_guard_equals := blueprint.Specification {
+schema_guard_equals := schema.Schema {
 	id          = .Equals,
 	name        = "equals",
 	description = "Whether two values are deeply equal.",
@@ -27,18 +27,18 @@ specification_guard_equals := blueprint.Specification {
 	layout      = .Two,
 }
 
-validate_guard_equals :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_guard_equals)
+validate_guard_equals :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_guard_equals)
 	return {type = {kind = .Boolean}}
 }
 
-compile_guard_equals :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	left := blueprint.emit_field(builder, object, "left")
-	right := blueprint.emit_field(builder, object, "right")
-	return blueprint.push(builder, {kind = specification_guard_equals.id, a = left, b = right})
+compile_guard_equals :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	left := schema.field(builder, object, "left")
+	right := schema.field(builder, object, "right")
+	return schema.push(builder, {kind = schema_guard_equals.id, a = left, b = right})
 }
 
-typecheck_guard_equals :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_guard_equals :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if node.a >= index || node.b >= index {
 		return .Invalid_Child
 	}
@@ -46,12 +46,12 @@ typecheck_guard_equals :: proc(program: machine.Program, node: machine.Node, ind
 	return .None
 }
 
-resolve_guard_equals :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	left := machine.resolve(running_machine, node.a) or_return
-	right := machine.resolve(running_machine, node.b) or_return
-	return machine.equal_values(left, right), .None
+resolve_guard_equals :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	left := engine.resolve(running_engine, node.a) or_return
+	right := engine.resolve(running_engine, node.b) or_return
+	return engine.equal_values(left, right), .None
 }
 
-verify_guard_equals :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_guard_equals :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

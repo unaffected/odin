@@ -4,10 +4,10 @@ package literal
 
 import "core:encoding/json"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_literal_boolean := blueprint.Specification {
+schema_literal_boolean := schema.Schema {
 	id          = .Boolean,
 	name        = "boolean",
 	description = "A literal boolean value.",
@@ -22,17 +22,17 @@ specification_literal_boolean := blueprint.Specification {
 	layout      = .Leaf,
 }
 
-validate_literal_boolean :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_literal_boolean)
+validate_literal_boolean :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_literal_boolean)
 	return {type = {kind = .Boolean}}
 }
 
-compile_literal_boolean :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	value: u32 = blueprint.boolean_of(object, "value") ? 1 : 0
-	return blueprint.push(builder, {kind = specification_literal_boolean.id, a = value})
+compile_literal_boolean :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	value: u32 = schema.boolean_of(object, "value") ? 1 : 0
+	return schema.push(builder, {kind = schema_literal_boolean.id, a = value})
 }
 
-typecheck_literal_boolean :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
+typecheck_literal_boolean :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
 	if node.a > 1 {
 		return .Invalid_Boolean
 	}
@@ -40,10 +40,10 @@ typecheck_literal_boolean :: proc(program: machine.Program, node: machine.Node, 
 	return .None
 }
 
-resolve_literal_boolean :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
+resolve_literal_boolean :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	return node.a != 0, .None
 }
 
-verify_literal_boolean :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Boolean)
+verify_literal_boolean :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Boolean)
 }

@@ -1,9 +1,9 @@
-package machine
+package engine
 
 // Load-time typecheck. typecheck establishes every structural and typing
 // invariant of a program: indices in bounds, children strictly before
 // parents, and every node's inputs matching what its children output.
-// Programs from untrusted bytes always pass through this before the machine
+// Programs from untrusted bytes always pass through this before the engine
 // will run them; the compiler also asserts it on everything it emits.
 
 Load_Error :: enum {

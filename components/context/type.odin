@@ -8,10 +8,10 @@ package run_context
 import "core:encoding/json"
 import "core:strings"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_context_type := blueprint.Specification {
+schema_context_type := schema.Schema {
 	id          = .Context_Type,
 	name        = "context_type",
 	description = "Outputs the type name of the value stored under a key.",
@@ -26,41 +26,41 @@ specification_context_type := blueprint.Specification {
 	layout      = .One,
 }
 
-validate_context_type :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_context_type)
+validate_context_type :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_context_type)
 	return {type = {kind = .String}}
 }
 
-compile_context_type :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	key := blueprint.emit_field(builder, object, "key")
-	return blueprint.push(builder, {kind = specification_context_type.id, a = key})
+compile_context_type :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	key := schema.field(builder, object, "key")
+	return schema.push(builder, {kind = schema_context_type.id, a = key})
 }
 
-typecheck_context_type :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_string_operand(node, index, types) or_return
+typecheck_context_type :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_string_operand(node, index, types) or_return
 	types[index] = {kind = .String}
 	return .None
 }
 
-resolve_context_type :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	key := machine.resolve_string_operand(running_machine, node.a) or_return
-	if strings.has_prefix(key, machine.RESERVED_PREFIX) {
-		value, found := machine.lookup_callback(running_machine, key)
+resolve_context_type :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	key := engine.resolve_string_operand(running_engine, node.a) or_return
+	if strings.has_prefix(key, engine.RESERVED_PREFIX) {
+		value, found := engine.lookup_callback(running_engine, key)
 		if !found {
 			return "missing", .None
 		}
-		return machine.type_name_of(value), .None
+		return engine.type_name_of(value), .None
 	}
-	if running_machine.run_context == nil {
+	if running_engine.run_context == nil {
 		return nil, .Missing_Context
 	}
-	value, present := running_machine.run_context.entries[key]
+	value, present := running_engine.run_context.entries[key]
 	if !present {
 		return "missing", .None
 	}
-	return machine.type_name_of(value), .None
+	return engine.type_name_of(value), .None
 }
 
-verify_context_type :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .String)
+verify_context_type :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .String)
 }

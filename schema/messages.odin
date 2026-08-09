@@ -1,4 +1,4 @@
-package blueprint
+package schema
 
 // Every sentence the compiler can say lives here, so the prose keeps one
 // voice. Component and validation code never formats a message — it calls a
@@ -9,10 +9,10 @@ import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
 
-import "../machine"
+import "../engine"
 
 report_invalid_json :: proc(report: ^Report, parse_error: json.Error) {
-	problem(report, "$", "The blueprint is not valid JSON: %v.", parse_error)
+	problem(report, "$", "The schema is not valid JSON: %v.", parse_error)
 }
 
 report_not_a_component :: proc(report: ^Report, path: string) {
@@ -68,7 +68,7 @@ report_must_produce :: proc(
 	path: string,
 	component: string,
 	field: string,
-	expected: machine.Type,
+	expected: engine.Type,
 	child: string,
 	actual: Produced,
 ) {
@@ -89,7 +89,7 @@ report_element_must_produce :: proc(
 	path: string,
 	component: string,
 	field: string,
-	expected: machine.Type,
+	expected: engine.Type,
 	child: string,
 	actual: Produced,
 ) {
@@ -110,7 +110,7 @@ report_entry_must_produce :: proc(
 	path: string,
 	component: string,
 	field: string,
-	expected: machine.Type,
+	expected: engine.Type,
 	child: string,
 	actual: Produced,
 ) {
@@ -130,16 +130,16 @@ report_invalid_pattern :: proc(report: ^Report, path: string, component: string,
 	problem(report, path, "The %q field of %q is not a valid regular expression: %q.", field, component, pattern)
 }
 
-report_not_measurable :: proc(report: ^Report, path: string, component: string, field: string, actual: machine.Type) {
+report_not_measurable :: proc(report: ^Report, path: string, component: string, field: string, actual: engine.Type) {
 	problem(report, path, "The %q field of %q must produce a string, an array, or an object, but this produces %s.", field, component, type_phrase(actual))
 }
 
-report_collapse_failure :: proc(report: ^Report, error: machine.Run_Error) {
-	problem(report, "$", "A pure branch of this blueprint always fails when run (%v); a branch that deterministically fails should never ship.", error)
+report_collapse_failure :: proc(report: ^Report, error: engine.Run_Error) {
+	problem(report, "$", "A pure branch of this schema always fails when run (%v); a branch that deterministically fails should never ship.", error)
 }
 
 report_reserved_key :: proc(report: ^Report, path: string, component: string, key: string) {
-	problem(report, path, "The key %q of %q is reserved: keys beginning with \"$\" belong to the machine.", key, component)
+	problem(report, path, "The key %q of %q is reserved: keys beginning with \"$\" belong to the engine.", key, component)
 }
 
 // --- shared phrasing ---
@@ -156,7 +156,7 @@ problem :: proc(report: ^Report, path: string, format: string, arguments: ..any)
 }
 
 @(private)
-type_phrase :: proc(type: machine.Type) -> string {
+type_phrase :: proc(type: engine.Type) -> string {
 	switch type.kind {
 	case .Null:
 		return "null"

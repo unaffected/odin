@@ -7,10 +7,10 @@ package compiler
 import "core:strings"
 import "core:testing"
 
-import "../machine"
+import "../engine"
 
 @(private = "file")
-compile_program :: proc(test: ^testing.T, source: string, location := #caller_location) -> (program: machine.Program, ok: bool) {
+compile_program :: proc(test: ^testing.T, source: string, location := #caller_location) -> (program: engine.Program, ok: bool) {
 	compiled, report, compiled_ok := compile(transmute([]byte)source)
 	testing.expectf(test, compiled_ok, "compile failed: %v", report.problems, loc = location)
 	destroy_report(&report)
@@ -28,10 +28,10 @@ collapse_folds_pure_arithmetic_to_one_literal :: proc(test: ^testing.T) {
 	if !ok {
 		return
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
 	testing.expect_value(test, len(program.nodes), 1)
-	testing.expect_value(test, program.nodes[program.root].kind, machine.Kind.Number)
+	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Number)
 	testing.expect_value(test, program.nodes[program.root].value, 17)
 }
 
@@ -48,13 +48,13 @@ collapse_keeps_impure_nodes_and_folds_their_operands :: proc(test: ^testing.T) {
 	if !ok {
 		return
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
 	// random survives with its two literal bounds (the max folded from
 	// 10+10 to 20); the product and its literal 2 survive because one
 	// operand is impure. Five nodes total.
 	testing.expect_value(test, len(program.nodes), 5)
-	testing.expect_value(test, program.nodes[program.root].kind, machine.Kind.Product)
+	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Product)
 	found_folded_maximum := false
 	for node in program.nodes {
 		if node.kind == .Number && node.value == 20 {
@@ -77,11 +77,11 @@ collapse_picks_static_conditional_branches :: proc(test: ^testing.T) {
 	if !ok {
 		return
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
 	// The conditional and its condition vanish; only the taken log remains.
 	testing.expect_value(test, len(program.nodes), 1)
-	testing.expect_value(test, program.nodes[program.root].kind, machine.Kind.Log)
+	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Log)
 	message := program.strings[program.nodes[program.root].a]
 	testing.expect_value(test, message, "always")
 }
@@ -99,11 +99,11 @@ collapse_folds_arrays_and_objects :: proc(test: ^testing.T) {
 	if !ok {
 		return
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
 	// get is pure, so the WHOLE expression folds to the number 3.
 	testing.expect_value(test, len(program.nodes), 1)
-	testing.expect_value(test, program.nodes[program.root].kind, machine.Kind.Number)
+	testing.expect_value(test, program.nodes[program.root].kind, engine.Kind.Number)
 	testing.expect_value(test, program.nodes[program.root].value, 3)
 }
 
@@ -154,16 +154,16 @@ collapsed_programs_round_trip_and_run_identically :: proc(test: ^testing.T) {
 	if !ok {
 		return
 	}
-	defer machine.destroy(&program)
+	defer engine.destroy(&program)
 
-	binary := machine.encode(program)
+	binary := engine.encode(program)
 	defer delete(binary)
-	loaded, load_error := machine.load(binary)
-	testing.expect_value(test, load_error, machine.Load_Error.None)
-	defer machine.destroy(&loaded)
+	loaded, load_error := engine.load(binary)
+	testing.expect_value(test, load_error, engine.Load_Error.None)
+	defer engine.destroy(&loaded)
 
-	value, run_error := machine.run(&loaded, machine.Host{})
-	testing.expect_value(test, run_error, machine.Run_Error.None)
+	value, run_error := engine.run(&loaded, engine.Host{})
+	testing.expect_value(test, run_error, engine.Run_Error.None)
 	testing.expect_value(test, value.(f64), 42)
 
 	// The pure sum folded: no Sum node ships.

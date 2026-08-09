@@ -1,10 +1,10 @@
-package machine
+package engine
 
 // Run-time output verification. After a component resolves, its verify proc
 // checks the value it actually produced against the output it declared —
 // validate guards a component's inputs, verify guards its outputs. This
 // matters most where the output can be unexpected: every impure component's
-// answer comes from the host, and the machine never trusts it unchecked.
+// answer comes from the host, and the engine never trusts it unchecked.
 
 // The output verification most components need: does the value's run-time
 // shape match the declared output kind? .Any accepts every value.

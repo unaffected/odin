@@ -2,19 +2,19 @@ package run_context
 
 // context_get — key: string component, fallback?: any component — reads the
 // value stored under key in the run context. "$callback..." keys read the
-// machine's callback frame stack instead of the map. A missing key resolves
+// engine's callback frame stack instead of the map. A missing key resolves
 // the fallback, or null without one. node.a = key, node.b = fallback.
 //
 // (The package is run_context because context is an Odin keyword; the
-// directory and the blueprint names keep the concept's name.)
+// directory and the schema names keep the concept's name.)
 
 import "core:encoding/json"
 import "core:strings"
 
-import "../../blueprint"
-import "../../machine"
+import "../../schema"
+import "../../engine"
 
-specification_context_get := blueprint.Specification {
+schema_context_get := schema.Schema {
 	id          = .Context_Get,
 	name        = "context_get",
 	description = "Reads the value stored under a key in the run context.",
@@ -32,49 +32,49 @@ specification_context_get := blueprint.Specification {
 	layout      = .One_Optional,
 }
 
-validate_context_get :: proc(report: ^blueprint.Report, object: json.Object, path: string) -> blueprint.Produced {
-	blueprint.validate_fields(report, object, path, specification_context_get)
+validate_context_get :: proc(report: ^schema.Report, object: json.Object, path: string) -> schema.Produced {
+	schema.validate_fields(report, object, path, schema_context_get)
 	return {type = {kind = .Any}}
 }
 
-compile_context_get :: proc(builder: ^blueprint.Builder, object: json.Object) -> u32 {
-	key := blueprint.emit_field(builder, object, "key")
-	fallback := blueprint.emit_optional_field(builder, object, "fallback")
-	return blueprint.push(builder, {kind = specification_context_get.id, a = key, b = fallback})
+compile_context_get :: proc(builder: ^schema.Builder, object: json.Object) -> u32 {
+	key := schema.field(builder, object, "key")
+	fallback := schema.optional_field(builder, object, "fallback")
+	return schema.push(builder, {kind = schema_context_get.id, a = key, b = fallback})
 }
 
-typecheck_context_get :: proc(program: machine.Program, node: machine.Node, index: u32, types: []machine.Type) -> machine.Load_Error {
-	machine.typecheck_string_operand_with_optional(node, index, types) or_return
+typecheck_context_get :: proc(program: engine.Program, node: engine.Node, index: u32, types: []engine.Type) -> engine.Load_Error {
+	engine.typecheck_string_operand_with_optional(node, index, types) or_return
 	types[index] = {kind = .Any}
 	return .None
 }
 
-resolve_context_get :: proc(running_machine: ^machine.Machine, node: machine.Node) -> (result: machine.Value, error: machine.Run_Error) {
-	key := machine.resolve_string_operand(running_machine, node.a) or_return
-	if strings.has_prefix(key, machine.RESERVED_PREFIX) {
-		if value, found := machine.lookup_callback(running_machine, key); found {
+resolve_context_get :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
+	key := engine.resolve_string_operand(running_engine, node.a) or_return
+	if strings.has_prefix(key, engine.RESERVED_PREFIX) {
+		if value, found := engine.lookup_callback(running_engine, key); found {
 			return value, .None
 		}
-		return resolve_context_missing(running_machine, node.b)
+		return resolve_context_missing(running_engine, node.b)
 	}
-	if running_machine.run_context == nil {
+	if running_engine.run_context == nil {
 		return nil, .Missing_Context
 	}
-	if value, present := running_machine.run_context.entries[key]; present {
+	if value, present := running_engine.run_context.entries[key]; present {
 		return value, .None
 	}
-	return resolve_context_missing(running_machine, node.b)
+	return resolve_context_missing(running_engine, node.b)
 }
 
 // Shared by the reading context components: a miss resolves the fallback
-// node, or null when the blueprint gave none.
-resolve_context_missing :: proc(running_machine: ^machine.Machine, fallback: u32) -> (result: machine.Value, error: machine.Run_Error) {
-	if fallback == machine.NIL_INDEX {
+// node, or null when the schema gave none.
+resolve_context_missing :: proc(running_engine: ^engine.Engine, fallback: u32) -> (result: engine.Value, error: engine.Run_Error) {
+	if fallback == engine.NIL_INDEX {
 		return nil, .None
 	}
-	return machine.resolve(running_machine, fallback)
+	return engine.resolve(running_engine, fallback)
 }
 
-verify_context_get :: proc(running_machine: ^machine.Machine, node: machine.Node, result: machine.Value) -> machine.Run_Error {
-	return machine.verify_output(result, .Any)
+verify_context_get :: proc(running_engine: ^engine.Engine, node: engine.Node, result: engine.Value) -> engine.Run_Error {
+	return engine.verify_output(result, .Any)
 }
