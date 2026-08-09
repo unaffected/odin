@@ -121,6 +121,7 @@ every_kind_program :: proc(hand: ^Hand) -> engine.Program {
 	hand_push(hand, .Trimmed, engine.node_operand(hi))
 	hand_push(hand, .Finite, engine.node_operand(two))
 	hand_push(hand, .Parse_Date, engine.node_operand(hi))
+	hand_push(hand, .Checksum, engine.node_operand(hi), engine.immediate_operand(0))
 
 	everything := make([dynamic]u32, context.temp_allocator)
 	for position in 0 ..< len(hand.nodes) {

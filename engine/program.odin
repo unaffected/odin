@@ -69,6 +69,7 @@ Kind :: enum u8 {
 	Trimmed,
 	Finite,
 	Parse_Date,
+	Checksum,
 }
 
 // One compiled task: 8 bytes. A node's operands are the contiguous

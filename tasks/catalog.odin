@@ -125,6 +125,7 @@ schema_catalog := [?]schema.Schema {
 	text.schema_text_charset,
 	text.schema_text_trimmed,
 	text.schema_text_parse_date,
+	text.schema_text_checksum,
 
 	// list — operations over the List value shape.
 	list.schema_list_reduce,
