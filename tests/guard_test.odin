@@ -1,4 +1,4 @@
-package compiler
+package tests
 
 // The validation suite: the guard domain (predicates), collection/length
 // (the measuring component the size rules compose from), and flow/guard
@@ -9,6 +9,7 @@ import "core:fmt"
 import "core:strings"
 import "core:testing"
 
+import "../compiler"
 import "../engine"
 
 // Full pipeline against a bare host, keeping the engine so tests can read
@@ -20,9 +21,9 @@ guard_pipeline :: proc(
 	source: string,
 	location := #caller_location,
 ) -> (value: engine.Value, run_error: engine.Run_Error, failed_guard_message: string) {
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
-	destroy_report(&report)
+	compiler.destroy_report(&report)
 	if !ok {
 		return nil, .None, ""
 	}
@@ -61,14 +62,14 @@ expect_guard_result :: proc(test: ^testing.T, source: string, expected: engine.V
 
 @(private = "file")
 expect_guard_problem :: proc(test: ^testing.T, source: string, path: string, fragment: string, location := #caller_location) {
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expect(test, !ok, "expected compile to fail", loc = location)
 	if ok {
-		destroy_report(&report)
+		compiler.destroy_report(&report)
 		engine.destroy(&program)
 		return
 	}
-	defer destroy_report(&report)
+	defer compiler.destroy_report(&report)
 	testing.expectf(test, len(report.problems) == 1, "expected exactly one problem, got %v", report.problems, loc = location)
 	if len(report.problems) != 1 {
 		return

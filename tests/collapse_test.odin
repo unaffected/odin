@@ -1,4 +1,4 @@
-package compiler
+package tests
 
 // The collapse pass: pure branches fold into literals, impure nodes and
 // their ancestors survive, static conditionals pick their branch, dead
@@ -7,13 +7,14 @@ package compiler
 import "core:strings"
 import "core:testing"
 
+import "../compiler"
 import "../engine"
 
 @(private = "file")
 compile_program :: proc(test: ^testing.T, source: string, location := #caller_location) -> (program: engine.Program, ok: bool) {
-	compiled, report, compiled_ok := compile(transmute([]byte)source)
+	compiled, report, compiled_ok := compiler.compile(transmute([]byte)source)
 	testing.expectf(test, compiled_ok, "compile failed: %v", report.problems, loc = location)
-	destroy_report(&report)
+	compiler.destroy_report(&report)
 	return compiled, compiled_ok
 }
 
@@ -115,8 +116,8 @@ collapse_reports_a_guard_that_always_fails :: proc(test: ^testing.T) {
 			"left": {"type": "number", "value": 1},
 			"right": {"type": "number", "value": 2}},
 		"message": "one is never greater than two"}`
-	_, report, ok := compile(transmute([]byte)source)
-	defer destroy_report(&report)
+	_, report, ok := compiler.compile(transmute([]byte)source)
+	defer compiler.destroy_report(&report)
 	testing.expect(test, !ok, "a deterministically failing guard must not compile")
 	found := false
 	for problem in report.problems {
@@ -135,8 +136,8 @@ collapse_reports_division_by_folded_zero :: proc(test: ^testing.T) {
 		"right": {"type": "sum",
 			"left": {"type": "number", "value": 2},
 			"right": {"type": "number", "value": -2}}}`
-	_, report, ok := compile(transmute([]byte)source)
-	defer destroy_report(&report)
+	_, report, ok := compiler.compile(transmute([]byte)source)
+	defer compiler.destroy_report(&report)
 	testing.expect(test, !ok, "a division by a folded zero must not compile")
 }
 

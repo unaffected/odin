@@ -1,5 +1,5 @@
 #+feature dynamic-literals
-package compiler
+package tests
 
 // Ports of the PHP prototype's engine + serializer test suites, plus
 // validation tests the prototype never had. Every workflow test runs the full
@@ -9,6 +9,7 @@ import "core:fmt"
 import "core:strings"
 import "core:testing"
 
+import "../compiler"
 import "../engine"
 
 // --- test host: records log effects instead of performing them ---
@@ -59,9 +60,9 @@ pipeline :: proc(
 	recorder: ^Recorder,
 	location := #caller_location,
 ) -> (value: engine.Value, run_error: engine.Run_Error) {
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
-	destroy_report(&report)
+	compiler.destroy_report(&report)
 	if !ok {
 		return nil, .None
 	}
@@ -91,14 +92,14 @@ pipeline :: proc(
 // lets a single authoring mistake cascade into several sentences.
 @(private = "file")
 expect_single_problem :: proc(test: ^testing.T, source: string, path: string, fragment: string, location := #caller_location) {
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expect(test, !ok, "expected compile to fail", loc = location)
 	if ok {
-		destroy_report(&report)
+		compiler.destroy_report(&report)
 		engine.destroy(&program)
 		return
 	}
-	defer destroy_report(&report)
+	defer compiler.destroy_report(&report)
 	testing.expectf(test, len(report.problems) == 1, "expected exactly one problem, got %v", report.problems, loc = location)
 	if len(report.problems) != 1 {
 		return
@@ -580,14 +581,14 @@ collects_every_problem_in_one_pass :: proc(test: ^testing.T) {
 			{"type": "number", "value": "ten"}
 		]
 	}`
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expect(test, !ok, "expected compile to fail")
 	if ok {
-		destroy_report(&report)
+		compiler.destroy_report(&report)
 		engine.destroy(&program)
 		return
 	}
-	defer destroy_report(&report)
+	defer compiler.destroy_report(&report)
 	testing.expectf(test, len(report.problems) == 3, "expected three problems, got %v", report.problems)
 	if len(report.problems) != 3 {
 		return

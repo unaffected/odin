@@ -55,7 +55,7 @@ components/  THE component catalog — one package per domain, one file per comp
   effect/       log, random
 compiler/    `compile` — the public document → program entry point.
 cli/         `ruthless compile x.json [-o x.rp]` and `ruthless run x.rp`
-tests/       Runtime/format tests (pipeline tests live in compiler/).
+tests/       The whole test suite: runtime, format, and pipeline tests in one package.
 examples/    Sample documents
 ```
 
@@ -238,7 +238,7 @@ strings u32 byte length + UTF-8 bytes each
 ## Develop
 
 ```sh
-odin test tests && odin test compiler   # full test suite
+odin test tests                         # full test suite
 odin build cli -out:bin/ruthless        # build the CLI
 ./bin/ruthless compile examples/threshold.json
 ./bin/ruthless run examples/threshold.rp

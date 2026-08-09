@@ -1,4 +1,4 @@
-package compiler
+package tests
 
 // The HTTP primitives against a recording mock host. Same full-pipeline
 // discipline as the other suites: compile -> encode -> load -> run.
@@ -6,6 +6,7 @@ package compiler
 import "core:strings"
 import "core:testing"
 
+import "../compiler"
 import "../engine"
 
 @(private = "file")
@@ -51,9 +52,9 @@ run_with_host :: proc(
 	host: engine.Host,
 	location := #caller_location,
 ) -> (value: engine.Value, run_error: engine.Run_Error) {
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
-	destroy_report(&report)
+	compiler.destroy_report(&report)
 	if !ok {
 		return nil, .None
 	}
@@ -143,8 +144,8 @@ request_get_compiles_to_request_send_over_an_object :: proc(test: ^testing.T) {
 	source := `{
 		"type": "request_get",
 		"url": {"type": "text", "value": "https://example.test/"}}`
-	program, report, ok := compile(transmute([]byte)source)
-	defer destroy_report(&report)
+	program, report, ok := compiler.compile(transmute([]byte)source)
+	defer compiler.destroy_report(&report)
 	testing.expectf(test, ok, "compile failed: %v", report.problems)
 	if !ok {
 		return
@@ -189,7 +190,7 @@ request_create_builds_without_sending :: proc(test: ^testing.T) {
 @(test)
 request_get_rejects_a_missing_url :: proc(test: ^testing.T) {
 	source := `{"type": "request_get"}`
-	_, report, ok := compile(transmute([]byte)source)
-	defer destroy_report(&report)
+	_, report, ok := compiler.compile(transmute([]byte)source)
+	defer compiler.destroy_report(&report)
 	testing.expect(test, !ok, "a request_get without url must fail validation")
 }

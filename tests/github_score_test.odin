@@ -1,4 +1,4 @@
-package compiler
+package tests
 
 // The end-to-end workflow the context/http/codec/collection work exists
 // for: seed scores and a username, build the request URL with replace,
@@ -9,10 +9,11 @@ package compiler
 import "core:strings"
 import "core:testing"
 
+import "../compiler"
 import "../engine"
 
 @(private = "file")
-GITHUB_SCORE_BLUEPRINT := #load("../examples/github-score.json", string)
+GITHUB_SCORE_SCHEMA := #load("../examples/github-score.json", string)
 
 // Two pushes (1+1), a pull request (5), a fork (2), and an unknown event
 // type (0): 9.
@@ -52,9 +53,9 @@ serve_fixture_events :: proc(
 
 @(test)
 github_event_score_workflow_end_to_end :: proc(test: ^testing.T) {
-	program, report, ok := compile(transmute([]byte)GITHUB_SCORE_BLUEPRINT)
+	program, report, ok := compiler.compile(transmute([]byte)GITHUB_SCORE_SCHEMA)
 	testing.expectf(test, ok, "compile failed: %v", report.problems)
-	destroy_report(&report)
+	compiler.destroy_report(&report)
 	if !ok {
 		return
 	}

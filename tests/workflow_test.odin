@@ -1,4 +1,4 @@
-package compiler
+package tests
 
 // The workflow-component suite: dynamic .Any assignability, the context
 // components, get, replace, reduce, and the codec components. Every test
@@ -8,6 +8,7 @@ package compiler
 import "core:strings"
 import "core:testing"
 
+import "../compiler"
 import "../engine"
 
 // Full pipeline against the given host. Returned values are deep-cloned
@@ -19,9 +20,9 @@ run_with_host :: proc(
 	host: engine.Host,
 	location := #caller_location,
 ) -> (value: engine.Value, run_error: engine.Run_Error) {
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expectf(test, ok, "compile failed: %v", report.problems, loc = location)
-	destroy_report(&report)
+	compiler.destroy_report(&report)
 	if !ok {
 		return nil, .None
 	}
@@ -54,14 +55,14 @@ run_source :: proc(
 // The schema must fail compilation with a problem mentioning fragment.
 @(private = "file")
 expect_problem :: proc(test: ^testing.T, source: string, fragment: string, location := #caller_location) {
-	program, report, ok := compile(transmute([]byte)source)
+	program, report, ok := compiler.compile(transmute([]byte)source)
 	testing.expect(test, !ok, "expected compile to fail", loc = location)
 	if ok {
-		destroy_report(&report)
+		compiler.destroy_report(&report)
 		engine.destroy(&program)
 		return
 	}
-	defer destroy_report(&report)
+	defer compiler.destroy_report(&report)
 	found := false
 	for problem in report.problems {
 		if strings.contains(problem.message, fragment) {
