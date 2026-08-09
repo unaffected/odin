@@ -52,6 +52,8 @@ foreign sqlite3 {
 	sqlite3_column_blob :: proc(statement: ^Statement, index: c.int) -> rawptr ---
 	sqlite3_column_bytes :: proc(statement: ^Statement, index: c.int) -> c.int ---
 	sqlite3_column_count :: proc(statement: ^Statement) -> c.int ---
+	sqlite3_column_type :: proc(statement: ^Statement, index: c.int) -> c.int ---
+	sqlite3_last_insert_rowid :: proc(connection: ^Connection) -> i64 ---
 }
 
 open :: proc(path: string) -> (connection: ^Connection, ok: bool) {
@@ -141,4 +143,14 @@ column_blob :: proc(statement: ^Statement, index: int) -> []u8 {
 
 column_count :: proc(statement: ^Statement) -> int {
 	return int(sqlite3_column_count(statement))
+}
+
+column_is_null :: proc(statement: ^Statement, index: int) -> bool {
+	SQLITE_NULL: c.int : 5
+	return sqlite3_column_type(statement, c.int(index)) == SQLITE_NULL
+}
+
+// The rowid the last INSERT on this connection produced.
+last_inserted_row :: proc(connection: ^Connection) -> i64 {
+	return sqlite3_last_insert_rowid(connection)
 }
