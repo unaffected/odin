@@ -154,17 +154,24 @@ equals_compares_any_two_values_deeply :: proc(test: ^testing.T) {
 
 @(test)
 type_guards_examine_any_value :: proc(test: ^testing.T) {
-	expect_guard_result(test, `{"type": "value.is_null", "value": {"type": "value.null"}}`, true)
-	expect_guard_result(test, `{"type": "value.is_null", "value": {"type": "value.number", "value": 0}}`, false)
-	expect_guard_result(test, `{"type": "value.is_toggle", "value": {"type": "value.toggle", "value": false}}`, true)
-	expect_guard_result(test, `{"type": "value.is_number", "value": `+NUMBER_FIVE+`}`, true)
-	expect_guard_result(test, `{"type": "value.is_number", "value": {"type": "value.text", "value": "5"}}`, false)
-	expect_guard_result(test, `{"type": "value.is_text", "value": {"type": "value.text", "value": "hello"}}`, true)
-	expect_guard_result(test, `{"type": "value.is_list", "value": {"type": "value.list", "items": []}}`, true)
-	expect_guard_result(test, `{"type": "value.is_dictionary", "value": {"type": "value.dictionary", "entries": {}}}`, true)
-	expect_guard_result(test, `{"type": "value.is_dictionary", "value": {"type": "value.list", "items": []}}`, false)
-	expect_guard_result(test, `{"type": "value.is_any", "value": {"type": "value.null"}}`, true)
-	expect_guard_result(test, `{"type": "value.is_any", "value": `+NUMBER_FIVE+`}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.null"}, "kind": "null"}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.number", "value": 0}, "kind": "null"}`, false)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.toggle", "value": false}, "kind": "toggle"}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": `+NUMBER_FIVE+`, "kind": "number"}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.text", "value": "5"}, "kind": "number"}`, false)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.text", "value": "hello"}, "kind": "text"}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.list", "items": []}, "kind": "list"}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.dictionary", "entries": {}}, "kind": "dictionary"}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.list", "items": []}, "kind": "dictionary"}`, false)
+	expect_guard_result(test, `{"type": "value.is_type", "value": {"type": "value.null"}, "kind": "any"}`, true)
+	expect_guard_result(test, `{"type": "value.is_type", "value": `+NUMBER_FIVE+`, "kind": "any"}`, true)
+}
+
+@(test)
+type_guard_rejects_unknown_kind :: proc(test: ^testing.T) {
+	expect_guard_problem(test,
+		`{"type": "value.is_type", "value": {"type": "value.null"}, "kind": "float"}`,
+		"$", `The "kind" field of "value.is_type" must be one of`)
 }
 
 // --- number guards ---
