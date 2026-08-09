@@ -102,6 +102,35 @@ Kind :: enum u8 {
 	Record_Count,
 }
 
+// True when any node runs a data task — running the program needs an App
+// that carries the data capability.
+uses_data :: proc(program: ^Program) -> bool {
+	for node in program.nodes {
+		#partial switch node.kind {
+		case .Resource_Create,
+		     .Resource_Get,
+		     .Resource_Find,
+		     .Resource_Update,
+		     .Resource_Delete,
+		     .Field_Create,
+		     .Field_Get,
+		     .Field_Find,
+		     .Field_Update,
+		     .Field_Delete,
+		     .Index_Create,
+		     .Index_Delete,
+		     .Record_Create,
+		     .Record_Get,
+		     .Record_Find,
+		     .Record_Update,
+		     .Record_Delete,
+		     .Record_Count:
+			return true
+		}
+	}
+	return false
+}
+
 // One compiled task: 8 bytes. A node's operands are the contiguous
 // pool slice operands[first : first + count]; what each position means is
 // the task's contract (see its typecheck proc). flags selects between a

@@ -8,15 +8,20 @@ package main
 import "core:fmt"
 import "core:log"
 import "core:os"
+import "core:path/filepath"
 import "core:strconv"
 import "core:strings"
 
 import "../compiler"
 import "../engine"
 import "../schema"
+import "../tasks/codec"
+import "../workspace"
 
 main :: proc() {
-	context.logger = log.create_console_logger()
+	// Log to stderr — stdout carries only the program's produced value, so
+	// `ruthless run … --json | jq` stays clean.
+	context.logger = log.create_file_logger(os.stderr)
 
 	arguments := os.args
 	if len(arguments) < 3 {
@@ -38,29 +43,45 @@ main :: proc() {
 usage :: proc() {
 	fmt.eprintln("usage:")
 	fmt.eprintln("  ruthless compile <schema.json> [-o <program.rp>] [--provenance <program.prov>]")
-	fmt.eprintln("  ruthless run <program.rp | schema.json> [--provenance <program.prov>]")
+	fmt.eprintln("  ruthless run <program.rp | schema.json> [--provenance <program.prov>] [--workspace <workspace.db>] [--json]")
 }
 
-// Scans flag/value pairs following the leading positional path argument.
-// Recognizes "-o" and "--provenance"; unknown flags are ignored.
+// Scans flags following the leading positional path argument. Recognizes
+// "-o", "--provenance", and "--workspace" (each taking a value) and the
+// valueless "--json"; unknown flags are ignored.
 @(private = "file")
-parse_flags :: proc(arguments: []string) -> (output_path: string, provenance_path: string) {
+parse_flags :: proc(arguments: []string) -> (output_path: string, provenance_path: string, workspace_path: string, json_output: bool) {
 	position := 1
-	for position + 1 < len(arguments) {
+	for position < len(arguments) {
 		switch arguments[position] {
 		case "-o":
-			output_path = arguments[position + 1]
+			if position + 1 < len(arguments) {
+				output_path = arguments[position + 1]
+			}
+			position += 2
 		case "--provenance":
-			provenance_path = arguments[position + 1]
+			if position + 1 < len(arguments) {
+				provenance_path = arguments[position + 1]
+			}
+			position += 2
+		case "--workspace":
+			if position + 1 < len(arguments) {
+				workspace_path = arguments[position + 1]
+			}
+			position += 2
+		case "--json":
+			json_output = true
+			position += 1
+		case:
+			position += 1
 		}
-		position += 2
 	}
 	return
 }
 
 compile_command :: proc(arguments: []string) {
 	schema_path := arguments[0]
-	program_path, provenance_path := parse_flags(arguments)
+	program_path, provenance_path, _, _ := parse_flags(arguments)
 	if program_path == "" {
 		if strings.has_suffix(schema_path, ".json") {
 			program_path = fmt.tprintf("%s.rp", schema_path[:len(schema_path) - len(".json")])
@@ -144,7 +165,10 @@ load_provenance_sidecar :: proc(path: string) -> []schema.Provenance {
 
 run_command :: proc(arguments: []string) {
 	path := arguments[0]
-	_, provenance_path := parse_flags(arguments)
+	_, provenance_path, workspace_path, json_output := parse_flags(arguments)
+	if workspace_path == "" {
+		workspace_path = ".workspaces/workspace.db"
+	}
 
 	provenance: []schema.Provenance
 	if provenance_path != "" {
@@ -168,11 +192,38 @@ run_command :: proc(arguments: []string) {
 		}
 	}
 
+	// Data tasks run against a SQLite workspace file, opened (or created)
+	// only when the program actually contains one.
+	application := cli_app()
+	opened: ^workspace.Workspace
+	if engine.uses_data(&program) {
+		workspace_error: workspace.Workspace_Error
+		if os.exists(workspace_path) {
+			opened, workspace_error = workspace.open(workspace_path)
+		} else {
+			// filepath.dir returns a slice of workspace_path — nothing to free.
+			directory := filepath.dir(workspace_path)
+			if directory != "" && directory != "." && !os.exists(directory) {
+				if make_error := os.make_directory(directory); make_error != nil {
+					fmt.eprintfln("error: cannot create workspace directory %s: %v", directory, make_error)
+					os.exit(1)
+				}
+			}
+			opened, workspace_error = workspace.create(workspace_path)
+		}
+		if workspace_error != .None {
+			fmt.eprintfln("error: cannot open workspace %s: %v", workspace_path, workspace_error)
+			os.exit(1)
+		}
+		application.data = workspace.data_bridge(opened)
+	}
+	defer workspace.close(opened)
+
 	run_context := engine.make_context()
 	defer engine.destroy_context(&run_context)
 	running_engine := engine.Engine {
 		program     = &program,
-		app        = cli_app(),
+		app        = application,
 		run_context = &run_context,
 	}
 	defer delete(running_engine.frames)
@@ -189,6 +240,11 @@ run_command :: proc(arguments: []string) {
 			fmt.eprintfln("error: run failed: %v", run_error)
 		}
 		os.exit(1)
+	}
+
+	if json_output {
+		fmt.println(codec.print_json(value))
+		return
 	}
 
 	switch produced in value {

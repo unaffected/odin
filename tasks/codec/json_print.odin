@@ -46,9 +46,15 @@ typecheck_codec_json_print :: proc(program: engine.Program, node: engine.Node, i
 resolve_codec_json_print :: proc(running_engine: ^engine.Engine, node: engine.Node) -> (result: engine.Value, error: engine.Run_Error) {
 	operands := engine.operands(running_engine, node) or_return
 	value := engine.resolve_operand(running_engine, operands[0]) or_return
-	builder := strings.builder_make(context.temp_allocator)
+	return print_json(value), .None
+}
+
+// Renders a value as compact JSON text. The same encoder the codec.json_print
+// task uses, exposed for callers outside a running program (the CLI's --json).
+print_json :: proc(value: engine.Value, allocator := context.temp_allocator) -> string {
+	builder := strings.builder_make(allocator)
 	write_json(&builder, value)
-	return strings.to_string(builder), .None
+	return strings.to_string(builder)
 }
 
 @(private)

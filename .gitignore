@@ -2,3 +2,4 @@
 *.bin.dSYM/
 bin/
 ruthless_cli
+.workspaces/
