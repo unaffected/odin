@@ -33,8 +33,20 @@ resolve :: proc(engine: ^Engine, index: u32) -> (result: Value, error: Run_Error
 		// .Invalid, or a kind no task has registered for.
 		return nil, .Invalid_Node
 	}
-	result = runtime_rules.resolve(engine, node) or_return
-	runtime_rules.verify(engine, node, result) or_return
+	result, error = runtime_rules.resolve(engine, node)
+	if error != .None {
+		if engine.failed_node == NO_FAILED_NODE {
+			engine.failed_node = index
+		}
+		return nil, error
+	}
+	verify_error := runtime_rules.verify(engine, node, result)
+	if verify_error != .None {
+		if engine.failed_node == NO_FAILED_NODE {
+			engine.failed_node = index
+		}
+		return nil, verify_error
+	}
 	return result, .None
 }
 

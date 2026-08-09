@@ -19,6 +19,9 @@ package engine
 // task, grouped by domain. Import it (the compiler does) to register
 // them.
 
+// Sentinel for Engine.failed_node meaning no node has failed yet.
+NO_FAILED_NODE :: max(u32)
+
 Engine :: struct {
 	program:              ^Program,
 	host:                 Host,
@@ -28,6 +31,10 @@ Engine :: struct {
 	// report. Empty unless run returned .Guard_Failed; points into the
 	// program's string table.
 	failed_guard_message: string,
+	// The node whose resolve or verify first failed the run (innermost),
+	// NO_FAILED_NODE while none has. For hosts and the CLI to attribute
+	// errors through authoring-side provenance.
+	failed_node:          u32,
 }
 
 // run accepts either a configured Engine or a bare program with a host.
@@ -41,6 +48,7 @@ run_engine :: proc(engine: ^Engine) -> (result: Value, error: Run_Error) {
 		return nil, .Invalid_Node
 	}
 	engine.failed_guard_message = ""
+	engine.failed_node = NO_FAILED_NODE
 	return resolve(engine, engine.program.root)
 }
 

@@ -16,6 +16,13 @@ Builder :: struct {
 	strings:      [dynamic]string,
 	string_index: map[string]u32,
 	const_index:  map[u64]u32,
+
+	// Provenance stamping: when recording is on, push() stamps every node
+	// with the task name the author wrote and its document path.
+	provenance:  [dynamic]Provenance, // parallel to nodes; empty when recording is off
+	origin_task: string,              // current authored task name (alias name pre-expansion)
+	origin_path: string,              // current authored document path
+	record:      bool,
 }
 
 make_builder :: proc(allocator := context.allocator) -> Builder {
@@ -40,6 +47,7 @@ destroy_builder :: proc(builder: ^Builder) {
 	delete(builder.nodes)
 	delete(builder.operands)
 	delete(builder.consts)
+	delete(builder.provenance)
 	builder^ = {}
 }
 
@@ -50,6 +58,9 @@ push :: proc(builder: ^Builder, kind: engine.Kind, operands: ..u32) -> u32 {
 	first := u32(len(builder.operands))
 	append(&builder.operands, ..operands)
 	append(&builder.nodes, engine.Node{kind = kind, count = u16(len(operands)), first = first})
+	if builder.record {
+		append(&builder.provenance, Provenance{task = builder.origin_task, path = builder.origin_path})
+	}
 	return u32(len(builder.nodes) - 1)
 }
 

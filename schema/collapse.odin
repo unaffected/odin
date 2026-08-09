@@ -117,6 +117,8 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 	rebuilt_nodes := make([dynamic]engine.Node, builder.allocator)
 	rebuilt_operands := make([dynamic]u32, builder.allocator)
 	remap := make([]u32, node_count, context.temp_allocator)
+	rebuilt_provenance := make([dynamic]Provenance, builder.allocator)
+	stamping := builder.record
 
 	for node, position in builder.nodes {
 		if !needed[position] {
@@ -126,6 +128,9 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 			if picked_target[position] == NO_TARGET {
 				append(&rebuilt_nodes, engine.Node{kind = .Null})
 				remap[position] = u32(len(rebuilt_nodes) - 1)
+				if stamping {
+					append(&rebuilt_provenance, builder.provenance[position])
+				}
 			} else {
 				remap[position] = remap[picked_target[position]]
 			}
@@ -141,9 +146,16 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 				report_collapse_failure(report, fold_error)
 				delete(rebuilt_nodes)
 				delete(rebuilt_operands)
+				delete(rebuilt_provenance)
 				return root
 			}
+			before := len(rebuilt_nodes)
 			remap[position] = emit_literal(&rebuilt_nodes, &rebuilt_operands, builder, value)
+			if stamping {
+				for _ in 0 ..< len(rebuilt_nodes) - before {
+					append(&rebuilt_provenance, builder.provenance[position])
+				}
+			}
 			continue
 		}
 
@@ -160,12 +172,21 @@ collapse :: proc(builder: ^Builder, root: u32, report: ^Report) -> u32 {
 		append(&rebuilt_operands, ..gathered[:])
 		append(&rebuilt_nodes, rewritten)
 		remap[position] = u32(len(rebuilt_nodes) - 1)
+		if stamping {
+			append(&rebuilt_provenance, builder.provenance[position])
+		}
 	}
 
 	delete(builder.nodes)
 	delete(builder.operands)
 	builder.nodes = rebuilt_nodes
 	builder.operands = rebuilt_operands
+	if stamping {
+		delete(builder.provenance)
+		builder.provenance = rebuilt_provenance
+	} else {
+		delete(rebuilt_provenance)
+	}
 	return remap[root]
 }
 

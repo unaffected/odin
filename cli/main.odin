@@ -8,10 +8,12 @@ package main
 import "core:fmt"
 import "core:log"
 import "core:os"
+import "core:strconv"
 import "core:strings"
 
 import "../compiler"
 import "../engine"
+import "../schema"
 
 main :: proc() {
 	context.logger = log.create_console_logger()
@@ -35,38 +37,123 @@ main :: proc() {
 
 usage :: proc() {
 	fmt.eprintln("usage:")
-	fmt.eprintln("  ruthless compile <schema.json> [-o <program.rp>]")
-	fmt.eprintln("  ruthless run <program.rp | schema.json>")
+	fmt.eprintln("  ruthless compile <schema.json> [-o <program.rp>] [--provenance <program.prov>]")
+	fmt.eprintln("  ruthless run <program.rp | schema.json> [--provenance <program.prov>]")
+}
+
+// Scans flag/value pairs following the leading positional path argument.
+// Recognizes "-o" and "--provenance"; unknown flags are ignored.
+@(private = "file")
+parse_flags :: proc(arguments: []string) -> (output_path: string, provenance_path: string) {
+	position := 1
+	for position + 1 < len(arguments) {
+		switch arguments[position] {
+		case "-o":
+			output_path = arguments[position + 1]
+		case "--provenance":
+			provenance_path = arguments[position + 1]
+		}
+		position += 2
+	}
+	return
 }
 
 compile_command :: proc(arguments: []string) {
 	schema_path := arguments[0]
-	program_path: string
-	if len(arguments) == 3 && arguments[1] == "-o" {
-		program_path = arguments[2]
-	} else if strings.has_suffix(schema_path, ".json") {
-		program_path = fmt.tprintf("%s.rp", schema_path[:len(schema_path) - len(".json")])
-	} else {
-		program_path = fmt.tprintf("%s.rp", schema_path)
+	program_path, provenance_path := parse_flags(arguments)
+	if program_path == "" {
+		if strings.has_suffix(schema_path, ".json") {
+			program_path = fmt.tprintf("%s.rp", schema_path[:len(schema_path) - len(".json")])
+		} else {
+			program_path = fmt.tprintf("%s.rp", schema_path)
+		}
 	}
 
 	// A compiled program is the loaded form of its own encoding, so its
 	// backing buffer is exactly the file to write.
-	program := compile_schema_file(schema_path)
+	provenance: [dynamic]schema.Provenance
+	provenance_out: ^[dynamic]schema.Provenance
+	if provenance_path != "" {
+		provenance = make([dynamic]schema.Provenance)
+		provenance_out = &provenance
+	}
+	defer {
+		for entry in provenance {
+			delete(entry.task)
+			delete(entry.path)
+		}
+		delete(provenance)
+	}
+
+	program := compile_schema_file(schema_path, provenance_out)
 
 	if write_error := os.write_entire_file(program_path, program.bytes); write_error != nil {
 		fmt.eprintfln("error: cannot write %s: %v", program_path, write_error)
 		os.exit(1)
 	}
+	if provenance_path != "" {
+		write_provenance_sidecar(provenance_path, provenance[:])
+	}
 	fmt.printfln("compiled %s -> %s (%d nodes, %d bytes)", schema_path, program_path, len(program.nodes), len(program.bytes))
+}
+
+// index<TAB>task<TAB>path per line, index-aligned with the program's nodes.
+@(private = "file")
+write_provenance_sidecar :: proc(path: string, provenance: []schema.Provenance) {
+	builder := strings.builder_make()
+	defer strings.builder_destroy(&builder)
+	for entry, index in provenance {
+		fmt.sbprintfln(&builder, "%d\t%s\t%s", index, entry.task, entry.path)
+	}
+	if write_error := os.write_entire_file(path, transmute([]byte)strings.to_string(builder)); write_error != nil {
+		fmt.eprintfln("error: cannot write %s: %v", path, write_error)
+		os.exit(1)
+	}
+}
+
+// Loads an "index<TAB>task<TAB>path"-per-line sidecar into an index-aligned
+// slice; a gap (a missing index) leaves that entry zeroed.
+@(private = "file")
+load_provenance_sidecar :: proc(path: string) -> []schema.Provenance {
+	data, read_error := os.read_entire_file(path, context.allocator)
+	if read_error != nil {
+		fmt.eprintfln("error: cannot read %s: %v", path, read_error)
+		os.exit(1)
+	}
+	lines := strings.split_lines(string(data))
+	entries := make([dynamic]schema.Provenance)
+	for line in lines {
+		if len(line) == 0 {
+			continue
+		}
+		fields := strings.split_n(line, "\t", 3)
+		if len(fields) != 3 {
+			continue
+		}
+		index, parsed := strconv.parse_int(fields[0])
+		if !parsed {
+			continue
+		}
+		for len(entries) <= index {
+			append(&entries, schema.Provenance{})
+		}
+		entries[index] = schema.Provenance{task = fields[1], path = fields[2]}
+	}
+	return entries[:]
 }
 
 run_command :: proc(arguments: []string) {
 	path := arguments[0]
+	_, provenance_path := parse_flags(arguments)
+
+	provenance: []schema.Provenance
+	if provenance_path != "" {
+		provenance = load_provenance_sidecar(provenance_path)
+	}
 
 	program: engine.Program
 	if strings.has_suffix(path, ".json") {
-		program = compile_schema_file(path)
+		program = compile_schema_file(path, nil)
 	} else {
 		data, read_error := os.read_entire_file(path, context.allocator)
 		if read_error != nil {
@@ -95,7 +182,12 @@ run_command :: proc(arguments: []string) {
 		os.exit(1)
 	}
 	if run_error != .None {
-		fmt.eprintfln("error: run failed: %v", run_error)
+		if provenance != nil && int(running_engine.failed_node) < len(provenance) {
+			blamed := provenance[running_engine.failed_node]
+			fmt.eprintfln("error in %s at %s (%v)", blamed.task, blamed.path, run_error)
+		} else {
+			fmt.eprintfln("error: run failed: %v", run_error)
+		}
 		os.exit(1)
 	}
 
@@ -115,13 +207,13 @@ run_command :: proc(arguments: []string) {
 	}
 }
 
-compile_schema_file :: proc(path: string) -> engine.Program {
+compile_schema_file :: proc(path: string, provenance: ^[dynamic]schema.Provenance) -> engine.Program {
 	data, read_error := os.read_entire_file(path, context.allocator)
 	if read_error != nil {
 		fmt.eprintfln("error: cannot read %s: %v", path, read_error)
 		os.exit(1)
 	}
-	program, report, ok := compiler.compile(data)
+	program, report, ok := compiler.compile(data, context.allocator, provenance)
 	if !ok {
 		count := len(report.problems)
 		fmt.eprintfln("error: %s: the schema has %d %s.", path, count, count == 1 ? "problem" : "problems")

@@ -17,6 +17,7 @@ package compiler
 // catalogs before main runs — so the CLI and tests are covered transitively.
 
 import "core:encoding/json"
+import "core:strings"
 
 import "../engine"
 import "../schema"
@@ -28,10 +29,11 @@ _ :: tasks
 
 Report :: schema.Report
 Problem :: schema.Problem
+Provenance :: schema.Provenance
 is_clean :: schema.is_clean
 destroy_report :: schema.destroy_report
 
-compile :: proc(source: []byte, allocator := context.allocator) -> (program: engine.Program, report: Report, ok: bool) {
+compile :: proc(source: []byte, allocator := context.allocator, provenance: ^[dynamic]schema.Provenance = nil) -> (program: engine.Program, report: Report, ok: bool) {
 	report = schema.make_report(allocator)
 
 	document, parse_error := json.parse(source, json.DEFAULT_SPECIFICATION, false, context.temp_allocator)
@@ -47,6 +49,10 @@ compile :: proc(source: []byte, allocator := context.allocator) -> (program: eng
 
 	builder := schema.make_builder(allocator)
 	defer schema.destroy_builder(&builder)
+	builder.record = provenance != nil
+	if builder.record {
+		builder.provenance = make([dynamic]schema.Provenance, allocator)
+	}
 	root := schema.emit(&builder, document)
 	root = schema.collapse(&builder, root, &report)
 
@@ -73,6 +79,15 @@ compile :: proc(source: []byte, allocator := context.allocator) -> (program: eng
 	load_error: engine.Load_Error
 	program, load_error = engine.load(binary, allocator)
 	assert(load_error == .None, "compiler encoded an unloadable program")
+
+	if provenance != nil {
+		for entry in builder.provenance {
+			append(provenance, schema.Provenance{
+				task = strings.clone(entry.task, allocator),
+				path = strings.clone(entry.path, allocator),
+			})
+		}
+	}
 
 	return program, report, true
 }

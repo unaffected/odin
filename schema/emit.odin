@@ -6,13 +6,17 @@ package schema
 // task is known, every field is present, and every shape is right.
 
 import "core:encoding/json"
+import "core:fmt"
 import "core:slice"
 
 import "../engine"
 
-emit :: proc(builder: ^Builder, value: json.Value) -> u32 {
+emit :: proc(builder: ^Builder, value: json.Value, path := "$") -> u32 {
 	object := value.(json.Object)
 	name := string(object["type"].(json.String))
+	saved_task, saved_path := builder.origin_task, builder.origin_path
+	builder.origin_task, builder.origin_path = name, path
+	defer {builder.origin_task, builder.origin_path = saved_task, saved_path}
 	if resolved, is_alias := find_alias(name); is_alias {
 		merged := merge_alias(resolved, object)
 		return resolved.concrete.compile(builder, merged)
@@ -24,7 +28,8 @@ emit :: proc(builder: ^Builder, value: json.Value) -> u32 {
 // --- field readers for task compile procs ---
 
 field :: proc(builder: ^Builder, object: json.Object, field: string) -> u32 {
-	return emit(builder, object[field])
+	child_path := fmt.tprintf("%s.%s", builder.origin_path, field)
+	return emit(builder, object[field], child_path)
 }
 
 optional_field :: proc(builder: ^Builder, object: json.Object, field: string) -> (index: u32, present: bool) {
@@ -32,7 +37,8 @@ optional_field :: proc(builder: ^Builder, object: json.Object, field: string) ->
 	if !has_field {
 		return 0, false
 	}
-	return emit(builder, value), true
+	child_path := fmt.tprintf("%s.%s", builder.origin_path, field)
+	return emit(builder, value, child_path), true
 }
 
 // Emits every element of a list field and returns ready node-ref operand
@@ -40,8 +46,9 @@ optional_field :: proc(builder: ^Builder, object: json.Object, field: string) ->
 list_field :: proc(builder: ^Builder, object: json.Object, field: string) -> []u32 {
 	array := object[field].(json.Array)
 	operand_words := make([dynamic]u32, 0, len(array), context.temp_allocator)
-	for element in array {
-		append(&operand_words, engine.node_operand(emit(builder, element)))
+	for element, position in array {
+		child_path := fmt.tprintf("%s.%s[%d]", builder.origin_path, field, position)
+		append(&operand_words, engine.node_operand(emit(builder, element, child_path)))
 	}
 	return operand_words[:]
 }
@@ -60,7 +67,8 @@ map_field :: proc(builder: ^Builder, object: json.Object, field: string) -> []u3
 	slice.sort(names[:])
 	pairs := make([dynamic]u32, 0, len(entry_map) * 2, context.temp_allocator)
 	for name in names {
-		child := emit(builder, entry_map[name])
+		child_path := fmt.tprintf("%s.%s.%s", builder.origin_path, field, name)
+		child := emit(builder, entry_map[name], child_path)
 		append(&pairs, engine.text_operand(intern(builder, name)), engine.node_operand(child))
 	}
 	return pairs[:]
