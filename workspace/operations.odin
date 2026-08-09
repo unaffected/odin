@@ -264,6 +264,7 @@ get_record :: proc(
 find_records :: proc(
 	open_workspace: ^Workspace,
 	resource_uuid: engine.Uuid,
+	filter := Query{},
 ) -> (
 	records: []Record,
 	error: Operation_Error,
@@ -276,18 +277,14 @@ find_records :: proc(
 	}
 	fields := fields_of(open_workspace, resource.id)
 
-	sql := strings.builder_make(context.temp_allocator)
-	fmt.sbprint(&sql, "SELECT uuid")
-	for field in fields {
-		fmt.sbprintf(&sql, ", c_%d", field.id)
-	}
-	fmt.sbprintf(&sql, " FROM t_%d ORDER BY id", resource.id)
+	compiled := compile_query(resource, fields, filter) or_return
 
-	query, query_prepared := sqlite.prepare(connection, strings.to_string(sql))
+	query, query_prepared := sqlite.prepare(connection, compiled.sql)
 	if !query_prepared {
 		return nil, .Statement_Failed
 	}
 	defer sqlite.finalize(query)
+	bind_compiled(query, compiled)
 
 	found := make([dynamic]Record, context.temp_allocator)
 	for sqlite.step(query) == .Row {
